@@ -608,18 +608,29 @@ html, body {
     
     // Focus at end if requested (e.g., from quick journal)
     if (new URLSearchParams(window.location.search).get('focus') === 'end') {
-        const lines = editor.querySelectorAll('.line');
-        if (lines.length > 0) {
-            const lastLine = lines[lines.length - 1];
-            const range = document.createRange();
-            const sel = window.getSelection();
-            range.selectNodeContents(lastLine);
-            range.collapse(false); // collapse to end
-            sel.removeAllRanges();
-            sel.addRange(range);
-            lastLine.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            editor.focus();
-        }
+        // Use setTimeout to ensure DOM is ready and help with mobile keyboard
+        setTimeout(() => {
+            const lines = editor.querySelectorAll('.line');
+            if (lines.length > 0) {
+                const lastLine = lines[lines.length - 1];
+                
+                // Focus editor first (important for mobile)
+                editor.focus();
+                
+                // Then set cursor position
+                const range = document.createRange();
+                const sel = window.getSelection();
+                range.selectNodeContents(lastLine);
+                range.collapse(false); // collapse to end
+                sel.removeAllRanges();
+                sel.addRange(range);
+                
+                lastLine.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                
+                // Trigger click to help mobile keyboard appear
+                editor.click();
+            }
+        }, 100);
     }
     
     function setStatus(state) {

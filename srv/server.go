@@ -360,8 +360,8 @@ func (s *Server) HandleQuickJournal(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Generate timestamp like "** 23:45"
-	timestamp := now.Format("** 15:04\n")
+	// Generate timestamp like "** 23:45 "
+	timestamp := now.Format("** 15:04 ")
 
 	if existingJournal != nil {
 		// Append timestamp to existing journal
