@@ -1,0 +1,15 @@
+[Unit]
+Description=Denote Web Interface
+After=network.target
+
+[Service]
+Type=simple
+User=exedev
+Group=exedev
+WorkingDirectory=/home/exedev/denote-web
+ExecStart=/home/exedev/denote-web/denote-web -listen :8000 -notes /home/exedev/org/notes
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

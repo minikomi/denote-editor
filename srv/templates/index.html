@@ -1,0 +1,897 @@
+{{define "title"}}Notes{{end}}
+
+{{define "body"}}
+<div class="notes-app">
+    <!-- Header -->
+    <header class="app-header">
+        <h1 class="app-title">Notes</h1>
+        <span class="app-count" id="notes-count">{{.Count}} notes</span>
+    </header>
+
+    <!-- Search bar -->
+    <div class="search-bar">
+        <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+        </svg>
+        <input type="text" id="search-input" class="search-input" placeholder="Search notes and tags..." autocomplete="off">
+        <button type="button" id="clear-search" class="clear-btn" style="display: none;">✕</button>
+    </div>
+
+    <!-- Tags section -->
+    <div class="tags-section">
+        <div class="tags-header">
+            <span class="tags-label">Tags</span>
+            <button type="button" id="clear-tags" class="clear-tags-btn" style="display: none;">Clear all</button>
+        </div>
+        <div class="tags-container" id="tags-container">
+            {{range .TagCounts}}
+            <button type="button" class="tag-btn" data-tag="{{.Tag}}">
+                <span class="tag-name">{{.Tag}}</span>
+                <span class="tag-count">{{.Count}}</span>
+            </button>
+            {{end}}
+        </div>
+    </div>
+
+    <!-- Active filters -->
+    <div class="active-filters" id="active-filters" style="display: none;">
+        <span class="filters-label">Filtering by:</span>
+        <div class="filter-chips" id="filter-chips"></div>
+    </div>
+
+    <!-- Notes list -->
+    <div class="notes-list" id="notes-list">
+        {{range .Notes}}
+        <a href="/note/{{.Identifier}}" class="note-card" data-title="{{.Title}}" data-tags="{{range .Tags}}{{.}} {{end}}">
+            <h2 class="note-title">{{.Title}}</h2>
+            <div class="note-meta">
+                <span class="note-date">{{.DateStr}}</span>
+                {{range .Tags}}
+                <span class="note-tag">{{.}}</span>
+                {{end}}
+            </div>
+        </a>
+        {{end}}
+    </div>
+
+    <!-- Empty state -->
+    <div class="empty-state" id="empty-state" style="display: none;">
+        <p>No notes match your filters.</p>
+        <button type="button" id="reset-filters" class="reset-btn">Reset filters</button>
+    </div>
+
+    <!-- FAB buttons -->
+    <div class="fab-group">
+        <button type="button" class="fab fab-secondary" id="fab-capture" title="Quick capture">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+        </button>
+        <button type="button" class="fab fab-secondary" id="fab-journal" title="New journal entry">
+            <span class="fab-letter">J</span>
+        </button>
+        <a href="/new" class="fab fab-primary" title="New note">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 5v14M5 12h14"/>
+            </svg>
+        </a>
+    </div>
+
+    <!-- Quick capture modal -->
+    <div class="modal-overlay" id="capture-modal" style="display: none;">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title">Quick Capture</h2>
+                <button type="button" class="modal-close" id="modal-close">✕</button>
+            </div>
+            <div class="modal-body">
+                <input type="text" id="capture-title" class="modal-input" placeholder="Title" autocomplete="off">
+                <textarea id="capture-body" class="modal-textarea" placeholder="Body (optional)" rows="4"></textarea>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="modal-btn modal-btn-cancel" id="capture-cancel">Cancel</button>
+                <button type="button" class="modal-btn modal-btn-save" id="capture-save">Save</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 0;
+    background: #fff;
+    color: #1a1a1a;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+.notes-app {
+    max-width: 700px;
+    margin: 0 auto;
+    padding: 20px;
+    padding-bottom: 100px;
+}
+
+.app-header {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.app-title {
+    font-size: 28px;
+    font-weight: 700;
+    margin: 0;
+}
+
+.app-count {
+    font-size: 14px;
+    color: #666;
+}
+
+/* Search */
+.search-bar {
+    position: relative;
+    margin-bottom: 16px;
+}
+
+.search-icon {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #999;
+    pointer-events: none;
+}
+
+.search-input {
+    width: 100%;
+    padding: 12px 40px 12px 44px;
+    font-size: 16px;
+    border: 1px solid #ddd;
+    border-radius: 10px;
+    background: #fff;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.search-input:focus {
+    border-color: #007aff;
+    box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.1);
+}
+
+.clear-btn {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: #e0e0e0;
+    border: none;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    font-size: 12px;
+    color: #666;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.clear-btn:hover {
+    background: #ccc;
+}
+
+/* Tags section */
+.tags-section {
+    margin-bottom: 16px;
+}
+
+.tags-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+
+.tags-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #666;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.clear-tags-btn {
+    font-size: 13px;
+    color: #007aff;
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+}
+
+.clear-tags-btn:hover {
+    text-decoration: underline;
+}
+
+.tags-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    max-height: 150px;
+    overflow-y: auto;
+    padding: 12px;
+    border: 1px solid #e0e0e0;
+    border-radius: 10px;
+    background: #fafafa;
+}
+
+.tags-container.expanded {
+    max-height: none;
+}
+
+.tag-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    background: #f0f0f0;
+    border: 1px solid transparent;
+    border-radius: 20px;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+}
+
+.tag-btn:hover {
+    background: #e4e4e4;
+}
+
+.tag-btn.active {
+    background: #007aff;
+    color: #fff;
+}
+
+.tag-btn.active:hover {
+    background: #0056b3;
+}
+
+.tag-btn.filtered-out {
+    display: none;
+}
+
+.tag-name {
+    font-weight: 500;
+}
+
+.tag-count {
+    font-size: 12px;
+    opacity: 0.7;
+}
+
+/* Active filters */
+.active-filters {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    background: #f8f9fa;
+    border-radius: 8px;
+    margin-bottom: 16px;
+}
+
+.filters-label {
+    font-size: 13px;
+    color: #666;
+    white-space: nowrap;
+}
+
+.filter-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    flex: 1;
+}
+
+.filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    background: #007aff;
+    color: #fff;
+    border-radius: 16px;
+    font-size: 13px;
+}
+
+.filter-chip-remove {
+    cursor: pointer;
+    opacity: 0.8;
+    margin-left: 2px;
+}
+
+.filter-chip-remove:hover {
+    opacity: 1;
+}
+
+/* Notes list */
+.notes-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.note-card {
+    display: block;
+    padding: 14px 16px;
+    border-radius: 10px;
+    text-decoration: none;
+    color: inherit;
+    transition: background 0.15s;
+}
+
+.note-card:hover {
+    background: #f5f5f5;
+}
+
+.note-card.hidden {
+    display: none;
+}
+
+.note-title {
+    font-size: 16px;
+    font-weight: 600;
+    margin: 0 0 6px 0;
+    line-height: 1.3;
+}
+
+.note-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: #666;
+}
+
+.note-tag {
+    padding: 2px 8px;
+    background: #e8f4fc;
+    color: #0066cc;
+    border-radius: 4px;
+    font-size: 12px;
+}
+
+/* Empty state */
+.empty-state {
+    text-align: center;
+    padding: 48px 20px;
+    color: #666;
+}
+
+.reset-btn {
+    margin-top: 12px;
+    padding: 10px 20px;
+    background: #007aff;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.reset-btn:hover {
+    background: #0056b3;
+}
+
+/* FAB group */
+.fab-group {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    gap: 12px;
+}
+
+.fab {
+    width: 56px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    text-decoration: none;
+    border: none;
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+}
+
+.fab-primary {
+    background: #007aff;
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(0, 122, 255, 0.4);
+}
+
+.fab-primary:hover {
+    transform: scale(1.05);
+    box-shadow: 0 6px 20px rgba(0, 122, 255, 0.5);
+}
+
+.fab-secondary {
+    width: 48px;
+    height: 48px;
+    background: #fff;
+    color: #007aff;
+    border: 2px solid #007aff;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.fab-secondary:hover {
+    background: #f0f7ff;
+    transform: scale(1.05);
+}
+
+.fab-letter {
+    font-size: 20px;
+    font-weight: 700;
+    font-family: Georgia, serif;
+}
+
+/* Modal */
+.modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    padding: 20px;
+}
+
+.modal {
+    background: #fff;
+    border-radius: 12px;
+    width: 100%;
+    max-width: 480px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+}
+
+.modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    border-bottom: 1px solid #eee;
+}
+
+.modal-title {
+    font-size: 18px;
+    font-weight: 600;
+    margin: 0;
+}
+
+.modal-close {
+    background: none;
+    border: none;
+    font-size: 18px;
+    color: #666;
+    cursor: pointer;
+    padding: 4px 8px;
+}
+
+.modal-close:hover {
+    color: #333;
+}
+
+.modal-body {
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.modal-input {
+    width: 100%;
+    padding: 12px 14px;
+    font-size: 16px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    outline: none;
+}
+
+.modal-input:focus {
+    border-color: #007aff;
+    box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.1);
+}
+
+.modal-textarea {
+    width: 100%;
+    padding: 12px 14px;
+    font-size: 16px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    outline: none;
+    resize: vertical;
+    font-family: inherit;
+}
+
+.modal-textarea:focus {
+    border-color: #007aff;
+    box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.1);
+}
+
+.modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 16px 20px;
+    border-top: 1px solid #eee;
+}
+
+.modal-btn {
+    padding: 10px 20px;
+    font-size: 15px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    font-weight: 500;
+}
+
+.modal-btn-cancel {
+    background: #f0f0f0;
+    color: #333;
+}
+
+.modal-btn-cancel:hover {
+    background: #e0e0e0;
+}
+
+.modal-btn-save {
+    background: #007aff;
+    color: #fff;
+}
+
+.modal-btn-save:hover {
+    background: #0056b3;
+}
+
+.modal-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+    .notes-app {
+        padding: 16px;
+    }
+    
+    .app-title {
+        font-size: 24px;
+    }
+    
+    .tags-container {
+        max-height: 180px;
+    }
+}
+
+@media (min-width: 700px) {
+    .fab-group {
+        right: max(24px, calc(50% - 326px));
+    }
+}
+</style>
+
+<script>
+(function() {
+    // Elements
+    const searchInput = document.getElementById('search-input');
+    const clearSearchBtn = document.getElementById('clear-search');
+    const tagsContainer = document.getElementById('tags-container');
+    const clearTagsBtn = document.getElementById('clear-tags');
+    const activeFilters = document.getElementById('active-filters');
+    const filterChips = document.getElementById('filter-chips');
+    const notesList = document.getElementById('notes-list');
+    const notesCount = document.getElementById('notes-count');
+    const emptyState = document.getElementById('empty-state');
+    const resetFiltersBtn = document.getElementById('reset-filters');
+
+    // State
+    let selectedTags = new Set();
+    let searchQuery = '';
+
+    // Get all notes and tags
+    const noteCards = Array.from(document.querySelectorAll('.note-card'));
+    const tagButtons = Array.from(document.querySelectorAll('.tag-btn'));
+
+    // Initialize from URL
+    function initFromURL() {
+        const params = new URLSearchParams(window.location.search);
+        const tags = params.get('tags');
+        const q = params.get('q');
+        
+        if (tags) {
+            tags.split(',').forEach(t => {
+                if (t.trim()) selectedTags.add(t.trim());
+            });
+        }
+        if (q) {
+            searchQuery = q;
+            searchInput.value = q;
+        }
+        
+        applyFilters();
+    }
+
+    // Update URL
+    function updateURL() {
+        const params = new URLSearchParams();
+        if (selectedTags.size > 0) {
+            params.set('tags', Array.from(selectedTags).join(','));
+        }
+        if (searchQuery) {
+            params.set('q', searchQuery);
+        }
+        
+        const newURL = params.toString() ? `?${params.toString()}` : window.location.pathname;
+        history.replaceState(null, '', newURL);
+    }
+
+    // Apply filters
+    function applyFilters() {
+        const query = searchQuery.toLowerCase().trim();
+        let visibleCount = 0;
+
+        // Filter notes
+        noteCards.forEach(card => {
+            const title = (card.dataset.title || '').toLowerCase();
+            const tags = (card.dataset.tags || '').toLowerCase().split(' ').filter(t => t);
+            
+            // Check tag filter (AND logic - must have ALL selected tags)
+            let matchesTags = true;
+            if (selectedTags.size > 0) {
+                for (const selectedTag of selectedTags) {
+                    if (!tags.includes(selectedTag.toLowerCase())) {
+                        matchesTags = false;
+                        break;
+                    }
+                }
+            }
+            
+            // Check search query
+            let matchesSearch = true;
+            if (query) {
+                matchesSearch = title.includes(query) || tags.some(t => t.includes(query));
+            }
+            
+            const visible = matchesTags && matchesSearch;
+            card.classList.toggle('hidden', !visible);
+            if (visible) visibleCount++;
+        });
+
+        // Update note count
+        notesCount.textContent = `${visibleCount} note${visibleCount !== 1 ? 's' : ''}`;
+
+        // Show/hide empty state
+        emptyState.style.display = visibleCount === 0 ? 'block' : 'none';
+        notesList.style.display = visibleCount === 0 ? 'none' : 'flex';
+
+        // Update tag buttons
+        updateTagButtons();
+
+        // Update active filters display
+        updateActiveFilters();
+
+        // Update clear buttons
+        clearSearchBtn.style.display = searchQuery ? 'flex' : 'none';
+        clearTagsBtn.style.display = selectedTags.size > 0 ? 'block' : 'none';
+
+        // Update URL
+        updateURL();
+    }
+
+    // Update tag button states
+    function updateTagButtons() {
+        const query = searchQuery.toLowerCase().trim();
+        
+        tagButtons.forEach(btn => {
+            const tag = btn.dataset.tag;
+            const isActive = selectedTags.has(tag);
+            
+            // Check if this tag matches search
+            const matchesSearch = !query || tag.toLowerCase().includes(query);
+            
+            btn.classList.toggle('active', isActive);
+            btn.classList.toggle('filtered-out', !matchesSearch && !isActive);
+        });
+    }
+
+    // Update active filters display
+    function updateActiveFilters() {
+        if (selectedTags.size === 0) {
+            activeFilters.style.display = 'none';
+            return;
+        }
+
+        activeFilters.style.display = 'flex';
+        filterChips.innerHTML = Array.from(selectedTags).map(tag => 
+            `<span class="filter-chip">
+                ${tag}
+                <span class="filter-chip-remove" data-tag="${tag}">✕</span>
+            </span>`
+        ).join('');
+    }
+
+    // Toggle tag selection
+    function toggleTag(tag) {
+        if (selectedTags.has(tag)) {
+            selectedTags.delete(tag);
+        } else {
+            selectedTags.add(tag);
+        }
+        // Clear search when selecting a tag
+        if (searchQuery) {
+            searchQuery = '';
+            searchInput.value = '';
+        }
+        applyFilters();
+    }
+
+    // Event listeners
+    searchInput.addEventListener('input', () => {
+        searchQuery = searchInput.value;
+        applyFilters();
+    });
+
+    clearSearchBtn.addEventListener('click', () => {
+        searchQuery = '';
+        searchInput.value = '';
+        applyFilters();
+        searchInput.focus();
+    });
+
+    clearTagsBtn.addEventListener('click', () => {
+        selectedTags.clear();
+        applyFilters();
+    });
+
+    tagsContainer.addEventListener('click', e => {
+        const btn = e.target.closest('.tag-btn');
+        if (btn) {
+            toggleTag(btn.dataset.tag);
+        }
+    });
+
+    filterChips.addEventListener('click', e => {
+        if (e.target.classList.contains('filter-chip-remove')) {
+            const tag = e.target.dataset.tag;
+            selectedTags.delete(tag);
+            applyFilters();
+        }
+    });
+
+    resetFiltersBtn.addEventListener('click', () => {
+        selectedTags.clear();
+        searchQuery = '';
+        searchInput.value = '';
+        applyFilters();
+    });
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', e => {
+        // Focus search on /
+        if (e.key === '/' && document.activeElement !== searchInput) {
+            e.preventDefault();
+            searchInput.focus();
+        }
+        // Clear on Escape
+        if (e.key === 'Escape') {
+            if (document.activeElement === searchInput) {
+                searchInput.blur();
+            }
+        }
+    });
+
+    // Initialize
+    initFromURL();
+
+    // Quick Journal
+    const fabJournal = document.getElementById('fab-journal');
+    fabJournal.addEventListener('click', async () => {
+        fabJournal.disabled = true;
+        try {
+            const resp = await fetch('/quick-journal', { method: 'POST' });
+            if (!resp.ok) throw new Error('Failed to create journal');
+            const data = await resp.json();
+            window.location.href = `/note/${data.id}/edit`;
+        } catch (err) {
+            alert('Failed to create journal entry');
+            fabJournal.disabled = false;
+        }
+    });
+
+    // Quick Capture Modal
+    const captureModal = document.getElementById('capture-modal');
+    const fabCapture = document.getElementById('fab-capture');
+    const modalClose = document.getElementById('modal-close');
+    const captureCancel = document.getElementById('capture-cancel');
+    const captureSave = document.getElementById('capture-save');
+    const captureTitle = document.getElementById('capture-title');
+    const captureBody = document.getElementById('capture-body');
+
+    function openCaptureModal() {
+        captureTitle.value = '';
+        captureBody.value = '';
+        captureModal.style.display = 'flex';
+        captureTitle.focus();
+    }
+
+    function closeCaptureModal() {
+        captureModal.style.display = 'none';
+    }
+
+    async function saveCapture() {
+        const title = captureTitle.value.trim();
+        if (!title) {
+            captureTitle.focus();
+            return;
+        }
+
+        captureSave.disabled = true;
+        try {
+            const resp = await fetch('/quick-capture', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    title: title,
+                    body: captureBody.value
+                })
+            });
+            if (!resp.ok) throw new Error('Failed to create capture');
+            const data = await resp.json();
+            closeCaptureModal();
+            window.location.href = `/note/${data.id}`;
+        } catch (err) {
+            alert('Failed to save capture');
+            captureSave.disabled = false;
+        }
+    }
+
+    fabCapture.addEventListener('click', openCaptureModal);
+    modalClose.addEventListener('click', closeCaptureModal);
+    captureCancel.addEventListener('click', closeCaptureModal);
+    captureSave.addEventListener('click', saveCapture);
+
+    captureModal.addEventListener('click', (e) => {
+        if (e.target === captureModal) closeCaptureModal();
+    });
+
+    captureTitle.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            captureBody.focus();
+        }
+        if (e.key === 'Escape') closeCaptureModal();
+    });
+
+    captureBody.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeCaptureModal();
+        if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+            e.preventDefault();
+            saveCapture();
+        }
+    });
+})();
+</script>
+{{end}}

@@ -1,0 +1,37 @@
+{{define "title"}}Notes{{if .Query}} - {{.Query}}{{end}}{{end}}
+{{define "query"}}{{.Query}}{{end}}
+
+{{define "content"}}
+<div class="list-page">
+    {{if .Tags}}
+    <div class="filters">
+        <div class="tag-list">
+            <a href="/" class="tag {{if not .Tag}}active{{end}}">All</a>
+            {{range .Tags}}
+            <a href="/?tag={{.}}" class="tag {{if eq . $.Tag}}active{{end}}">{{.}}</a>
+            {{end}}
+        </div>
+    </div>
+    {{end}}
+
+    <div class="notes-list">
+        {{if .Notes}}
+        {{range .Notes}}
+        <article class="note-card">
+            <a href="/note/{{.Identifier}}">
+                <h2>{{.Title}}</h2>
+                <div class="meta">
+                    <span>{{.DateStr}}</span>
+                    {{range .Tags}}<span class="tag-badge">{{.}}</span>{{end}}
+                </div>
+            </a>
+        </article>
+        {{end}}
+        {{else}}
+        <p class="no-results">
+            {{if .Query}}No notes matching "{{.Query}}"{{else if .Tag}}No notes with tag "{{.Tag}}"{{else}}No notes yet. <a href="/capture">Create one!</a>{{end}}
+        </p>
+        {{end}}
+    </div>
+</div>
+{{end}}

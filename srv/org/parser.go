@@ -1,0 +1,627 @@
+package org
+
+import (
+	"bufio"
+	"fmt"
+	"html"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"time"
+	"unicode"
+)
+
+// Note represents a parsed denote note
+type Note struct {
+	Filename   string
+	Path       string
+	Title      string
+	Date       time.Time
+	DateStr    string
+	Tags       []string
+	Identifier string
+	Content    string
+	RawContent string
+	BodyOnly   string // Content without frontmatter
+}
+
+var (
+	titleRe        = regexp.MustCompile(`^#\+title:\s*(.+)$`)
+	dateRe         = regexp.MustCompile(`^#\+date:\s*\[(.+?)\]`)
+	filetagsRe     = regexp.MustCompile(`^#\+filetags:\s*:(.+):$`)
+	identifierRe   = regexp.MustCompile(`^#\+identifier:\s*(.+)$`)
+	headingRe      = regexp.MustCompile(`^(\*+)\s+(.+)$`)
+	linkRe         = regexp.MustCompile(`\[\[([^\]]+)\](?:\[([^\]]+)\])?\]`)
+	boldRe         = regexp.MustCompile(`\*([^*]+)\*`)
+	italicRe       = regexp.MustCompile(`/([^/]+)/`)
+	codeRe         = regexp.MustCompile(`~([^~]+)~`)
+	verbatimRe     = regexp.MustCompile(`=([^=]+)=`)
+	denoteFileRe   = regexp.MustCompile(`^(\d{8}T\d{6})--(.+?)(__(.+))?\.org$`)
+	tableRowRe     = regexp.MustCompile(`^\s*\|(.+)\|\s*$`)
+	tableSepRe     = regexp.MustCompile(`^\s*\|[-+]+\|\s*$`)
+	rawUrlRe       = regexp.MustCompile(`(https?://[^\s<>"]+)`)
+	attachmentRe   = regexp.MustCompile(`attachment:([^\s]+)`)
+	headingTagsRe  = regexp.MustCompile(`\s+:(\w+:)+$`)
+)
+
+// ParseFile parses a single org file
+func ParseFile(path string) (*Note, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+
+	note := &Note{
+		Filename: filepath.Base(path),
+		Path:     path,
+	}
+
+	// Extract info from filename first (denote convention)
+	if matches := denoteFileRe.FindStringSubmatch(note.Filename); matches != nil {
+		note.Identifier = matches[1]
+		if matches[4] != "" {
+			note.Tags = strings.Split(matches[4], "_")
+		}
+	}
+
+	var contentLines []string
+	var bodyLines []string
+	inFrontmatter := true
+
+	scanner := bufio.NewScanner(f)
+	for scanner.Scan() {
+		line := scanner.Text()
+
+		if inFrontmatter {
+			if m := titleRe.FindStringSubmatch(line); m != nil {
+				note.Title = m[1]
+				contentLines = append(contentLines, line)
+				continue
+			}
+			if m := dateRe.FindStringSubmatch(line); m != nil {
+				note.DateStr = m[1]
+				note.Date, _ = time.Parse("2006-01-02 Mon 15:04", m[1])
+				contentLines = append(contentLines, line)
+				continue
+			}
+			if m := filetagsRe.FindStringSubmatch(line); m != nil {
+				note.Tags = strings.Split(m[1], ":")
+				contentLines = append(contentLines, line)
+				continue
+			}
+			if m := identifierRe.FindStringSubmatch(line); m != nil {
+				note.Identifier = m[1]
+				contentLines = append(contentLines, line)
+				continue
+			}
+			if strings.HasPrefix(line, "#+") {
+				contentLines = append(contentLines, line)
+				continue
+			}
+			if strings.TrimSpace(line) == "" {
+				contentLines = append(contentLines, line)
+				continue
+			}
+			inFrontmatter = false
+		}
+
+		contentLines = append(contentLines, line)
+		bodyLines = append(bodyLines, line)
+	}
+
+	note.RawContent = strings.Join(contentLines, "\n")
+	note.BodyOnly = strings.Join(bodyLines, "\n")
+	note.Content = renderOrgToHTML(bodyLines)
+
+	return note, scanner.Err()
+}
+
+// LoadNotesDir loads all notes from a directory
+func LoadNotesDir(dir string) ([]*Note, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+
+	var notes []*Note
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".org") {
+			continue
+		}
+		// Skip temp files
+		if strings.HasPrefix(entry.Name(), "#") || strings.HasPrefix(entry.Name(), ".") {
+			continue
+		}
+
+		note, err := ParseFile(filepath.Join(dir, entry.Name()))
+		if err != nil {
+			continue // skip unreadable files
+		}
+		notes = append(notes, note)
+	}
+
+	// Sort by date descending
+	sort.Slice(notes, func(i, j int) bool {
+		return notes[i].Date.After(notes[j].Date)
+	})
+
+	return notes, nil
+}
+
+// SearchNotes searches notes by query
+func SearchNotes(notes []*Note, query string) []*Note {
+	if query == "" {
+		return notes
+	}
+
+	query = strings.ToLower(query)
+	terms := strings.Fields(query)
+
+	var results []*Note
+	for _, note := range notes {
+		searchText := strings.ToLower(note.Title + " " + note.RawContent + " " + strings.Join(note.Tags, " "))
+
+		matches := true
+		for _, term := range terms {
+			if !strings.Contains(searchText, term) {
+				matches = false
+				break
+			}
+		}
+		if matches {
+			results = append(results, note)
+		}
+	}
+
+	return results
+}
+
+// TagCount represents a tag and its usage count
+type TagCount struct {
+	Tag   string `json:"tag"`
+	Count int    `json:"count"`
+}
+
+// GetAllTags returns all unique tags from notes
+func GetAllTags(notes []*Note) []string {
+	tagSet := make(map[string]bool)
+	for _, note := range notes {
+		for _, tag := range note.Tags {
+			tagSet[tag] = true
+		}
+	}
+
+	tags := make([]string, 0, len(tagSet))
+	for tag := range tagSet {
+		tags = append(tags, tag)
+	}
+	sort.Strings(tags)
+	return tags
+}
+
+// GetTagCounts returns all tags with their counts, sorted by count descending
+func GetTagCounts(notes []*Note) []TagCount {
+	tagCounts := make(map[string]int)
+	for _, note := range notes {
+		for _, tag := range note.Tags {
+			tagCounts[tag]++
+		}
+	}
+
+	result := make([]TagCount, 0, len(tagCounts))
+	for tag, count := range tagCounts {
+		result = append(result, TagCount{Tag: tag, Count: count})
+	}
+
+	// Sort by count descending, then alphabetically
+	sort.Slice(result, func(i, j int) bool {
+		if result[i].Count != result[j].Count {
+			return result[i].Count > result[j].Count
+		}
+		return result[i].Tag < result[j].Tag
+	})
+
+	return result
+}
+
+// Slugify converts a title to a denote-compatible slug
+func Slugify(title string) string {
+	title = strings.ToLower(title)
+	var result strings.Builder
+	prevDash := false
+	for _, r := range title {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			result.WriteRune(r)
+			prevDash = false
+		} else if !prevDash {
+			result.WriteRune('-')
+			prevDash = true
+		}
+	}
+	s := strings.Trim(result.String(), "-")
+	return s
+}
+
+// GenerateFilename creates a denote-compatible filename
+func GenerateFilename(identifier, title string, tags []string) string {
+	slug := Slugify(title)
+	if len(tags) > 0 {
+		sort.Strings(tags)
+		return fmt.Sprintf("%s--%s__%s.org", identifier, slug, strings.Join(tags, "_"))
+	}
+	return fmt.Sprintf("%s--%s.org", identifier, slug)
+}
+
+// GenerateFrontmatter creates org-mode frontmatter for a note
+func GenerateFrontmatter(title string, date time.Time, tags []string, identifier string) string {
+	var sb strings.Builder
+	sb.WriteString(fmt.Sprintf("#+title:      %s\n", title))
+	sb.WriteString(fmt.Sprintf("#+date:       [%s]\n", date.Format("2006-01-02 Mon 15:04")))
+	if len(tags) > 0 {
+		sb.WriteString(fmt.Sprintf("#+filetags:   :%s:\n", strings.Join(tags, ":")))
+	}
+	sb.WriteString(fmt.Sprintf("#+identifier: %s\n", identifier))
+	return sb.String()
+}
+
+// listItemRe matches list items with their indentation
+var listItemRe = regexp.MustCompile(`^(\s*)([-+])\s+(.*)$`)
+var orderedListItemRe = regexp.MustCompile(`^(\s*)\d+\.\s+(.*)$`)
+
+func renderOrgToHTML(lines []string) string {
+	var sb strings.Builder
+	var inCodeBlock bool
+	var inTable bool
+	var inPropertyDrawer bool
+	var codeBlockContent []string
+	var currentOrgID string // Track org ID for attachment resolution
+	
+	// Track list state with a stack of indent levels
+	var listStack []int // stack of indent levels
+
+	closeListsToLevel := func(targetIndent int) {
+		for len(listStack) > 0 && listStack[len(listStack)-1] >= targetIndent {
+			sb.WriteString("</li></ul>\n")
+			listStack = listStack[:len(listStack)-1]
+		}
+	}
+
+	closeAllLists := func() {
+		for len(listStack) > 0 {
+			sb.WriteString("</li></ul>\n")
+			listStack = listStack[:len(listStack)-1]
+		}
+	}
+
+	for i := 0; i < len(lines); i++ {
+		line := lines[i]
+		trimmed := strings.TrimSpace(line)
+
+		// Handle export html blocks (pass through raw)
+		if strings.HasPrefix(strings.ToLower(trimmed), "#+begin_export html") {
+			closeAllLists()
+			// Collect until #+end_export
+			var htmlContent []string
+			for i++; i < len(lines); i++ {
+				if strings.HasPrefix(strings.ToLower(strings.TrimSpace(lines[i])), "#+end_export") {
+					break
+				}
+				htmlContent = append(htmlContent, lines[i])
+			}
+			sb.WriteString(`<div class="html-embed">` + strings.Join(htmlContent, "\n") + "</div>\n")
+			continue
+		}
+
+		// Handle code blocks
+		if strings.HasPrefix(strings.ToLower(trimmed), "#+begin_src") ||
+			strings.HasPrefix(strings.ToLower(trimmed), "#+begin_example") {
+			closeAllLists()
+			inCodeBlock = true
+			codeBlockContent = nil
+			continue
+		}
+		if strings.HasPrefix(strings.ToLower(trimmed), "#+end_src") ||
+			strings.HasPrefix(strings.ToLower(trimmed), "#+end_example") {
+			inCodeBlock = false
+			sb.WriteString("<pre><code>")
+			sb.WriteString(html.EscapeString(strings.Join(codeBlockContent, "\n")))
+			sb.WriteString("</code></pre>\n")
+			continue
+		}
+		if inCodeBlock {
+			codeBlockContent = append(codeBlockContent, line)
+			continue
+		}
+
+		// Skip other org-mode directives
+		if strings.HasPrefix(trimmed, "#+") {
+			continue
+		}
+
+		// Handle property drawers - skip entirely
+		if trimmed == ":PROPERTIES:" {
+			inPropertyDrawer = true
+			continue
+		}
+		if trimmed == ":END:" {
+			inPropertyDrawer = false
+			continue
+		}
+		if inPropertyDrawer {
+			// Extract ID if present
+			if strings.HasPrefix(trimmed, ":ID:") {
+				currentOrgID = strings.TrimSpace(strings.TrimPrefix(trimmed, ":ID:"))
+			}
+			continue
+		}
+
+		// Handle raw HTML blocks (iframes, etc.) - pass through without escaping
+		if strings.HasPrefix(trimmed, "<iframe") || strings.HasPrefix(trimmed, "<video") || 
+		   strings.HasPrefix(trimmed, "<audio") || strings.HasPrefix(trimmed, "<embed") {
+			closeAllLists()
+			// Collect the entire HTML block (might span multiple lines)
+			htmlBlock := line
+			tagName := ""
+			if strings.HasPrefix(trimmed, "<iframe") {
+				tagName = "iframe"
+			} else if strings.HasPrefix(trimmed, "<video") {
+				tagName = "video"
+			} else if strings.HasPrefix(trimmed, "<audio") {
+				tagName = "audio"
+			} else if strings.HasPrefix(trimmed, "<embed") {
+				tagName = "embed"
+			}
+			// If not self-closing, collect until closing tag
+			if !strings.Contains(line, "/>") && !strings.Contains(line, "</"+tagName+">") {
+				for i++; i < len(lines); i++ {
+					htmlBlock += "\n" + lines[i]
+					if strings.Contains(lines[i], "</"+tagName+">") || strings.Contains(lines[i], "/>") {
+						break
+					}
+				}
+			}
+			sb.WriteString("<div class=\"html-embed\">" + htmlBlock + "</div>\n")
+			continue
+		}
+
+		// Handle tables
+		if tableRowRe.MatchString(line) {
+			closeAllLists()
+			if !inTable {
+				sb.WriteString("<table>\n")
+				inTable = true
+			}
+			if tableSepRe.MatchString(line) {
+				continue // skip separator rows
+			}
+			cells := strings.Split(strings.Trim(trimmed, "|"), "|")
+			sb.WriteString("<tr>")
+			for _, cell := range cells {
+				sb.WriteString("<td>" + formatInline(strings.TrimSpace(cell)) + "</td>")
+			}
+			sb.WriteString("</tr>\n")
+			continue
+		} else if inTable {
+			sb.WriteString("</table>\n")
+			inTable = false
+		}
+
+		// Handle headings
+		if m := headingRe.FindStringSubmatch(line); m != nil {
+			closeAllLists()
+			level := len(m[1])
+			if level > 6 {
+				level = 6
+			}
+			// Strip org-mode tags like :ATTACH: from heading
+			headingText := headingTagsRe.ReplaceAllString(m[2], "")
+			sb.WriteString(fmt.Sprintf("<h%d>%s</h%d>\n", level, formatInline(headingText), level))
+			continue
+		}
+
+		// Handle unordered list items with nesting
+		if m := listItemRe.FindStringSubmatch(line); m != nil {
+			indent := len(m[1])
+			content := m[3]
+			
+			if len(listStack) == 0 {
+				// Start new list
+				sb.WriteString("<ul>\n<li>" + formatInline(content))
+				listStack = append(listStack, indent)
+			} else {
+				lastIndent := listStack[len(listStack)-1]
+				if indent > lastIndent {
+					// Nested list - start new ul inside current li
+					sb.WriteString("\n<ul>\n<li>" + formatInline(content))
+					listStack = append(listStack, indent)
+				} else if indent < lastIndent {
+					// Going back up - close lists until we reach this level or stack is empty
+					closeListsToLevel(indent + 1)
+					if len(listStack) == 0 {
+						// Stack emptied - start fresh list at this indent
+						sb.WriteString("<ul>\n<li>" + formatInline(content))
+						listStack = append(listStack, indent)
+					} else if listStack[len(listStack)-1] == indent {
+						// We're at the right level
+						sb.WriteString("</li>\n<li>" + formatInline(content))
+					} else {
+						// We need to start a new list at this level
+						sb.WriteString("<ul>\n<li>" + formatInline(content))
+						listStack = append(listStack, indent)
+					}
+				} else {
+					// Same level - close previous li, start new one
+					sb.WriteString("</li>\n<li>" + formatInline(content))
+				}
+			}
+			continue
+		}
+
+		// Handle numbered lists (simplified - no nesting for now)
+		if m := orderedListItemRe.FindStringSubmatch(line); m != nil {
+			closeAllLists()
+			content := m[2]
+			sb.WriteString("<ol>\n<li>" + formatInline(content) + "</li>\n</ol>\n")
+			continue
+		}
+
+		// Handle empty lines
+		if trimmed == "" {
+			// Empty line might end a list if next non-empty line isn't a list item
+			continue
+		}
+
+		// Any other content closes lists
+		closeAllLists()
+
+		// Handle attachment: lines specially (for images with org ID)
+		if strings.HasPrefix(trimmed, "attachment:") && currentOrgID != "" {
+			filePath := strings.TrimPrefix(trimmed, "attachment:")
+			lower := strings.ToLower(filePath)
+			if strings.HasSuffix(lower, ".jpg") || strings.HasSuffix(lower, ".jpeg") ||
+				strings.HasSuffix(lower, ".png") || strings.HasSuffix(lower, ".gif") ||
+				strings.HasSuffix(lower, ".webp") {
+				// Build attachment path: .attach/XX/UUID-without-prefix/filename
+				idPrefix := currentOrgID[:2]
+				idRest := currentOrgID[2:]
+				attachPath := fmt.Sprintf("/.attach/%s/%s/%s", idPrefix, idRest, filePath)
+				sb.WriteString(`<p><img src="` + html.EscapeString(attachPath) + `" alt="` + html.EscapeString(filepath.Base(filePath)) + `" class="org-image"></p>` + "\n")
+				continue
+			}
+		}
+
+		// Regular paragraph
+		sb.WriteString("<p>" + formatInline(trimmed) + "</p>\n")
+	}
+
+	closeAllLists()
+	if inTable {
+		sb.WriteString("</table>\n")
+	}
+
+	result := sb.String()
+	
+	// Resolve attachment paths using the last seen org ID
+	// Org-mode stores attachments in .attach/XX/UUID-without-XX-prefix/filename
+	if currentOrgID != "" && len(currentOrgID) > 2 {
+		idPrefix := currentOrgID[:2]
+		idRest := currentOrgID[2:] // UUID without the first 2 chars
+		attachBase := fmt.Sprintf("/.attach/%s/%s/", idPrefix, idRest)
+		result = strings.ReplaceAll(result, `src="ATTACHMENT:`, `src="`+attachBase)
+		result = strings.ReplaceAll(result, `href="ATTACHMENT:`, `href="`+attachBase)
+	}
+	
+	return result
+}
+
+func formatInline(text string) string {
+	// First, extract and replace org links with placeholders
+	type linkInfo struct {
+		original string
+		html     string
+	}
+	var links []linkInfo
+	
+	text = linkRe.ReplaceAllStringFunc(text, func(m string) string {
+		matches := linkRe.FindStringSubmatch(m)
+		url := matches[1]
+		label := matches[2]
+		
+		var htmlOut string
+		
+		// Handle file links to images
+		if strings.HasPrefix(url, "file:") {
+			filePath := strings.TrimPrefix(url, "file:")
+			lower := strings.ToLower(filePath)
+			if strings.HasSuffix(lower, ".jpg") || strings.HasSuffix(lower, ".jpeg") ||
+				strings.HasSuffix(lower, ".png") || strings.HasSuffix(lower, ".gif") ||
+				strings.HasSuffix(lower, ".webp") {
+				alt := label
+				if alt == "" {
+					alt = filepath.Base(filePath)
+				}
+				htmlOut = `<img src="/` + html.EscapeString(filePath) + `" alt="` + html.EscapeString(alt) + `" class="org-image">`
+			}
+		} else if strings.HasPrefix(url, "attachment:") {
+			// Handle attachment links - these need special path resolution
+			// For now, create a placeholder that we'll update later
+			filePath := strings.TrimPrefix(url, "attachment:")
+			lower := strings.ToLower(filePath)
+			if strings.HasSuffix(lower, ".jpg") || strings.HasSuffix(lower, ".jpeg") ||
+				strings.HasSuffix(lower, ".png") || strings.HasSuffix(lower, ".gif") ||
+				strings.HasSuffix(lower, ".webp") {
+				// Mark as attachment image to be resolved later
+				htmlOut = `<img src="ATTACHMENT:` + html.EscapeString(filePath) + `" alt="` + html.EscapeString(filepath.Base(filePath)) + `" class="org-image org-attachment">`
+			} else {
+				htmlOut = `<a href="ATTACHMENT:` + html.EscapeString(filePath) + `" class="org-attachment">` + html.EscapeString(filepath.Base(filePath)) + `</a>`
+			}
+		}
+		
+		if htmlOut == "" {
+			if label == "" {
+				label = url
+			}
+			htmlOut = `<a href="` + html.EscapeString(url) + `" target="_blank" rel="noopener">` + html.EscapeString(label) + `</a>`
+		}
+		
+		placeholder := fmt.Sprintf("\x00LINK%d\x00", len(links))
+		links = append(links, linkInfo{original: m, html: htmlOut})
+		return placeholder
+	})
+	
+	// Handle attachment: links (convert to images if image file)
+	text = attachmentRe.ReplaceAllStringFunc(text, func(m string) string {
+		matches := attachmentRe.FindStringSubmatch(m)
+		filePath := matches[1]
+		lower := strings.ToLower(filePath)
+		
+		var htmlOut string
+		if strings.HasSuffix(lower, ".jpg") || strings.HasSuffix(lower, ".jpeg") ||
+			strings.HasSuffix(lower, ".png") || strings.HasSuffix(lower, ".gif") ||
+			strings.HasSuffix(lower, ".webp") {
+			// Try common attachment paths
+			htmlOut = `<img src="/data/` + html.EscapeString(filePath) + `" alt="` + html.EscapeString(filepath.Base(filePath)) + `" class="org-image">`
+		} else {
+			htmlOut = `<a href="/data/` + html.EscapeString(filePath) + `">` + html.EscapeString(filePath) + `</a>`
+		}
+		
+		placeholder := fmt.Sprintf("\x00LINK%d\x00", len(links))
+		links = append(links, linkInfo{original: m, html: htmlOut})
+		return placeholder
+	})
+	
+	// Handle raw URLs (before escaping)
+	text = rawUrlRe.ReplaceAllStringFunc(text, func(m string) string {
+		htmlOut := `<a href="` + html.EscapeString(m) + `" target="_blank" rel="noopener">` + html.EscapeString(m) + `</a>`
+		placeholder := fmt.Sprintf("\x00LINK%d\x00", len(links))
+		links = append(links, linkInfo{original: m, html: htmlOut})
+		return placeholder
+	})
+	
+	// Escape HTML
+	text = html.EscapeString(text)
+	
+	// Apply formatting (bold, italic, code) BEFORE restoring links
+	// Bold: *text*
+	text = boldRe.ReplaceAllString(text, "<strong>$1</strong>")
+
+	// Italic: /text/
+	text = italicRe.ReplaceAllString(text, "<em>$1</em>")
+
+	// Code: ~text~
+	text = codeRe.ReplaceAllString(text, "<code>$1</code>")
+
+	// Verbatim: =text=
+	text = verbatimRe.ReplaceAllString(text, "<code>$1</code>")
+
+	// Restore links from placeholders (after formatting to avoid mangling HTML)
+	for i, link := range links {
+		placeholder := fmt.Sprintf("\x00LINK%d\x00", i)
+		text = strings.Replace(text, html.EscapeString(placeholder), link.html, 1)
+	}
+
+	return text
+}

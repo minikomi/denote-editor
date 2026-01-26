@@ -1,0 +1,1856 @@
+{{define "title"}}Edit: {{.Note.Title}}{{end}}
+
+{{define "body"}}
+<div class="editor-container">
+    <header class="editor-header">
+        <a href="/note/{{.Note.Identifier}}" class="editor-back">✕</a>
+        <div class="editor-toolbar">
+            <button type="button" data-action="undo" title="Undo">↩</button>
+            <button type="button" data-action="redo" title="Redo">↪</button>
+            <span class="toolbar-sep"></span>
+            <button type="button" data-action="dedent" title="Dedent">←</button>
+            <button type="button" data-action="indent" title="Indent">→</button>
+            <span class="toolbar-sep"></span>
+            <button type="button" data-action="heading" title="Heading">H</button>
+            <button type="button" data-action="list" title="List">•</button>
+            <button type="button" data-action="link" title="Link">🔗</button>
+            <button type="button" data-action="image" title="Image">🖼</button>
+            <span class="toolbar-sep"></span>
+            <button type="button" data-action="move-up" title="Move block up">▲</button>
+            <button type="button" data-action="move-down" title="Move block down">▼</button>
+            <span class="toolbar-sep"></span>
+            <button type="button" data-action="cycle-fold" title="Cycle fold">⋯</button>
+        </div>
+        <span class="editor-status" id="status"></span>
+    </header>
+
+    <div class="editor-meta">
+        <input type="text" id="title" class="meta-title" value="{{.Note.Title}}" placeholder="Title">
+        <div class="tags-input-wrapper">
+            <input type="text" id="tags" class="meta-tags" value="{{.TagsStr}}" placeholder="Tags (comma separated)" autocomplete="off">
+            <div id="tags-dropdown" class="tags-dropdown"></div>
+        </div>
+        <div id="date-display" class="meta-date" data-date="{{.Note.DateStr}}">{{.Note.DateStr}}</div>
+    </div>
+
+    <div class="editor-wrapper">
+        <div id="gutter" class="editor-gutter"></div>
+        <div id="editor" class="editor-content" contenteditable="true" spellcheck="false"></div>
+    </div>
+</div>
+
+<!-- Date Modal -->
+<div id="date-modal" class="modal-overlay">
+    <div class="modal-content">
+        <div class="modal-header">
+            <span class="modal-title">Edit Date & Time</span>
+            <button type="button" class="modal-close" id="date-modal-close">✕</button>
+        </div>
+        <div class="modal-body">
+            <label class="modal-label">
+                Date
+                <input type="date" id="date-input" class="modal-input">
+            </label>
+            <label class="modal-label">
+                Time
+                <input type="time" id="time-input" class="modal-input">
+            </label>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="modal-btn modal-btn-secondary" id="date-modal-cancel">Cancel</button>
+            <button type="button" class="modal-btn modal-btn-primary" id="date-modal-save">Save</button>
+        </div>
+    </div>
+</div>
+
+<!-- Link Modal -->
+<div id="link-modal" class="modal-overlay">
+    <div class="modal-content">
+        <div class="modal-header">
+            <span class="modal-title">Edit Link</span>
+            <button type="button" class="modal-close" id="link-modal-close">✕</button>
+        </div>
+        <div class="modal-body">
+            <label class="modal-label">
+                URL
+                <input type="text" id="link-url" class="modal-input" placeholder="https://example.com">
+            </label>
+            <label class="modal-label">
+                Description
+                <input type="text" id="link-description" class="modal-input" placeholder="Link text">
+            </label>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="modal-btn modal-btn-secondary" id="link-modal-delete">Delete</button>
+            <div class="modal-footer-spacer"></div>
+            <button type="button" class="modal-btn modal-btn-secondary" id="link-modal-cancel">Cancel</button>
+            <button type="button" class="modal-btn modal-btn-primary" id="link-modal-save">Save</button>
+        </div>
+    </div>
+</div>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    background: #fff !important;
+}
+
+.editor-container {
+    display: block !important;
+    overflow: visible !important;
+    min-height: 100vh;
+    min-height: 100dvh;
+}
+
+.editor-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-bottom: 1px solid #e0e0e0;
+    background: #fafafa;
+    flex-shrink: 0;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+}
+
+.editor-back {
+    font-size: 18px;
+    text-decoration: none;
+    color: #333;
+    padding: 4px 8px;
+    min-width: 36px;
+    min-height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.editor-status {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-left: auto;
+    flex-shrink: 0;
+    background: transparent;
+    transition: background 0.2s;
+}
+
+.editor-status.dirty {
+    background: #f59e0b;
+}
+
+.editor-status.saving {
+    background: #3b82f6;
+}
+
+.editor-status.saved {
+    background: #22c55e;
+}
+
+.editor-meta {
+    padding: 8px 12px;
+    border-bottom: 1px solid #e0e0e0;
+    background: #fafafa;
+    flex-shrink: 0;
+}
+
+.meta-title {
+    width: 100%;
+    border: none;
+    background: transparent;
+    font-size: 17px;
+    font-weight: 600;
+    color: #000;
+    padding: 2px 0;
+    margin-bottom: 4px;
+    outline: none;
+}
+
+.meta-title::placeholder {
+    color: #aaa;
+}
+
+.tags-input-wrapper {
+    position: relative;
+}
+
+.meta-tags {
+    width: 100%;
+    border: none;
+    background: transparent;
+    font-size: 13px;
+    color: #555;
+    padding: 2px 0;
+    margin-bottom: 2px;
+    outline: none;
+    font-family: 'SF Mono', 'Menlo', monospace;
+}
+
+.meta-tags::placeholder {
+    color: #aaa;
+}
+
+.tags-dropdown {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    max-height: 200px;
+    overflow-y: auto;
+    z-index: 200;
+}
+
+.tags-dropdown.open {
+    display: block;
+}
+
+.tags-dropdown-item {
+    padding: 10px 12px;
+    cursor: pointer;
+    font-family: 'SF Mono', 'Menlo', monospace;
+    font-size: 14px;
+}
+
+.tags-dropdown-item:hover,
+.tags-dropdown-item.selected {
+    background: #f0f0f0;
+}
+
+.tags-dropdown-item:active {
+    background: #e0e0e0;
+}
+
+.meta-date {
+    font-size: 11px;
+    color: #888;
+    font-family: 'SF Mono', 'Menlo', monospace;
+    padding: 2px 0;
+    cursor: pointer;
+}
+
+.meta-date:hover {
+    color: #007aff;
+}
+
+.editor-toolbar {
+    display: flex;
+    gap: 2px;
+    flex: 1;
+    overflow-x: auto;
+}
+
+.editor-toolbar button {
+    min-width: 28px;
+    height: 28px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    background: #fff;
+    font-size: 12px;
+    color: #333;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    flex-shrink: 0;
+}
+
+.editor-toolbar button:active {
+    background: #e8e8e8;
+}
+
+.toolbar-sep {
+    width: 1px;
+    height: 16px;
+    background: #ddd;
+    margin: 0 2px;
+    align-self: center;
+}
+
+.editor-wrapper {
+    display: flex;
+}
+
+.editor-gutter {
+    width: 28px;
+    flex-shrink: 0;
+    background: #fafafa;
+    border-right: 1px solid #e0e0e0;
+    overflow: hidden;
+    position: relative;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.editor-gutter .fold-toggle {
+    position: absolute;
+    left: 0;
+    width: 28px;
+    height: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #666;
+    font-size: 12px;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.editor-gutter .fold-toggle:hover {
+    color: #007aff;
+}
+
+.editor-gutter .fold-toggle.folded {
+    color: #007aff;
+}
+
+.editor-content {
+    flex: 1;
+    padding: 16px !important;
+    padding-bottom: 50vh !important; /* extra space for mobile keyboard */
+    font-family: 'SF Mono', 'Menlo', 'Monaco', 'Courier New', monospace;
+    font-size: 16px;
+    line-height: 26px;
+    outline: none;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    background: #fff !important;
+    color: #000 !important;
+}
+
+.editor-content:empty:before {
+    content: 'Start writing...';
+    color: #aaa;
+}
+
+.editor-content .line {
+    display: block;
+    min-height: 26px;
+}
+
+.editor-content .line.header.folded {
+    color: #666;
+}
+
+.editor-content .line.header.folded::after {
+    content: ' [...]';
+    color: #999;
+}
+
+.h1 { font-weight: bold; }
+.h2 { font-weight: bold; color: #333; }
+.h3 { font-weight: bold; color: #555; }
+
+/* Block controls - shown in gutter */
+.line {
+    position: relative;
+}
+
+/* Image preview in editor - hide link text, show only image */
+.line.image-line {
+    padding: 4px 0;
+    font-size: 0; /* Hide the link text */
+}
+
+.image-preview-container {
+    position: relative;
+    display: inline-block;
+    font-size: 16px; /* Restore font size for any text inside */
+}
+
+.line.image-line .image-preview {
+    max-width: 300px;
+    max-height: 200px;
+    border-radius: 6px;
+    display: block;
+}
+
+.image-delete {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 24px;
+    height: 24px;
+    border: none;
+    background: rgba(0,0,0,0.7);
+    color: white;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 14px;
+    line-height: 1;
+    display: none;
+    z-index: 10;
+}
+
+.image-preview-container:hover .image-delete {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+
+
+@media screen and (max-width: 768px) {
+    .meta-title {
+        font-size: 18px;
+    }
+    .editor-content {
+        font-size: 16px;
+    }
+}
+
+/* Modal styles */
+.modal-overlay {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.modal-overlay.open {
+    display: flex;
+}
+
+.modal-content {
+    background: #fff;
+    border-radius: 12px;
+    width: 100%;
+    max-width: 400px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+    overflow: hidden;
+}
+
+.modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    border-bottom: 1px solid #e0e0e0;
+}
+
+.modal-title {
+    font-weight: 600;
+    font-size: 17px;
+}
+
+.modal-close {
+    background: none;
+    border: none;
+    font-size: 18px;
+    color: #666;
+    cursor: pointer;
+    padding: 4px;
+}
+
+.modal-body {
+    padding: 20px;
+}
+
+.modal-label {
+    display: block;
+    font-size: 14px;
+    color: #555;
+    margin-bottom: 16px;
+}
+
+.modal-input {
+    display: block;
+    width: 100%;
+    margin-top: 6px;
+    padding: 10px 12px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    font-size: 16px;
+    outline: none;
+}
+
+.modal-input:focus {
+    border-color: #007aff;
+}
+
+.modal-footer {
+    display: flex;
+    gap: 10px;
+    padding: 16px 20px;
+    border-top: 1px solid #e0e0e0;
+    background: #fafafa;
+}
+
+.modal-footer-spacer {
+    flex: 1;
+}
+
+.modal-btn {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 8px;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.modal-btn-primary {
+    background: #007aff;
+    color: #fff;
+}
+
+.modal-btn-primary:active {
+    background: #0056b3;
+}
+
+.modal-btn-secondary {
+    background: #e8e8e8;
+    color: #333;
+}
+
+.modal-btn-secondary:active {
+    background: #d0d0d0;
+}
+
+#link-modal-delete {
+    color: #dc3545;
+}
+
+/* Link styles in editor */
+.org-link {
+    color: #007aff;
+    text-decoration: none;
+    cursor: pointer;
+    border-bottom: 1px solid rgba(0, 122, 255, 0.3);
+}
+
+.org-link:hover {
+    border-bottom-color: #007aff;
+}
+</style>
+
+<script>
+(function() {
+    const titleInput = document.getElementById('title');
+    const tagsInput = document.getElementById('tags');
+    const dateDisplay = document.getElementById('date-display');
+    const tagsDropdown = document.getElementById('tags-dropdown');
+    
+    // Track current date value
+    let currentDateStr = dateDisplay.dataset.date;
+    const editor = document.getElementById('editor');
+    const gutter = document.getElementById('gutter');
+    const status = document.getElementById('status');
+    const noteId = '{{.Note.Identifier}}';
+    
+    // Gutter touch handling - prevent focus loss on mobile
+    let touchedFoldToggle = null;
+    gutter.addEventListener('mousedown', (e) => {
+        if (e.target.closest('.fold-toggle')) {
+            e.preventDefault();
+        }
+    });
+    gutter.addEventListener('touchstart', (e) => {
+        const toggle = e.target.closest('.fold-toggle');
+        if (toggle) {
+            e.preventDefault();
+            touchedFoldToggle = toggle;
+        }
+    }, { passive: false });
+    gutter.addEventListener('touchend', (e) => {
+        if (touchedFoldToggle) {
+            e.preventDefault();
+            handleFoldToggle(touchedFoldToggle);
+            touchedFoldToggle = null;
+        }
+    }, { passive: false });
+    gutter.addEventListener('click', (e) => {
+        const toggle = e.target.closest('.fold-toggle');
+        if (toggle) {
+            handleFoldToggle(toggle);
+        }
+    });
+    
+    function handleFoldToggle(toggle) {
+        const lineIndex = toggle.dataset.lineIndex;
+        const line = editor.querySelector(`.line[data-line-index="${lineIndex}"]`);
+        if (line && line.classList.contains('header')) {
+            toggleFold(line);
+        }
+    }
+    
+    // All available tags for autocomplete
+    let allTags = [];
+    fetch('/api/tags')
+        .then(r => r.json())
+        .then(tags => { allTags = tags || []; });
+    
+    let saveTimeout = null;
+    let isDirty = false;
+    
+    // Initialize content
+    const initialContent = {{.Note.BodyOnly | toJSON}};
+    renderContent(initialContent);
+    
+    function setStatus(state) {
+        status.className = 'editor-status';
+        if (state === 'dirty') status.classList.add('dirty');
+        else if (state === 'saving') status.classList.add('saving');
+        else if (state === 'saved') status.classList.add('saved');
+        // Clear saved indicator after delay
+        if (state === 'saved') {
+            setTimeout(() => {
+                if (status.classList.contains('saved')) {
+                    status.className = 'editor-status';
+                }
+            }, 2000);
+        }
+    }
+    
+    function getPlainText() {
+        // Convert editor content back to plain text
+        let text = '';
+        editor.querySelectorAll('.line').forEach((line, i) => {
+            if (i > 0) text += '\n';
+            // Get text from nodes, reconstructing org-mode links
+            let lineText = '';
+            line.childNodes.forEach(node => {
+                if (node.nodeType === Node.TEXT_NODE) {
+                    lineText += node.textContent;
+                } else if (node.classList && node.classList.contains('org-link')) {
+                    // Reconstruct org-mode link format
+                    const url = node.dataset.url || '';
+                    const desc = node.textContent || '';
+                    lineText += `[[${url}][${desc}]]`;
+                }
+            });
+            text += lineText;
+        });
+        return text;
+    }
+    
+    function renderContent(text) {
+        // Save folded state before re-render
+        const foldedHeaders = new Map();
+        document.querySelectorAll('.line.header.folded').forEach(h => {
+            // Use the header text as key (more reliable than index which may shift)
+            foldedHeaders.set(h.textContent.trim(), true);
+        });
+        
+        const lines = text.split('\n');
+        editor.innerHTML = '';
+        
+        lines.forEach((lineText, i) => {
+            const div = document.createElement('div');
+            div.className = 'line';
+            div.dataset.lineIndex = i;
+            
+            // Detect line type
+            const headerMatch = lineText.match(/^(\*+)\s/);
+            const listMatch = lineText.match(/^(\s*)[-+]\s/);
+            const imageMatch = lineText.match(/\[\[file:(images\/[^\]]+\.(jpg|jpeg|png|gif|webp))\]\]/i);
+            
+            let isMovable = false;
+            
+            if (headerMatch) {
+                div.classList.add('header', 'h' + Math.min(headerMatch[1].length, 3));
+                div.dataset.level = headerMatch[1].length;
+                div.dataset.blockType = 'header';
+                isMovable = true;
+            } else if (listMatch) {
+                div.dataset.blockType = 'list';
+                div.dataset.indent = listMatch[1].length;
+                isMovable = true;
+            } else if (imageMatch) {
+                div.classList.add('image-line');
+                div.dataset.blockType = 'image';
+                div.dataset.imagePath = imageMatch[1];
+                isMovable = true;
+            }
+            
+            // Mark movable blocks
+            if (isMovable) {
+                div.classList.add('movable');
+            }
+            
+            // Add text content, rendering links specially
+            renderLineContent(div, lineText);
+            
+            // Add image preview (non-editable)
+            if (imageMatch) {
+                const imgContainer = document.createElement('div');
+                imgContainer.className = 'image-preview-container';
+                imgContainer.contentEditable = 'false';
+                
+                const img = document.createElement('img');
+                img.className = 'image-preview';
+                img.src = '/' + imageMatch[1];
+                img.alt = 'Image preview';
+                imgContainer.appendChild(img);
+                
+                const deleteBtn = document.createElement('button');
+                deleteBtn.className = 'image-delete';
+                deleteBtn.innerHTML = '✕';
+                deleteBtn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); deleteLine(i); };
+                imgContainer.appendChild(deleteBtn);
+                
+                div.appendChild(imgContainer);
+            }
+            
+            editor.appendChild(div);
+        });
+        
+        // Ensure at least one line
+        if (editor.children.length === 0) {
+            const div = document.createElement('div');
+            div.className = 'line';
+            div.dataset.lineIndex = '0';
+            div.appendChild(document.createElement('br'));
+            editor.appendChild(div);
+        }
+        
+        // Restore folded state
+        if (foldedHeaders.size > 0) {
+            document.querySelectorAll('.line.header').forEach(h => {
+                if (foldedHeaders.has(h.textContent.trim())) {
+                    h.classList.add('folded');
+                    // Hide children until next header of same or higher level
+                    const level = parseInt(h.dataset.level);
+                    let next = h.nextElementSibling;
+                    while (next) {
+                        if (next.classList.contains('header')) {
+                            const nextLevel = parseInt(next.dataset.level);
+                            if (nextLevel <= level) break;
+                        }
+                        next.style.display = 'none';
+                        next = next.nextElementSibling;
+                    }
+                }
+            });
+        }
+        
+        updateGutter();
+        updateMoveButtons();
+    }
+    
+    // Render line content with link parsing
+    function renderLineContent(container, text) {
+        // Regex to match org-mode links: [[url][description]] or [[url]]
+        const linkRegex = /\[\[([^\]]+)\](?:\[([^\]]+)\])?\]/g;
+        let lastIndex = 0;
+        let match;
+        
+        while ((match = linkRegex.exec(text)) !== null) {
+            // Add text before the link
+            if (match.index > lastIndex) {
+                container.appendChild(document.createTextNode(text.substring(lastIndex, match.index)));
+            }
+            
+            const url = match[1];
+            const description = match[2] || url;
+            
+            // Check if this is an image link (already handled separately)
+            if (/^file:images\/.*\.(jpg|jpeg|png|gif|webp)$/i.test(url)) {
+                // Keep as raw text for image handling
+                container.appendChild(document.createTextNode(match[0]));
+            } else {
+                // Create clickable link element
+                const linkSpan = document.createElement('span');
+                linkSpan.className = 'org-link';
+                linkSpan.textContent = description;
+                linkSpan.dataset.url = url;
+                linkSpan.contentEditable = 'false';
+                linkSpan.onclick = (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    openLinkModal(url, description, linkSpan);
+                };
+                container.appendChild(linkSpan);
+            }
+            
+            lastIndex = match.index + match[0].length;
+        }
+        
+        // Add remaining text after last link
+        if (lastIndex < text.length) {
+            container.appendChild(document.createTextNode(text.substring(lastIndex)));
+        }
+        
+        // If no content was added, add empty text node
+        if (container.childNodes.length === 0 || (container.childNodes.length === 1 && container.firstChild.textContent === '')) {
+            if (container.childNodes.length === 0) {
+                container.appendChild(document.createTextNode(''));
+            }
+        }
+    }
+    
+    function deleteLine(index) {
+        const text = getPlainText();
+        const lines = text.split('\n');
+        lines.splice(index, 1);
+        renderContent(lines.join('\n'));
+        scheduleSave();
+    }
+    
+    function moveBlock(index, direction) {
+        const text = getPlainText();
+        const lines = text.split('\n');
+        const line = lines[index];
+        let newIndex = index; // Track where the block ends up
+        
+        // Determine block type and constraints
+        const headerMatch = line.match(/^(\*+)\s/);
+        const listMatch = line.match(/^(\s*)[-+]\s/);
+        
+        if (headerMatch) {
+            // Moving a header - include its content until next same-or-higher level header
+            const level = headerMatch[1].length;
+            let endIndex = index + 1;
+            while (endIndex < lines.length) {
+                const nextHeader = lines[endIndex].match(/^(\*+)\s/);
+                if (nextHeader && nextHeader[1].length <= level) break;
+                endIndex++;
+            }
+            
+            // Find valid move targets
+            if (direction === -1) {
+                // Move up - find previous header of same level
+                let targetIndex = index - 1;
+                while (targetIndex >= 0) {
+                    const prevHeader = lines[targetIndex].match(/^(\*+)\s/);
+                    if (prevHeader && prevHeader[1].length === level) {
+                        // Move block before this header
+                        const block = lines.splice(index, endIndex - index);
+                        lines.splice(targetIndex, 0, ...block);
+                        newIndex = targetIndex;
+                        break;
+                    } else if (prevHeader && prevHeader[1].length < level) {
+                        // Can't escape parent
+                        break;
+                    }
+                    targetIndex--;
+                }
+            } else {
+                // Move down - find next header of same level after our block
+                let targetIndex = endIndex;
+                while (targetIndex < lines.length) {
+                    const nextHeader = lines[targetIndex].match(/^(\*+)\s/);
+                    if (nextHeader && nextHeader[1].length === level) {
+                        // Find end of that header's block
+                        let nextEnd = targetIndex + 1;
+                        while (nextEnd < lines.length) {
+                            const h = lines[nextEnd].match(/^(\*+)\s/);
+                            if (h && h[1].length <= level) break;
+                            nextEnd++;
+                        }
+                        // Move our block after that block
+                        const block = lines.splice(index, endIndex - index);
+                        const insertAt = nextEnd - block.length;
+                        lines.splice(insertAt, 0, ...block);
+                        newIndex = insertAt;
+                        break;
+                    } else if (nextHeader && nextHeader[1].length < level) {
+                        // Can't escape parent
+                        break;
+                    }
+                    targetIndex++;
+                }
+            }
+        } else if (listMatch) {
+            // Moving a list item with its children (deeper indented items)
+            const indent = listMatch[1].length;
+            
+            // Find end of this list item's block (includes children)
+            let endIndex = index + 1;
+            while (endIndex < lines.length) {
+                const nextLine = lines[endIndex];
+                const nextList = nextLine.match(/^(\s*)[-+]\s/);
+                // Stop if we hit a line at same or lower indent, or non-list
+                if (!nextList || nextList[1].length <= indent) break;
+                endIndex++;
+            }
+            
+            if (direction === -1) {
+                // Move up - find previous sibling at same indent
+                let targetIndex = index - 1;
+                while (targetIndex >= 0) {
+                    const prevLine = lines[targetIndex];
+                    const prevList = prevLine.match(/^(\s*)[-+]\s/);
+                    if (!prevList || prevList[1].length < indent) break; // hit parent or non-list
+                    if (prevList[1].length === indent) {
+                        // Found sibling - move our block before it
+                        const block = lines.splice(index, endIndex - index);
+                        lines.splice(targetIndex, 0, ...block);
+                        newIndex = targetIndex;
+                        break;
+                    }
+                    targetIndex--;
+                }
+            } else {
+                // Move down - find next sibling at same indent after our block
+                let targetIndex = endIndex;
+                while (targetIndex < lines.length) {
+                    const nextLine = lines[targetIndex];
+                    const nextList = nextLine.match(/^(\s*)[-+]\s/);
+                    if (!nextList || nextList[1].length < indent) break; // hit parent or non-list
+                    if (nextList[1].length === indent) {
+                        // Found sibling - find end of its block
+                        let nextEnd = targetIndex + 1;
+                        while (nextEnd < lines.length) {
+                            const l = lines[nextEnd];
+                            const m = l.match(/^(\s*)[-+]\s/);
+                            if (!m || m[1].length <= indent) break;
+                            nextEnd++;
+                        }
+                        // Move our block after that sibling's block
+                        const block = lines.splice(index, endIndex - index);
+                        const insertAt = nextEnd - block.length;
+                        lines.splice(insertAt, 0, ...block);
+                        newIndex = insertAt;
+                        break;
+                    }
+                    targetIndex++;
+                }
+            }
+        } else {
+            // Image or other movable - simple swap if adjacent is compatible
+            if (direction === -1 && index > 0) {
+                [lines[index], lines[index - 1]] = [lines[index - 1], lines[index]];
+                newIndex = index - 1;
+            } else if (direction === 1 && index < lines.length - 1) {
+                [lines[index], lines[index + 1]] = [lines[index + 1], lines[index]];
+                newIndex = index + 1;
+            }
+        }
+        
+        renderContent(lines.join('\n'));
+        scheduleSave();
+        
+        // Focus the moved line at end of text
+        setTimeout(() => {
+            const movedLine = editor.querySelector(`[data-line-index="${newIndex}"]`);
+            if (movedLine) {
+                movedLine.focus();
+                // Place cursor at end of line
+                const range = document.createRange();
+                const sel = window.getSelection();
+                const textNode = movedLine.firstChild;
+                if (textNode && textNode.nodeType === Node.TEXT_NODE) {
+                    range.setStart(textNode, textNode.textContent.length);
+                    range.collapse(true);
+                    sel.removeAllRanges();
+                    sel.addRange(range);
+                }
+            }
+        }, 0);
+    }
+    
+    function updateMoveButtons() {
+        // Disable buttons that can't move
+        const lines = Array.from(editor.querySelectorAll('.line'));
+        lines.forEach((line, i) => {
+            const upBtn = line.querySelector('.move-up');
+            const downBtn = line.querySelector('.move-down');
+            if (!upBtn || !downBtn) return;
+            
+            const blockType = line.dataset.blockType;
+            
+            if (blockType === 'header') {
+                const level = parseInt(line.dataset.level);
+                // Check if can move up
+                let canMoveUp = false;
+                for (let j = i - 1; j >= 0; j--) {
+                    const prev = lines[j];
+                    if (prev.dataset.blockType === 'header') {
+                        const prevLevel = parseInt(prev.dataset.level);
+                        if (prevLevel === level) { canMoveUp = true; break; }
+                        if (prevLevel < level) break;
+                    }
+                }
+                upBtn.disabled = !canMoveUp;
+                
+                // Check if can move down (simplified)
+                let canMoveDown = false;
+                let afterBlock = false;
+                for (let j = i + 1; j < lines.length; j++) {
+                    const next = lines[j];
+                    if (next.dataset.blockType === 'header') {
+                        const nextLevel = parseInt(next.dataset.level);
+                        if (nextLevel <= level) afterBlock = true;
+                        if (afterBlock && nextLevel === level) { canMoveDown = true; break; }
+                        if (nextLevel < level) break;
+                    }
+                }
+                downBtn.disabled = !canMoveDown;
+            } else if (blockType === 'list') {
+                const indent = parseInt(line.dataset.indent || '0');
+                const prevLine = lines[i - 1];
+                const nextLine = lines[i + 1];
+                upBtn.disabled = !prevLine || prevLine.dataset.blockType !== 'list' || parseInt(prevLine.dataset.indent || '0') !== indent;
+                downBtn.disabled = !nextLine || nextLine.dataset.blockType !== 'list' || parseInt(nextLine.dataset.indent || '0') !== indent;
+            }
+        });
+    }
+    
+    function updateGutter() {
+        gutter.innerHTML = '';
+        const editorRect = editor.getBoundingClientRect();
+        
+        // Only add fold toggles for headers (move controls are now in toolbar)
+        editor.querySelectorAll('.line.header').forEach((line) => {
+            const lineRect = line.getBoundingClientRect();
+            const toggle = document.createElement('div');
+            toggle.className = 'fold-toggle' + (line.classList.contains('folded') ? ' folded' : '');
+            toggle.textContent = line.classList.contains('folded') ? '▸' : '▾';
+            toggle.style.top = (lineRect.top - editorRect.top) + 'px';
+            toggle.dataset.lineIndex = line.dataset.lineIndex;
+            gutter.appendChild(toggle);
+        });
+        
+        // Match gutter height to editor scroll height
+        gutter.style.height = editor.scrollHeight + 'px';
+    }
+    
+    // Cycle fold state: 0 = top level folded, 1 = top open + second level folded, 2 = all open
+    let foldCycleState = 2; // Start with all open
+    
+    function cycleFoldState() {
+        foldCycleState = (foldCycleState + 1) % 3;
+        
+        const headers = editor.querySelectorAll('.line.header');
+        if (headers.length === 0) return;
+        
+        // Find the minimum and second-minimum header levels in the document
+        const levels = new Set();
+        headers.forEach(h => levels.add(parseInt(h.dataset.level)));
+        const sortedLevels = Array.from(levels).sort((a, b) => a - b);
+        const topLevel = sortedLevels[0];
+        const secondLevel = sortedLevels[1] || topLevel;
+        
+        // First unfold everything
+        headers.forEach(h => {
+            h.classList.remove('folded');
+        });
+        editor.querySelectorAll('.line').forEach(line => {
+            line.style.display = '';
+        });
+        
+        if (foldCycleState === 0) {
+            // Fold all top-level headers
+            headers.forEach(h => {
+                if (parseInt(h.dataset.level) === topLevel) {
+                    foldHeader(h);
+                }
+            });
+        } else if (foldCycleState === 1) {
+            // Fold all second-level headers (top level open)
+            headers.forEach(h => {
+                if (parseInt(h.dataset.level) === secondLevel) {
+                    foldHeader(h);
+                }
+            });
+        }
+        // foldCycleState === 2: all open (already done above)
+        
+        updateGutter();
+    }
+    
+    function foldHeader(headerLine) {
+        const level = parseInt(headerLine.dataset.level);
+        headerLine.classList.add('folded');
+        
+        let next = headerLine.nextElementSibling;
+        while (next) {
+            if (next.classList.contains('header')) {
+                const nextLevel = parseInt(next.dataset.level);
+                if (nextLevel <= level) break;
+            }
+            next.style.display = 'none';
+            next = next.nextElementSibling;
+        }
+    }
+    
+    function toggleFold(headerLine) {
+        const level = parseInt(headerLine.dataset.level);
+        const isFolded = headerLine.classList.contains('folded');
+        
+        if (isFolded) {
+            // Unfold
+            headerLine.classList.remove('folded');
+            
+            // Show lines until next header of same or higher level
+            // But respect nested folded headers - don't show their children
+            let next = headerLine.nextElementSibling;
+            let skipUntilLevel = null; // If set, skip lines until we see a header at this level or higher
+            
+            while (next) {
+                if (next.classList.contains('header')) {
+                    const nextLevel = parseInt(next.dataset.level);
+                    if (nextLevel <= level) break;
+                    
+                    // Check if we should stop skipping
+                    if (skipUntilLevel !== null && nextLevel <= skipUntilLevel) {
+                        skipUntilLevel = null;
+                    }
+                    
+                    // Show this header
+                    if (skipUntilLevel === null) {
+                        next.style.display = '';
+                        // If this header is folded, skip its children
+                        if (next.classList.contains('folded')) {
+                            skipUntilLevel = nextLevel;
+                        }
+                    }
+                } else {
+                    // Non-header line - show only if not skipping
+                    if (skipUntilLevel === null) {
+                        next.style.display = '';
+                    }
+                }
+                next = next.nextElementSibling;
+            }
+        } else {
+            // Fold
+            headerLine.classList.add('folded');
+            
+            // Hide lines until next header of same or higher level
+            let next = headerLine.nextElementSibling;
+            while (next) {
+                if (next.classList.contains('header')) {
+                    const nextLevel = parseInt(next.dataset.level);
+                    if (nextLevel <= level) break;
+                }
+                next.style.display = 'none';
+                next = next.nextElementSibling;
+            }
+        }
+        
+        updateGutter();
+    }
+    
+    async function save() {
+        if (!isDirty) return;
+        
+        setStatus('saving');
+        
+        try {
+            const resp = await fetch(`/note/${noteId}/save`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    title: titleInput.value,
+                    tags: tagsInput.value,
+                    date: currentDateStr,
+                    body: getPlainText()
+                })
+            });
+            
+            if (resp.ok) {
+                isDirty = false;
+                setStatus('saved');
+            } else {
+                setStatus('');
+            }
+        } catch (e) {
+            setStatus('');
+        }
+    }
+    
+    function scheduleSave() {
+        isDirty = true;
+        setStatus('dirty');
+        
+        if (saveTimeout) {
+            clearTimeout(saveTimeout);
+        }
+        saveTimeout = setTimeout(save, 2500);
+    }
+    
+    titleInput.addEventListener('input', scheduleSave);
+    tagsInput.addEventListener('input', () => {
+        scheduleSave();
+        showTagSuggestions();
+    });
+    
+    tagsInput.addEventListener('focus', showTagSuggestions);
+    tagsInput.addEventListener('blur', () => {
+        // Delay to allow click on dropdown
+        setTimeout(() => tagsDropdown.classList.remove('open'), 150);
+    });
+    
+    tagsInput.addEventListener('keydown', (e) => {
+        if (!tagsDropdown.classList.contains('open')) return;
+        
+        const items = tagsDropdown.querySelectorAll('.tags-dropdown-item');
+        const selected = tagsDropdown.querySelector('.tags-dropdown-item.selected');
+        let idx = Array.from(items).indexOf(selected);
+        
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            idx = Math.min(idx + 1, items.length - 1);
+            items.forEach((it, i) => it.classList.toggle('selected', i === idx));
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            idx = Math.max(idx - 1, 0);
+            items.forEach((it, i) => it.classList.toggle('selected', i === idx));
+        } else if (e.key === 'Enter' && selected) {
+            e.preventDefault();
+            selectTag(selected.textContent);
+        } else if (e.key === 'Escape') {
+            tagsDropdown.classList.remove('open');
+        }
+    });
+    
+    function showTagSuggestions() {
+        const value = tagsInput.value;
+        const parts = value.split(',');
+        const currentPart = parts[parts.length - 1].trim().toLowerCase();
+        
+        // Get tags already entered
+        const enteredTags = parts.slice(0, -1).map(t => t.trim().toLowerCase());
+        
+        // Filter suggestions
+        const suggestions = allTags.filter(tag => {
+            const lower = tag.toLowerCase();
+            return !enteredTags.includes(lower) && 
+                   (currentPart === '' || lower.includes(currentPart));
+        }).slice(0, 10);
+        
+        if (suggestions.length === 0) {
+            tagsDropdown.classList.remove('open');
+            return;
+        }
+        
+        tagsDropdown.innerHTML = suggestions.map((tag, i) => 
+            `<div class="tags-dropdown-item${i === 0 ? ' selected' : ''}">${tag}</div>`
+        ).join('');
+        
+        tagsDropdown.querySelectorAll('.tags-dropdown-item').forEach(item => {
+            item.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                selectTag(item.textContent);
+            });
+        });
+        
+        tagsDropdown.classList.add('open');
+    }
+    
+    function selectTag(tag) {
+        const value = tagsInput.value;
+        const parts = value.split(',').map(t => t.trim()).filter(t => t);
+        parts.pop(); // Remove current partial
+        parts.push(tag);
+        tagsInput.value = parts.join(', ') + ', ';
+        tagsDropdown.classList.remove('open');
+        tagsInput.focus();
+        scheduleSave();
+    }
+    editor.addEventListener('input', () => {
+        scheduleSave();
+        // Update gutter for any new/removed headers
+        updateGutter();
+    });
+    
+    // Selection helpers
+    function saveSelection() {
+        const sel = window.getSelection();
+        if (sel.rangeCount === 0) return null;
+        const range = sel.getRangeAt(0);
+        
+        // Calculate character offset from start
+        let offset = 0;
+        const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT, null, false);
+        let node;
+        while (node = walker.nextNode()) {
+            if (node === range.startContainer) {
+                offset += range.startOffset;
+                break;
+            }
+            offset += node.textContent.length;
+            // Add newline between lines
+            if (node.parentElement.classList.contains('line') && 
+                node.parentElement.nextElementSibling) {
+                offset += 1;
+            }
+        }
+        return offset;
+    }
+    
+    function restoreSelection(offset) {
+        if (offset === null) return;
+        
+        let current = 0;
+        const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT, null, false);
+        let node;
+        while (node = walker.nextNode()) {
+            const len = node.textContent.length;
+            if (current + len >= offset) {
+                const range = document.createRange();
+                range.setStart(node, offset - current);
+                range.collapse(true);
+                const sel = window.getSelection();
+                sel.removeAllRanges();
+                sel.addRange(range);
+                return;
+            }
+            current += len;
+            if (node.parentElement.classList.contains('line') && 
+                node.parentElement.nextElementSibling) {
+                current += 1;
+            }
+        }
+    }
+    
+    // Get current line element
+    function getCurrentLine() {
+        const sel = window.getSelection();
+        if (sel.rangeCount === 0) return null;
+        let node = sel.getRangeAt(0).startContainer;
+        while (node && !node.classList?.contains('line')) {
+            node = node.parentElement;
+        }
+        return node;
+    }
+    
+    // Toolbar actions - use mousedown/touchstart to prevent focus loss on mobile
+    const toolbar = document.querySelector('.editor-toolbar');
+    
+    // Prevent buttons from stealing focus (keeps keyboard open on mobile)
+    toolbar.addEventListener('mousedown', (e) => {
+        if (e.target.closest('button')) {
+            e.preventDefault();
+        }
+    });
+    
+    // Track touch for manual click handling
+    let touchedBtn = null;
+    toolbar.addEventListener('touchstart', (e) => {
+        const btn = e.target.closest('button');
+        if (btn) {
+            e.preventDefault();
+            touchedBtn = btn;
+        }
+    }, { passive: false });
+    
+    toolbar.addEventListener('touchend', (e) => {
+        if (touchedBtn) {
+            e.preventDefault();
+            // Trigger the action
+            handleToolbarAction(touchedBtn);
+            touchedBtn = null;
+        }
+    }, { passive: false });
+    
+    toolbar.addEventListener('click', (e) => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        handleToolbarAction(btn);
+    });
+    
+    function handleToolbarAction(btn) {
+        
+        const action = btn.dataset.action;
+        const line = getCurrentLine();
+        if (!line && !['undo', 'redo', 'cycle-fold'].includes(action)) return;
+        
+        const text = getPlainText();
+        const lines = text.split('\n');
+        const lineIndex = Array.from(editor.children).indexOf(line);
+        const lineText = lines[lineIndex] || '';
+        
+        // Save cursor position before modification
+        const cursorOffset = saveSelection();
+        let cursorAdjustment = 0;
+        
+        switch (action) {
+            case 'undo':
+                document.execCommand('undo');
+                return;
+            case 'redo':
+                document.execCommand('redo');
+                return;
+            case 'indent': {
+                const headerMatch = lineText.match(/^(\*+)(\s.*)/);
+                if (headerMatch) {
+                    lines[lineIndex] = '*' + lineText;
+                    cursorAdjustment = 1;
+                } else {
+                    lines[lineIndex] = '  ' + lineText;
+                    cursorAdjustment = 2;
+                }
+                break;
+            }
+            case 'dedent': {
+                const headerMatch = lineText.match(/^(\*\*+)(\s.*)/);
+                if (headerMatch) {
+                    lines[lineIndex] = lineText.substring(1);
+                    cursorAdjustment = -1;
+                } else if (lineText.startsWith('  ')) {
+                    lines[lineIndex] = lineText.substring(2);
+                    cursorAdjustment = -2;
+                } else if (lineText.startsWith(' ')) {
+                    lines[lineIndex] = lineText.substring(1);
+                    cursorAdjustment = -1;
+                }
+                break;
+            }
+            case 'heading': {
+                const headerMatch = lineText.match(/^(\*+)\s/);
+                if (!headerMatch) {
+                    // Find previous header level
+                    let level = 1;
+                    for (let i = lineIndex - 1; i >= 0; i--) {
+                        const m = lines[i].match(/^(\*+)\s/);
+                        if (m) {
+                            level = m[1].length;
+                            break;
+                        }
+                    }
+                    lines[lineIndex] = '*'.repeat(level) + ' ' + lineText;
+                    cursorAdjustment = level + 1; // stars + space
+                }
+                break;
+            }
+            case 'list': {
+                const headerMatch = lineText.match(/^(\*+)\s+(.*)/);
+                if (headerMatch) {
+                    lines[lineIndex] = '- ' + headerMatch[2];
+                    cursorAdjustment = 2 - (headerMatch[1].length + 1); // '- ' minus the stars and space
+                } else if (!lineText.match(/^\s*[-+]\s/)) {
+                    lines[lineIndex] = '- ' + lineText;
+                    cursorAdjustment = 2;
+                }
+                break;
+            }
+            case 'link': {
+                const sel = window.getSelection();
+                const selected = sel.toString();
+                openLinkModal('', selected, null);
+                return;
+            }
+            case 'image': {
+                // Create hidden file input and trigger it
+                const input = document.createElement('input');
+                input.type = 'file';
+                input.accept = 'image/*';
+                input.onchange = async (e) => {
+                    const file = e.target.files[0];
+                    if (!file) return;
+                    
+                    setStatus('saving');
+                    
+                    const formData = new FormData();
+                    formData.append('image', file);
+                    
+                    try {
+                        const resp = await fetch('/api/upload-image', {
+                            method: 'POST',
+                            body: formData
+                        });
+                        
+                        if (resp.ok) {
+                            const data = await resp.json();
+                            // Insert org-mode image link
+                            document.execCommand('insertText', false, `[[file:${data.path}]]`);
+                            setStatus('saved');
+                            scheduleSave();
+                        } else {
+                            setStatus('');
+                        }
+                    } catch (err) {
+                        setStatus('');
+                    }
+                };
+                input.click();
+                return;
+            }
+            case 'move-up': {
+                const currentLine = getCurrentLine();
+                if (currentLine) {
+                    const lineIndex = parseInt(currentLine.dataset.lineIndex);
+                    moveBlock(lineIndex, -1);
+                }
+                return;
+            }
+            case 'move-down': {
+                const currentLine = getCurrentLine();
+                if (currentLine) {
+                    const lineIndex = parseInt(currentLine.dataset.lineIndex);
+                    moveBlock(lineIndex, 1);
+                }
+                return;
+            }
+            case 'cycle-fold': {
+                cycleFoldState();
+                return;
+            }
+        }
+        
+        renderContent(lines.join('\n'));
+        scheduleSave();
+        editor.focus();
+        
+        // Restore cursor position with adjustment for added/removed characters
+        if (cursorOffset !== null) {
+            restoreSelection(cursorOffset + cursorAdjustment);
+        }
+    }
+    
+    // Handle Enter key - create new line div
+    editor.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            
+            const sel = window.getSelection();
+            const range = sel.getRangeAt(0);
+            const currentLine = getCurrentLine();
+            
+            if (!currentLine) {
+                document.execCommand('insertLineBreak');
+                return;
+            }
+            
+            const lineText = currentLine.textContent;
+            
+            // Determine prefix for new line (lists only, not headers)
+            let prefix = '';
+            const listMatch = lineText.match(/^(\s*)([-+])\s/);
+            const numMatch = lineText.match(/^(\s*)(\d+)\.\s/);
+            
+            if (listMatch) {
+                prefix = listMatch[1] + listMatch[2] + ' ';
+            } else if (numMatch) {
+                prefix = numMatch[1] + (parseInt(numMatch[2]) + 1) + '. ';
+            }
+            // Headers don't auto-continue - go to plain text
+            
+            // Check if line is empty (just prefix) - don't continue
+            const content = lineText.replace(/^(\s*[-+]\s*|\s*\d+\.\s*|\*+\s*)/, '');
+            if (prefix && content.trim() === '') {
+                prefix = '';
+            }
+            
+            // Get text before and after cursor
+            const cursorOffset = range.startOffset;
+            let textNode = range.startContainer;
+            
+            // Find offset within line
+            let offsetInLine = 0;
+            if (textNode.nodeType === Node.TEXT_NODE) {
+                // Walk through previous siblings to find total offset
+                let node = currentLine.firstChild;
+                while (node && node !== textNode) {
+                    if (node.nodeType === Node.TEXT_NODE) {
+                        offsetInLine += node.textContent.length;
+                    }
+                    node = node.nextSibling;
+                }
+                offsetInLine += cursorOffset;
+            }
+            
+            const beforeText = lineText.substring(0, offsetInLine);
+            const afterText = lineText.substring(offsetInLine);
+            
+            // Update current line
+            currentLine.textContent = beforeText;
+            
+            // Check if this makes it a header
+            if (beforeText.match(/^(\*+)\s/)) {
+                currentLine.classList.add('header');
+                currentLine.dataset.level = beforeText.match(/^(\*+)/)[1].length;
+            } else {
+                currentLine.classList.remove('header');
+                delete currentLine.dataset.level;
+            }
+            
+            // Create new line
+            const newLine = document.createElement('div');
+            newLine.className = 'line';
+            newLine.textContent = prefix + afterText;
+            
+            // Check if new line is a header
+            const newLineText = prefix + afterText;
+            if (newLineText.match(/^(\*+)\s/)) {
+                newLine.classList.add('header');
+                newLine.dataset.level = newLineText.match(/^(\*+)/)[1].length;
+            }
+            
+            // Insert new line - if header is folded, insert after all hidden children
+            let insertAfter = currentLine;
+            if (currentLine.classList.contains('header') && currentLine.classList.contains('folded')) {
+                const level = parseInt(currentLine.dataset.level);
+                let next = currentLine.nextElementSibling;
+                while (next) {
+                    if (next.classList.contains('header')) {
+                        const nextLevel = parseInt(next.dataset.level);
+                        if (nextLevel <= level) break;
+                    }
+                    insertAfter = next;
+                    next = next.nextElementSibling;
+                }
+            }
+            insertAfter.after(newLine);
+            
+            // Move cursor to new line after prefix
+            const newRange = document.createRange();
+            if (newLine.firstChild) {
+                newRange.setStart(newLine.firstChild, prefix.length);
+            } else {
+                newLine.appendChild(document.createTextNode(''));
+                newRange.setStart(newLine.firstChild, 0);
+            }
+            newRange.collapse(true);
+            sel.removeAllRanges();
+            sel.addRange(newRange);
+            
+            // Update gutter
+            updateGutter();
+            
+            scheduleSave();
+        }
+    });
+    
+    // Sync gutter scroll with window
+    window.addEventListener('scroll', () => {
+        const editorRect = editor.getBoundingClientRect();
+        const gutterOffset = Math.max(0, -editorRect.top);
+        gutter.style.transform = `translateY(-${gutterOffset}px)`;
+    });
+    
+    // Save on blur
+    titleInput.addEventListener('blur', () => { if (isDirty) save(); });
+    tagsInput.addEventListener('blur', () => { if (isDirty) save(); });
+    editor.addEventListener('blur', () => { if (isDirty) save(); });
+    
+    // Warn before leaving with unsaved changes
+    window.addEventListener('beforeunload', (e) => {
+        if (isDirty) {
+            e.preventDefault();
+            e.returnValue = '';
+        }
+    });
+    
+    // Link modal handling
+    const linkModal = document.getElementById('link-modal');
+    const linkUrlInput = document.getElementById('link-url');
+    const linkDescInput = document.getElementById('link-description');
+    const linkModalClose = document.getElementById('link-modal-close');
+    const linkModalCancel = document.getElementById('link-modal-cancel');
+    const linkModalSave = document.getElementById('link-modal-save');
+    const linkModalDelete = document.getElementById('link-modal-delete');
+    
+    let currentLinkElement = null; // The link span being edited
+    let linkInsertionPoint = null; // Where to insert new link
+    
+    function openLinkModal(url = '', description = '', linkElement = null) {
+        currentLinkElement = linkElement;
+        linkUrlInput.value = url || '';
+        linkDescInput.value = description || '';
+        
+        // Show/hide delete button based on whether editing existing link
+        linkModalDelete.style.display = linkElement ? 'block' : 'none';
+        
+        // Save current selection for new link insertion
+        if (!linkElement) {
+            const sel = window.getSelection();
+            if (sel.rangeCount > 0) {
+                linkInsertionPoint = sel.getRangeAt(0).cloneRange();
+            }
+        }
+        
+        linkModal.classList.add('open');
+        linkUrlInput.focus();
+    }
+    
+    function closeLinkModal() {
+        linkModal.classList.remove('open');
+        currentLinkElement = null;
+        linkInsertionPoint = null;
+        editor.focus();
+    }
+    
+    function saveLinkFromModal() {
+        const url = linkUrlInput.value.trim();
+        const description = linkDescInput.value.trim() || url;
+        
+        if (!url) {
+            closeLinkModal();
+            return;
+        }
+        
+        if (currentLinkElement) {
+            // Update existing link
+            currentLinkElement.dataset.url = url;
+            currentLinkElement.textContent = description;
+        } else {
+            // Insert new link at cursor position
+            const linkSpan = document.createElement('span');
+            linkSpan.className = 'org-link';
+            linkSpan.textContent = description;
+            linkSpan.dataset.url = url;
+            linkSpan.contentEditable = 'false';
+            linkSpan.onclick = (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                openLinkModal(linkSpan.dataset.url, linkSpan.textContent, linkSpan);
+            };
+            
+            if (linkInsertionPoint) {
+                linkInsertionPoint.deleteContents();
+                linkInsertionPoint.insertNode(linkSpan);
+                
+                // Move cursor after the link
+                const sel = window.getSelection();
+                const range = document.createRange();
+                range.setStartAfter(linkSpan);
+                range.collapse(true);
+                sel.removeAllRanges();
+                sel.addRange(range);
+            }
+        }
+        
+        scheduleSave();
+        closeLinkModal();
+    }
+    
+    function deleteLinkFromModal() {
+        if (currentLinkElement) {
+            // Replace link with its text content
+            const text = document.createTextNode(currentLinkElement.textContent);
+            currentLinkElement.parentNode.replaceChild(text, currentLinkElement);
+            scheduleSave();
+        }
+        closeLinkModal();
+    }
+    
+    linkModalClose.addEventListener('click', closeLinkModal);
+    linkModalCancel.addEventListener('click', closeLinkModal);
+    linkModalSave.addEventListener('click', saveLinkFromModal);
+    linkModalDelete.addEventListener('click', deleteLinkFromModal);
+    
+    // Close modal on backdrop click
+    linkModal.addEventListener('click', (e) => {
+        if (e.target === linkModal) {
+            closeLinkModal();
+        }
+    });
+    
+    // Handle Enter key in modal inputs
+    linkUrlInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            linkDescInput.focus();
+        } else if (e.key === 'Escape') {
+            closeLinkModal();
+        }
+    });
+    
+    linkDescInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            saveLinkFromModal();
+        } else if (e.key === 'Escape') {
+            closeLinkModal();
+        }
+    });
+    
+    // Date modal handling
+    const dateModal = document.getElementById('date-modal');
+    const dateModalInput = document.getElementById('date-input');
+    const timeModalInput = document.getElementById('time-input');
+    const dateModalClose = document.getElementById('date-modal-close');
+    const dateModalCancel = document.getElementById('date-modal-cancel');
+    const dateModalSave = document.getElementById('date-modal-save');
+    
+    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    
+    function parseOrgDate(dateStr) {
+        // Parse "2024-12-25 Wed 07:56" format
+        const match = dateStr.match(/(\d{4}-\d{2}-\d{2})\s+\w+\s+(\d{2}:\d{2})/);
+        if (match) {
+            return { date: match[1], time: match[2] };
+        }
+        // Fallback to current date/time
+        const now = new Date();
+        return {
+            date: now.toISOString().split('T')[0],
+            time: now.toTimeString().slice(0, 5)
+        };
+    }
+    
+    function formatOrgDate(dateStr, timeStr) {
+        // Format to "2024-12-25 Wed 07:56"
+        const d = new Date(dateStr + 'T' + timeStr);
+        const dayName = dayNames[d.getDay()];
+        return `${dateStr} ${dayName} ${timeStr}`;
+    }
+    
+    function openDateModal() {
+        const parsed = parseOrgDate(currentDateStr);
+        dateModalInput.value = parsed.date;
+        timeModalInput.value = parsed.time;
+        dateModal.classList.add('open');
+        dateModalInput.focus();
+    }
+    
+    function closeDateModal() {
+        dateModal.classList.remove('open');
+    }
+    
+    function saveDateFromModal() {
+        const dateVal = dateModalInput.value;
+        const timeVal = timeModalInput.value;
+        if (dateVal && timeVal) {
+            currentDateStr = formatOrgDate(dateVal, timeVal);
+            dateDisplay.textContent = currentDateStr;
+            dateDisplay.dataset.date = currentDateStr;
+            scheduleSave();
+        }
+        closeDateModal();
+    }
+    
+    dateDisplay.addEventListener('click', openDateModal);
+    dateModalClose.addEventListener('click', closeDateModal);
+    dateModalCancel.addEventListener('click', closeDateModal);
+    dateModalSave.addEventListener('click', saveDateFromModal);
+    
+    dateModal.addEventListener('click', (e) => {
+        if (e.target === dateModal) {
+            closeDateModal();
+        }
+    });
+    
+    dateModalInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            timeModalInput.focus();
+        } else if (e.key === 'Escape') {
+            closeDateModal();
+        }
+    });
+    
+    timeModalInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            saveDateFromModal();
+        } else if (e.key === 'Escape') {
+            closeDateModal();
+        }
+    });
+})();
+</script>
+{{end}}

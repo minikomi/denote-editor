@@ -1,0 +1,741 @@
+/* Zen Editor - Modus Operandi Theme (Light Only) */
+/* Based on Protesilaos Stavrou's Modus Themes for Emacs */
+/* WCAG AAA compliant - 7:1 contrast ratio */
+
+:root {
+    /* Core colors */
+    --bg-main: #ffffff;
+    --bg-dim: #f2f2f2;
+    --fg-main: #000000;
+    --fg-dim: #595959;
+    --fg-alt: #193668;
+    --bg-active: #c4c4c4;
+    --bg-inactive: #e0e0e0;
+    --border: #9f9f9f;
+
+    /* Accent colors */
+    --red: #a60000;
+    --green: #006800;
+    --yellow: #6f5500;
+    --blue: #0031a9;
+    --magenta: #721045;
+    --cyan: #005e8b;
+
+    /* Subtle backgrounds */
+    --bg-blue-subtle: #ccdfff;
+    --bg-cyan-subtle: #bfefff;
+    --bg-green-subtle: #b3fabf;
+    --bg-yellow-subtle: #fff576;
+    --bg-magenta-subtle: #ffddff;
+
+    /* Nuanced backgrounds */
+    --bg-blue-nuanced: #ecedff;
+    --bg-cyan-nuanced: #e0f2fa;
+    --bg-green-nuanced: #e0f6e0;
+
+    /* Special */
+    --bg-hover: #b2e4dc;
+    --bg-hl-line: #dae5ec;
+    --bg-region: #bdbdbd;
+    --bg-completion: #c0deff;
+
+    /* Typography */
+    --font-serif: 'Charter', 'Georgia', 'Cambria', serif;
+    --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+    --font-mono: 'JetBrains Mono', 'Fira Code', 'SF Mono', 'Menlo', monospace;
+    --max-width: 680px;
+}
+
+/* Base styles */
+.zen-editor,
+.zen-view,
+.zen-list,
+.zen-capture {
+    font-family: var(--font-serif);
+    background: var(--bg-main);
+    color: var(--fg-main);
+    min-height: 100vh;
+    font-size: 18px;
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+/* Header bar */
+.zen-header {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    background: var(--bg-main);
+    border-bottom: 1px solid var(--border);
+    z-index: 100;
+    gap: 16px;
+}
+
+.zen-back {
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--fg-dim);
+    text-decoration: none;
+    border-radius: 6px;
+    transition: background 0.15s, color 0.15s;
+}
+
+.zen-back:hover {
+    background: var(--bg-dim);
+    color: var(--fg-main);
+}
+
+.zen-status {
+    flex: 1;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    color: var(--fg-dim);
+}
+
+.zen-status.saving {
+    color: var(--cyan);
+}
+
+.zen-status.saved {
+    color: var(--green);
+}
+
+.zen-save {
+    font-family: var(--font-sans);
+    font-size: 14px;
+    font-weight: 500;
+    padding: 8px 20px;
+    background: var(--blue);
+    color: var(--bg-main);
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    text-decoration: none;
+    transition: opacity 0.15s, transform 0.1s;
+}
+
+.zen-save:hover {
+    opacity: 0.9;
+}
+
+.zen-save:active {
+    transform: scale(0.98);
+}
+
+/* Main content */
+.zen-main {
+    padding-top: 56px;
+    min-height: 100vh;
+}
+
+.zen-content {
+    max-width: var(--max-width);
+    margin: 0 auto;
+    padding: 48px 24px 200px;
+}
+
+/* Title input */
+.zen-title {
+    display: block;
+    width: 100%;
+    font-family: var(--font-sans);
+    font-size: 36px;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--fg-main);
+    margin-bottom: 16px;
+    padding: 0;
+}
+
+.zen-title::placeholder {
+    color: var(--fg-dim);
+}
+
+/* Tags */
+.zen-tags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 32px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--bg-dim);
+}
+
+.zen-tags-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.zen-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-family: var(--font-sans);
+    font-size: 13px;
+    padding: 4px 10px;
+    background: var(--bg-cyan-nuanced);
+    border-radius: 4px;
+    color: var(--cyan);
+}
+
+.zen-tag-remove {
+    width: 16px;
+    height: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    cursor: pointer;
+    opacity: 0.6;
+    margin-left: 2px;
+}
+
+.zen-tag-remove:hover {
+    opacity: 1;
+}
+
+.zen-tags-input {
+    font-family: var(--font-sans);
+    font-size: 13px;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--fg-main);
+    min-width: 80px;
+    padding: 4px 0;
+}
+
+.zen-tags-input::placeholder {
+    color: var(--fg-dim);
+}
+
+/* Block editor */
+.zen-blocks {
+    min-height: 300px;
+}
+
+/* Individual blocks */
+.zen-block {
+    position: relative;
+    margin: 4px 0;
+    padding: 2px 0;
+    border-radius: 4px;
+    transition: background 0.1s;
+}
+
+.zen-block:hover {
+    background: var(--bg-hl-line);
+}
+
+.zen-block:hover .zen-block-handle {
+    opacity: 0.5;
+}
+
+/* Drag handle */
+.zen-block-handle {
+    position: absolute;
+    left: -32px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--fg-dim);
+    cursor: grab;
+    opacity: 0;
+    transition: opacity 0.15s;
+    font-size: 12px;
+    letter-spacing: -3px;
+}
+
+.zen-block-handle:hover {
+    opacity: 1 !important;
+    color: var(--fg-main);
+}
+
+.zen-block-handle:active {
+    cursor: grabbing;
+}
+
+/* Block content */
+.zen-block-content {
+    outline: none;
+    min-height: 1.7em;
+    word-break: break-word;
+}
+
+.zen-block-content:empty::before {
+    content: attr(data-placeholder);
+    color: var(--fg-dim);
+    pointer-events: none;
+}
+
+.zen-block-content[data-type="paragraph"]:empty::before {
+    content: "Type '/' for commands...";
+}
+
+/* Headings */
+.zen-block[data-type="h1"] .zen-block-content {
+    font-family: var(--font-sans);
+    font-size: 28px;
+    font-weight: 600;
+    line-height: 1.3;
+    margin-top: 32px;
+    color: var(--fg-main);
+}
+
+.zen-block[data-type="h2"] .zen-block-content {
+    font-family: var(--font-sans);
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 1.3;
+    margin-top: 24px;
+    color: var(--fg-alt);
+}
+
+.zen-block[data-type="h3"] .zen-block-content {
+    font-family: var(--font-sans);
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.4;
+    margin-top: 20px;
+    color: var(--fg-alt);
+}
+
+/* Bullet lists */
+.zen-block[data-type="bullet"] {
+    padding-left: 0;
+}
+
+.zen-block[data-type="bullet"] .zen-block-content::before {
+    content: '•';
+    color: var(--cyan);
+    font-weight: bold;
+    margin-right: 12px;
+}
+
+/* Checkboxes */
+.zen-block[data-type="checkbox"] {
+    padding-left: 0;
+}
+
+.zen-block-checkbox {
+    width: 18px;
+    height: 18px;
+    cursor: pointer;
+    accent-color: var(--blue);
+    flex-shrink: 0;
+    margin-right: 10px;
+    margin-top: 4px;
+}
+
+.zen-block[data-type="checkbox"].checked .zen-block-content {
+    text-decoration: line-through;
+    color: var(--fg-dim);
+}
+
+/* Quote blocks */
+.zen-block[data-type="quote"] {
+    padding-left: 20px;
+    border-left: 3px solid var(--magenta);
+    margin: 16px 0;
+}
+
+.zen-block[data-type="quote"] .zen-block-content {
+    font-style: italic;
+    color: var(--fg-dim);
+}
+
+/* Code blocks */
+.zen-block[data-type="code"] {
+    background: var(--bg-dim);
+    border-radius: 6px;
+    padding: 16px;
+    margin: 16px 0;
+}
+
+.zen-block[data-type="code"] .zen-block-content {
+    font-family: var(--font-mono);
+    font-size: 14px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    color: var(--fg-main);
+}
+
+/* Focus indicator */
+.zen-block.focused {
+    /* subtle focus indicator */
+}
+
+.zen-block.focused::before {
+    content: '';
+    position: absolute;
+    left: -4px;
+    top: 4px;
+    bottom: 4px;
+    width: 2px;
+    background: var(--fg-dim);
+    border-radius: 1px;
+    opacity: 0.4;
+}
+
+/* Floating add button */
+.zen-add-btn {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    width: 52px;
+    height: 52px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--blue);
+    color: var(--bg-main);
+    border: none;
+    border-radius: 50%;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0, 49, 169, 0.3);
+    transition: transform 0.15s, box-shadow 0.15s;
+    z-index: 50;
+}
+
+.zen-add-btn:hover {
+    transform: scale(1.05);
+    box-shadow: 0 4px 16px rgba(0, 49, 169, 0.4);
+}
+
+.zen-add-btn:active {
+    transform: scale(0.95);
+}
+
+.zen-add-btn.rotated svg {
+    transform: rotate(45deg);
+}
+
+/* Block type menu */
+.zen-menu {
+    position: fixed;
+    bottom: 90px;
+    right: 24px;
+    background: var(--bg-main);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.12);
+    z-index: 50;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(8px);
+    transition: opacity 0.15s, visibility 0.15s, transform 0.15s;
+}
+
+.zen-menu.visible {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+}
+
+.zen-menu-inner {
+    padding: 8px 0;
+    min-width: 180px;
+}
+
+.zen-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 10px 16px;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    color: var(--fg-main);
+    text-align: left;
+    transition: background 0.1s;
+}
+
+.zen-menu-item:hover {
+    background: var(--bg-hl-line);
+}
+
+.zen-menu-icon {
+    width: 26px;
+    height: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg-dim);
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--fg-dim);
+    font-family: var(--font-sans);
+}
+
+/* Inline slash menu */
+.zen-slash-menu {
+    position: absolute;
+    background: var(--bg-main);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+    z-index: 100;
+    min-width: 180px;
+    max-height: 300px;
+    overflow-y: auto;
+}
+
+.zen-slash-menu .zen-menu-item {
+    padding: 8px 14px;
+}
+
+/* Long-press drag styles */
+.zen-block.dragging {
+    background: var(--bg-main);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+    border-radius: 6px;
+    opacity: 0.98;
+    cursor: grabbing;
+    transform: scale(1.01);
+}
+
+.zen-block-placeholder {
+    background: var(--bg-completion);
+    border-radius: 4px;
+    margin: 4px 0;
+}
+
+/* Selection */
+::selection {
+    background: var(--bg-blue-subtle);
+}
+
+/* Mobile styles */
+@media (max-width: 720px) {
+    .zen-content {
+        padding: 32px 16px 150px;
+    }
+
+    .zen-title {
+        font-size: 28px;
+    }
+
+    .zen-block-handle {
+        display: none;
+    }
+
+    .zen-block[data-type="h1"] .zen-block-content {
+        font-size: 24px;
+    }
+
+    .zen-block[data-type="h2"] .zen-block-content {
+        font-size: 20px;
+    }
+
+    .zen-block.focused::before {
+        left: -4px;
+    }
+}
+
+/* Touch devices - show drag handles */
+@media (hover: none) and (pointer: coarse) {
+    .zen-block {
+        -webkit-touch-callout: none;
+        -webkit-user-select: none;
+        user-select: none;
+        display: flex;
+        align-items: flex-start;
+    }
+
+    .zen-block-content {
+        -webkit-user-select: text;
+        user-select: text;
+        flex: 1;
+    }
+
+    .zen-block-handle {
+        position: static;
+        transform: none;
+        display: flex;
+        opacity: 0.4;
+        width: 24px;
+        height: 24px;
+        touch-action: none;
+        flex-shrink: 0;
+        margin-right: 8px;
+        margin-top: 2px;
+        background: transparent;
+        color: var(--fg-dim);
+        border-radius: 4px;
+        font-size: 12px;
+        letter-spacing: -3px;
+    }
+
+    .zen-block-handle:active {
+        background: var(--bg-dim);
+    }
+
+    .zen-block.focused::before {
+        display: none;
+    }
+}
+
+/* Bottom toolbar */
+.zen-bottom-toolbar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    background: var(--bg-main);
+    border-top: 1px solid var(--border);
+    padding: 0 20px;
+    z-index: 100;
+}
+
+.zen-toolbar-btn {
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    color: var(--fg-dim);
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.zen-toolbar-btn:hover {
+    background: var(--bg-dim);
+    color: var(--fg-main);
+}
+
+.zen-toolbar-btn:active {
+    background: var(--bg-active);
+    color: var(--fg-main);
+}
+
+/* Adjust main content to account for bottom toolbar */
+.zen-main {
+    padding-bottom: 80px;
+}
+
+/* Hide the old floating button */
+.zen-add-btn {
+    display: none;
+}
+/* Disabled state for undo/redo buttons */
+.zen-toolbar-btn.disabled {
+    opacity: 0.3;
+    pointer-events: none;
+}
+
+/* Plain text editor styles */
+.zen-plain-editor {
+    outline: none;
+    min-height: 200px;
+    font-family: var(--font-mono);
+    font-size: 16px;
+    line-height: 1.7;
+    padding: 16px 0;
+}
+
+.zen-plain-editor .zen-line {
+    padding: 2px 0;
+    min-height: 1.7em;
+}
+
+.zen-plain-editor .zen-h1 {
+    font-size: 1.5em;
+    font-weight: 600;
+    font-family: var(--font-sans);
+    color: var(--fg-main);
+    margin: 16px 0 8px 0;
+}
+
+.zen-plain-editor .zen-h2 {
+    font-size: 1.3em;
+    font-weight: 600;
+    font-family: var(--font-sans);
+    color: var(--fg-main);
+    margin: 12px 0 6px 0;
+}
+
+.zen-plain-editor .zen-h3 {
+    font-size: 1.1em;
+    font-weight: 600;
+    font-family: var(--font-sans);
+    color: var(--fg-main);
+    margin: 8px 0 4px 0;
+}
+
+.zen-plain-editor .zen-bullet::before {
+    content: '•';
+    position: absolute;
+    left: -20px;
+    color: var(--blue);
+}
+
+.zen-plain-editor .zen-bullet {
+    position: relative;
+    margin-left: 20px;
+}
+
+.zen-plain-editor .zen-checkbox::before {
+    content: '☐';
+    position: absolute;
+    left: -24px;
+    color: var(--fg-dim);
+}
+
+.zen-plain-editor .zen-checkbox.checked::before {
+    content: '☑';
+    color: var(--green);
+}
+
+.zen-plain-editor .zen-checkbox {
+    position: relative;
+    margin-left: 24px;
+}
+
+.zen-plain-editor .zen-checkbox.checked {
+    text-decoration: line-through;
+    color: var(--fg-dim);
+}
+
+.zen-plain-editor .zen-quote {
+    border-left: 3px solid var(--fg-dim);
+    padding-left: 16px;
+    color: var(--fg-dim);
+    font-style: italic;
+}
+
+.zen-plain-editor .zen-code-marker {
+    font-family: var(--font-mono);
+    color: var(--fg-dim);
+    background: var(--bg-dim);
+    padding: 2px 4px;
+}
