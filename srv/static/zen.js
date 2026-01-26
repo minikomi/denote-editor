@@ -407,6 +407,28 @@
             }
         }
 
+        // Delete key at end - merge with next block
+        if (e.key === 'Delete') {
+            const sel = window.getSelection();
+            if (sel.rangeCount > 0) {
+                const range = sel.getRangeAt(0);
+                // Check if cursor is at the end of the content
+                if (range.startOffset === text.length && range.endOffset === text.length) {
+                    // Check if there's a next block to merge with
+                    if (index < blocks.length - 1) {
+                        e.preventDefault();
+                        const curContent = blocks[index].content;
+                        const nextContent = blocks[index + 1].content;
+                        blocks[index].content = curContent + nextContent;
+                        blocks.splice(index + 1, 1);
+                        renderBlocks();
+                        focusBlock(index, curContent.length);
+                        markDirty();
+                    }
+                }
+            }
+        }
+
         // Arrow navigation
         if (e.key === 'ArrowUp') {
             const sel = window.getSelection();

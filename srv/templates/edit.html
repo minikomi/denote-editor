@@ -1288,6 +1288,31 @@ html, body {
     }
     editor.addEventListener('input', () => {
         scheduleSave();
+        
+        // Check if current line should become a header (or stop being one)
+        const currentLine = getCurrentLine();
+        if (currentLine) {
+            const text = currentLine.textContent;
+            const headerMatch = text.match(/^(\*+)\s/);
+            
+            if (headerMatch) {
+                // Line starts with stars + space - make it a header
+                const level = Math.min(headerMatch[1].length, 3);
+                if (!currentLine.classList.contains('header') || 
+                    currentLine.dataset.level !== String(level)) {
+                    // Remove old header classes
+                    currentLine.classList.remove('header', 'h1', 'h2', 'h3');
+                    // Add new header classes
+                    currentLine.classList.add('header', 'h' + level);
+                    currentLine.dataset.level = level;
+                }
+            } else if (currentLine.classList.contains('header')) {
+                // Line no longer starts with stars - remove header status
+                currentLine.classList.remove('header', 'h1', 'h2', 'h3');
+                delete currentLine.dataset.level;
+            }
+        }
+        
         // Update gutter for any new/removed headers
         updateGutter();
     });
@@ -1536,6 +1561,167 @@ html, body {
             restoreSelection(cursorOffset + cursorAdjustment);
         }
     }
+    
+    // Handle Backspace key - merge with previous line when at start
+    editor.addEventListener('keydown', (e) => {
+        if (e.key === 'Backspace') {
+            const sel = window.getSelection();
+            if (sel.rangeCount === 0) return;
+            
+            const range = sel.getRangeAt(0);
+            const currentLine = getCurrentLine();
+            if (!currentLine) return;
+            
+            // Check if cursor is at start of line
+            let cursorAtStart = false;
+            if (range.startContainer === currentLine && range.startOffset === 0) {
+                cursorAtStart = true;
+            } else if (range.startContainer.nodeType === Node.TEXT_NODE) {
+                // Check if we're at position 0 of the first text node
+                let firstTextNode = currentLine.firstChild;
+                while (firstTextNode && firstTextNode.nodeType !== Node.TEXT_NODE) {
+                    firstTextNode = firstTextNode.nextSibling;
+                }
+                if (firstTextNode === range.startContainer && range.startOffset === 0) {
+                    cursorAtStart = true;
+                }
+            }
+            
+            if (cursorAtStart && !range.toString()) { // Not a selection
+                const prevLine = currentLine.previousElementSibling;
+                if (prevLine && prevLine.classList.contains('line')) {
+                    e.preventDefault();
+                    
+                    const prevText = prevLine.textContent;
+                    const curText = currentLine.textContent;
+                    
+                    // If previous line is empty, just remove it
+                    if (!prevText || prevText === '') {
+                        prevLine.remove();
+                        // Update line indices
+                        editor.querySelectorAll('.line').forEach((line, i) => {
+                            line.dataset.lineIndex = i;
+                        });
+                        updateGutter();
+                        scheduleSave();
+                        return;
+                    }
+                    
+                    // Otherwise merge current into previous
+                    const cursorPos = prevText.length;
+                    prevLine.textContent = prevText + curText;
+                    
+                    // Update header class if needed
+                    if (prevLine.textContent.match(/^(\*+)\s/)) {
+                        prevLine.classList.add('header');
+                        prevLine.dataset.level = prevLine.textContent.match(/^(\*+)/)[1].length;
+                    } else {
+                        prevLine.classList.remove('header');
+                        delete prevLine.dataset.level;
+                    }
+                    
+                    // Remove current line
+                    currentLine.remove();
+                    
+                    // Update line indices
+                    editor.querySelectorAll('.line').forEach((line, i) => {
+                        line.dataset.lineIndex = i;
+                    });
+                    
+                    // Place cursor at merge point
+                    prevLine.focus();
+                    const newRange = document.createRange();
+                    if (prevLine.firstChild && prevLine.firstChild.nodeType === Node.TEXT_NODE) {
+                        newRange.setStart(prevLine.firstChild, Math.min(cursorPos, prevLine.firstChild.textContent.length));
+                    } else {
+                        newRange.setStart(prevLine, 0);
+                    }
+                    newRange.collapse(true);
+                    sel.removeAllRanges();
+                    sel.addRange(newRange);
+                    
+                    updateGutter();
+                    scheduleSave();
+                }
+            }
+        }
+    });
+    
+    // Handle Delete key - merge with next line when at end
+    editor.addEventListener('keydown', (e) => {
+        if (e.key === 'Delete') {
+            const sel = window.getSelection();
+            if (sel.rangeCount === 0) return;
+            
+            const range = sel.getRangeAt(0);
+            const currentLine = getCurrentLine();
+            if (!currentLine) return;
+            
+            const lineText = currentLine.textContent;
+            
+            // Check if cursor is at end of line (or line is empty)
+            let cursorAtEnd = false;
+            if (range.startContainer === currentLine && currentLine.childNodes.length === 0) {
+                // Empty line with no text nodes
+                cursorAtEnd = true;
+            } else if (range.startContainer.nodeType === Node.TEXT_NODE) {
+                // Find if we're at the end of the last text node
+                let node = currentLine.lastChild;
+                while (node && node.nodeType !== Node.TEXT_NODE) {
+                    node = node.previousSibling;
+                }
+                if (node === range.startContainer && range.startOffset === node.textContent.length) {
+                    cursorAtEnd = true;
+                }
+            } else if (range.startContainer === currentLine) {
+                // Cursor is between child nodes - check if at end
+                if (range.startOffset >= currentLine.childNodes.length) {
+                    cursorAtEnd = true;
+                }
+            }
+            
+            if (cursorAtEnd) {
+                const nextLine = currentLine.nextElementSibling;
+                if (nextLine && nextLine.classList.contains('line')) {
+                    e.preventDefault();
+                    
+                    // Merge next line's content into current line
+                    const cursorPos = lineText.length;
+                    const nextText = nextLine.textContent;
+                    
+                    // Append next line's text
+                    if (currentLine.childNodes.length === 0 || 
+                        (currentLine.childNodes.length === 1 && currentLine.firstChild.nodeName === 'BR')) {
+                        currentLine.textContent = nextText;
+                    } else {
+                        currentLine.textContent = lineText + nextText;
+                    }
+                    
+                    // Remove the next line
+                    nextLine.remove();
+                    
+                    // Update line indices
+                    editor.querySelectorAll('.line').forEach((line, i) => {
+                        line.dataset.lineIndex = i;
+                    });
+                    
+                    // Place cursor at merge point
+                    const newRange = document.createRange();
+                    if (currentLine.firstChild && currentLine.firstChild.nodeType === Node.TEXT_NODE) {
+                        newRange.setStart(currentLine.firstChild, Math.min(cursorPos, currentLine.firstChild.textContent.length));
+                    } else {
+                        newRange.setStart(currentLine, 0);
+                    }
+                    newRange.collapse(true);
+                    sel.removeAllRanges();
+                    sel.addRange(newRange);
+                    
+                    updateGutter();
+                    scheduleSave();
+                }
+            }
+        }
+    });
     
     // Handle Enter key - create new line div
     editor.addEventListener('keydown', (e) => {
