@@ -99,6 +99,15 @@ Automatically detects the minimum header levels present in the document.
 
 The left gutter shows fold toggles (▾/▸) for headers. Toggles are positioned absolutely based on header positions and update on scroll/edit.
 
+### Keyboard Shortcuts
+
+| Shortcut | Action |
+|----------|--------|
+| `,h` | Insert new header line below cursor, matching nearest previous header level |
+| `,l` | Insert new list item below cursor, matching current line's indentation if it's a list |
+| `Tab` | Indent line (add `*` for headers, 2 spaces for other lines) |
+| `Shift+Tab` | Dedent line (remove `*` for headers, 2 spaces for other lines) |
+
 ### Toolbar Actions
 
 | Button | Action | Description |

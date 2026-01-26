@@ -1723,6 +1723,160 @@ html, body {
         }
     });
     
+    // Shortcut handling for ,h and ,l
+    editor.addEventListener('keydown', (e) => {
+        if (e.key === 'h' || e.key === 'l') {
+            const sel = window.getSelection();
+            if (sel.rangeCount === 0) return;
+            
+            const range = sel.getRangeAt(0);
+            const currentLine = getCurrentLine();
+            if (!currentLine) return;
+            
+            // Check if previous character is a comma
+            const textNode = range.startContainer;
+            if (textNode.nodeType !== Node.TEXT_NODE) return;
+            
+            const offset = range.startOffset;
+            const text = textNode.textContent;
+            
+            if (offset >= 1 && text[offset - 1] === ',') {
+                e.preventDefault();
+                
+                // Delete the comma
+                const before = text.substring(0, offset - 1);
+                const after = text.substring(offset);
+                textNode.textContent = before + after;
+                
+                // Get all lines
+                const allLines = Array.from(editor.querySelectorAll('.line'));
+                const lineIndex = allLines.indexOf(currentLine);
+                
+                if (e.key === 'h') {
+                    // Find nearest header level from previous lines
+                    let level = 1;
+                    for (let i = lineIndex; i >= 0; i--) {
+                        const line = allLines[i];
+                        if (line.classList.contains('header') && line.dataset.level) {
+                            level = parseInt(line.dataset.level);
+                            break;
+                        }
+                    }
+                    
+                    // Create new header line
+                    const newLine = document.createElement('div');
+                    newLine.className = 'line header h' + Math.min(level, 3);
+                    newLine.dataset.level = level;
+                    newLine.dataset.blockType = 'header';
+                    const prefix = '*'.repeat(level) + ' ';
+                    newLine.textContent = prefix;
+                    
+                    // Insert after current line
+                    currentLine.after(newLine);
+                    
+                    // Update line indices
+                    editor.querySelectorAll('.line').forEach((line, i) => {
+                        line.dataset.lineIndex = i;
+                    });
+                    
+                    // Put cursor at end of new line
+                    const newRange = document.createRange();
+                    newRange.setStart(newLine.firstChild, prefix.length);
+                    newRange.collapse(true);
+                    sel.removeAllRanges();
+                    sel.addRange(newRange);
+                    
+                    updateGutter();
+                    scheduleSave();
+                } else if (e.key === 'l') {
+                    // Check if current line (which will be above new line) is a list item
+                    let indent = '';
+                    const currentText = currentLine.textContent;
+                    const listMatch = currentText.match(/^(\s*)[-+]\s/);
+                    if (listMatch) {
+                        indent = listMatch[1];
+                    }
+                    
+                    // Create new list line
+                    const newLine = document.createElement('div');
+                    newLine.className = 'line';
+                    newLine.dataset.blockType = 'list';
+                    newLine.dataset.indent = indent.length;
+                    const prefix = indent + '- ';
+                    newLine.textContent = prefix;
+                    
+                    // Insert after current line
+                    currentLine.after(newLine);
+                    
+                    // Update line indices
+                    editor.querySelectorAll('.line').forEach((line, i) => {
+                        line.dataset.lineIndex = i;
+                    });
+                    
+                    // Put cursor at end of new line
+                    const newRange = document.createRange();
+                    newRange.setStart(newLine.firstChild, prefix.length);
+                    newRange.collapse(true);
+                    sel.removeAllRanges();
+                    sel.addRange(newRange);
+                    
+                    updateGutter();
+                    scheduleSave();
+                }
+            }
+        }
+    });
+    
+    // Handle Tab/Shift+Tab for indent/dedent
+    editor.addEventListener('keydown', (e) => {
+        if (e.key === 'Tab') {
+            e.preventDefault();
+            const action = e.shiftKey ? 'dedent' : 'indent';
+            
+            const line = getCurrentLine();
+            if (!line) return;
+            
+            const text = getPlainText();
+            const lines = text.split('\n');
+            const lineIndex = Array.from(editor.children).indexOf(line);
+            const lineText = lines[lineIndex] || '';
+            
+            const cursorOffset = saveSelection();
+            let cursorAdjustment = 0;
+            
+            if (action === 'indent') {
+                const headerMatch = lineText.match(/^(\*+)(\s.*)/);
+                if (headerMatch) {
+                    lines[lineIndex] = '*' + lineText;
+                    cursorAdjustment = 1;
+                } else {
+                    lines[lineIndex] = '  ' + lineText;
+                    cursorAdjustment = 2;
+                }
+            } else {
+                const headerMatch = lineText.match(/^(\*\*+)(\s.*)/);
+                if (headerMatch) {
+                    lines[lineIndex] = lineText.substring(1);
+                    cursorAdjustment = -1;
+                } else if (lineText.startsWith('  ')) {
+                    lines[lineIndex] = lineText.substring(2);
+                    cursorAdjustment = -2;
+                } else if (lineText.startsWith(' ')) {
+                    lines[lineIndex] = lineText.substring(1);
+                    cursorAdjustment = -1;
+                }
+            }
+            
+            renderContent(lines.join('\n'));
+            scheduleSave();
+            editor.focus();
+            
+            if (cursorOffset !== null) {
+                restoreSelection(cursorOffset + cursorAdjustment);
+            }
+        }
+    });
+    
     // Handle Enter key - create new line div
     editor.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
