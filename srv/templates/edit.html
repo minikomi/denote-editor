@@ -606,6 +606,22 @@ html, body {
     const initialContent = {{.Note.BodyOnly | toJSON}};
     renderContent(initialContent);
     
+    // Focus at end if requested (e.g., from quick journal)
+    if (new URLSearchParams(window.location.search).get('focus') === 'end') {
+        const lines = editor.querySelectorAll('.line');
+        if (lines.length > 0) {
+            const lastLine = lines[lines.length - 1];
+            const range = document.createRange();
+            const sel = window.getSelection();
+            range.selectNodeContents(lastLine);
+            range.collapse(false); // collapse to end
+            sel.removeAllRanges();
+            sel.addRange(range);
+            lastLine.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            editor.focus();
+        }
+    }
+    
     function setStatus(state) {
         status.className = 'editor-status';
         if (state === 'dirty') status.classList.add('dirty');

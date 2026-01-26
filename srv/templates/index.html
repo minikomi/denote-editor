@@ -814,7 +814,7 @@ body {
             const resp = await fetch('/quick-journal', { method: 'POST' });
             if (!resp.ok) throw new Error('Failed to create journal');
             const data = await resp.json();
-            window.location.href = `/note/${data.id}/edit`;
+            window.location.href = `/note/${data.id}/edit?focus=end`;
         } catch (err) {
             alert('Failed to create journal entry');
             fabJournal.disabled = false;
