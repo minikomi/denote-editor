@@ -732,19 +732,35 @@ html, body {
         updateURL();
     }
 
-    // Update tag button states
+    // Update tag button states based on visible notes
     function updateTagButtons() {
-        const query = searchQuery.toLowerCase().trim();
+        // Count tags from visible notes only
+        const visibleTagCounts = new Map();
+        noteCards.forEach(card => {
+            if (!card.classList.contains('hidden')) {
+                const tags = (card.dataset.tags || '').split(' ').filter(t => t);
+                tags.forEach(tag => {
+                    visibleTagCounts.set(tag, (visibleTagCounts.get(tag) || 0) + 1);
+                });
+            }
+        });
         
         tagButtons.forEach(btn => {
             const tag = btn.dataset.tag;
             const isActive = selectedTags.has(tag);
+            const count = visibleTagCounts.get(tag) || 0;
             
-            // Check if this tag matches search
-            const matchesSearch = !query || tag.toLowerCase().includes(query);
+            // Update count display
+            const countSpan = btn.querySelector('.tag-count');
+            if (countSpan) {
+                countSpan.textContent = count;
+            }
+            
+            // Show tag if it's active (selected) or has visible notes
+            const shouldShow = isActive || count > 0;
             
             btn.classList.toggle('active', isActive);
-            btn.classList.toggle('filtered-out', !matchesSearch && !isActive);
+            btn.classList.toggle('filtered-out', !shouldShow);
         });
     }
 
@@ -779,11 +795,22 @@ html, body {
         applyFilters();
     }
 
+    // Debounce helper
+    function debounce(fn, delay) {
+        let timeout;
+        return function(...args) {
+            clearTimeout(timeout);
+            timeout = setTimeout(() => fn.apply(this, args), delay);
+        };
+    }
+
     // Event listeners
-    searchInput.addEventListener('input', () => {
+    const debouncedSearch = debounce(() => {
         searchQuery = searchInput.value;
         applyFilters();
-    });
+    }, 200);
+
+    searchInput.addEventListener('input', debouncedSearch);
 
     clearSearchBtn.addEventListener('click', () => {
         searchQuery = '';
