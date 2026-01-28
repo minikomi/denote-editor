@@ -1,5 +1,299 @@
 {{define "title"}}{{.Note.Title}}{{end}}
 
+{{define "head"}}
+<link href="https://iosevka-webfonts.github.io/iosevka-ss14/iosevka-ss14.css" rel="stylesheet">
+<style>
+* {
+    box-sizing: border-box;
+}
+
+html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    background: #f5f3e8;
+}
+
+.zen-view {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    color: #222;
+    min-height: 100vh;
+}
+
+.zen-header {
+    position: sticky;
+    top: 0;
+    display: flex;
+    align-items: center;
+    padding: 10px 16px;
+    background: #f5f3e8;
+    border-bottom: 1px solid #e6e6e0;
+    z-index: 100;
+    gap: 16px;
+}
+
+.zen-back {
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #888;
+    text-decoration: none;
+    border-radius: 6px;
+    transition: background 0.15s, color 0.15s;
+}
+
+.zen-back:hover {
+    background: #eceadf;
+    color: #555;
+}
+
+.zen-status {
+    flex: 1;
+    font-family: 'SF Mono', 'Menlo', monospace;
+    font-size: 12px;
+    color: #888;
+}
+
+.zen-edit {
+    font-family: 'Iosevka SS14 Web', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    padding: 8px 20px;
+    background: #8b7355;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background 0.15s;
+}
+
+.zen-edit:hover {
+    background: #7a6248;
+}
+
+.zen-main {
+    min-height: calc(100vh - 60px);
+}
+
+.zen-content {
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 40px 24px 100px;
+}
+
+.zen-view-title {
+    font-family: 'Iosevka SS14 Web', Georgia, serif;
+    font-size: 28px;
+    font-weight: 400;
+    line-height: 1.2;
+    letter-spacing: 0.01em;
+    margin-bottom: 16px;
+    color: #222;
+}
+
+.zen-view-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 32px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid #e6e6e0;
+}
+
+.zen-view-date {
+    font-family: 'SF Mono', 'Menlo', monospace;
+    font-size: 12px;
+    color: #888;
+}
+
+.zen-tag {
+    display: inline-flex;
+    align-items: center;
+    font-family: 'Iosevka SS14 Web', monospace;
+    font-size: 12px;
+    padding: 3px 8px;
+    background: #e8e4d8;
+    border-radius: 3px;
+    color: #6b5a42;
+    text-decoration: none;
+    transition: background 0.15s;
+}
+
+.zen-tag:hover {
+    background: #ddd8c8;
+}
+
+.zen-view-body {
+    font-family: 'Charter', 'Georgia', serif;
+    font-size: 17px;
+    line-height: 1.7;
+    color: #333;
+}
+
+.zen-view-body h1, .zen-view-body h2, .zen-view-body h3 {
+    font-family: 'Iosevka SS14 Web', Georgia, serif;
+    margin-top: 32px;
+    margin-bottom: 16px;
+    color: #222;
+    font-weight: 500;
+}
+
+.zen-view-body h1 { font-size: 24px; }
+.zen-view-body h2 { font-size: 20px; color: #4a4035; }
+.zen-view-body h3 { font-size: 17px; color: #4a4035; }
+
+.zen-view-body p { margin-bottom: 16px; }
+.zen-view-body ul, .zen-view-body ol { margin-left: 24px; margin-bottom: 16px; }
+.zen-view-body li { margin-bottom: 6px; }
+.zen-view-body li::marker { color: #8b7355; }
+
+.zen-view-body pre {
+    background: #fffef8;
+    border: 1px solid #e6e6e0;
+    padding: 16px;
+    border-radius: 6px;
+    overflow-x: auto;
+    font-family: 'Iosevka SS14 Web', 'JetBrains Mono', monospace;
+    font-size: 13px;
+    margin-bottom: 16px;
+    color: #333;
+}
+
+.zen-view-body code {
+    font-family: 'Iosevka SS14 Web', 'JetBrains Mono', monospace;
+    background: #ebe8df;
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-size: 0.9em;
+}
+
+.zen-view-body blockquote {
+    border-left: 3px solid #8b7355;
+    padding-left: 20px;
+    color: #666;
+    font-style: italic;
+    margin: 16px 0;
+}
+
+.zen-view-body a {
+    color: #6b5a42;
+    text-decoration: none;
+    border-bottom: 1px solid #c4b8a0;
+}
+
+.zen-view-body a:hover {
+    color: #4a3f2e;
+    border-bottom-color: #8b7355;
+}
+
+.zen-view-body img.org-image {
+    max-width: 100%;
+    height: auto;
+    border-radius: 6px;
+    margin: 16px 0;
+    display: block;
+    border: 1px solid #e6e6e0;
+}
+
+.zen-view-body video.org-video {
+    max-width: 100%;
+    height: auto;
+    border-radius: 6px;
+    margin: 16px 0;
+    display: block;
+    background: #000;
+}
+
+.zen-view-body audio.org-audio {
+    width: 100%;
+    margin: 16px 0;
+    display: block;
+}
+
+.zen-view-body .org-pdf-preview {
+    margin: 16px 0;
+}
+
+.zen-view-body .org-pdf-frame {
+    width: 100%;
+    height: 400px;
+    border: 1px solid #e6e6e0;
+    border-radius: 6px;
+    display: block;
+}
+
+.zen-view-body .org-pdf-link {
+    display: block;
+    margin-top: 8px;
+    font-size: 14px;
+}
+
+/* Property drawer display */
+.org-properties {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin: 8px 0 16px 0;
+    padding: 10px 14px;
+    background: #f8f6f0;
+    border-radius: 6px;
+    border-left: 3px solid #c4b8a0;
+}
+
+.org-property {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    font-size: 13px;
+}
+
+.org-property-key {
+    font-family: 'Iosevka SS14 Web', monospace;
+    font-weight: 500;
+    color: #6b5a42;
+    text-transform: lowercase;
+}
+
+.org-property-key::after {
+    content: ':';
+}
+
+.org-property-value {
+    color: #555;
+}
+
+.zen-view-body .html-embed {
+    max-width: 100%;
+    overflow: hidden;
+    margin: 16px 0;
+}
+
+.zen-view-body .html-embed iframe {
+    max-width: 100%;
+    height: auto;
+    aspect-ratio: 4/3;
+    border-radius: 6px;
+}
+
+@media (max-width: 720px) {
+    .zen-content {
+        padding: 32px 16px 80px;
+    }
+    .zen-view-title { font-size: 24px; }
+    .zen-view-body { font-size: 16px; }
+    .zen-view-body .html-embed iframe {
+        width: 100% !important;
+        height: auto !important;
+        min-height: 300px;
+    }
+}
+</style>
+{{end}}
+
 {{define "body"}}
 <div class="zen-view">
     <header class="zen-header">
@@ -10,7 +304,6 @@
         </a>
         <div class="zen-status"></div>
         <a href="/note/{{.Note.Identifier}}/edit" class="zen-edit">Edit</a>
-
     </header>
 
     <main class="zen-main">
@@ -19,7 +312,7 @@
             <div class="zen-view-meta">
                 <span class="zen-view-date">{{.Note.DateStr}}</span>
                 {{range .Note.Tags}}
-                <a href="/?tag={{.}}" class="zen-tag">{{.}}</a>
+                <a href="/?tags={{.}}" class="zen-tag">{{.}}</a>
                 {{end}}
             </div>
             <div class="zen-view-body">
@@ -28,110 +321,4 @@
         </article>
     </main>
 </div>
-<link rel="stylesheet" href="/static/zen.css">
-<style>
-body {
-    background: #ffffff !important;
-    color: #000000 !important;
-}
-.zen-view-title {
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    font-size: 36px;
-    font-weight: 600;
-    line-height: 1.2;
-    letter-spacing: -0.02em;
-    margin-bottom: 16px;
-    color: #000000;
-}
-.zen-view-meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 32px;
-    padding-bottom: 24px;
-    border-bottom: 1px solid #f2f2f2;
-}
-.zen-view-date {
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    font-size: 14px;
-    color: #595959;
-}
-.zen-view-body {
-    font-family: 'Charter', 'Georgia', serif;
-    font-size: 18px;
-    line-height: 1.7;
-    color: #000000;
-}
-.zen-view-body h1, .zen-view-body h2, .zen-view-body h3 {
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    margin-top: 32px;
-    margin-bottom: 16px;
-    color: #000000;
-}
-.zen-view-body h1 { font-size: 28px; font-weight: 600; }
-.zen-view-body h2 { font-size: 22px; font-weight: 600; color: #193668; }
-.zen-view-body h3 { font-size: 18px; font-weight: 600; color: #193668; }
-.zen-view-body p { margin-bottom: 16px; }
-.zen-view-body ul, .zen-view-body ol { margin-left: 24px; margin-bottom: 16px; }
-.zen-view-body li { margin-bottom: 6px; }
-.zen-view-body li::marker { color: #005e8b; }
-.zen-view-body pre {
-    background: #f2f2f2;
-    padding: 16px;
-    border-radius: 6px;
-    overflow-x: auto;
-    font-family: 'JetBrains Mono', 'Fira Code', monospace;
-    font-size: 14px;
-    margin-bottom: 16px;
-    color: #000000;
-}
-.zen-view-body code {
-    font-family: 'JetBrains Mono', 'Fira Code', monospace;
-    background: #f2f2f2;
-    padding: 2px 6px;
-    border-radius: 4px;
-    font-size: 0.9em;
-}
-.zen-view-body blockquote {
-    border-left: 3px solid #721045;
-    padding-left: 20px;
-    color: #595959;
-    font-style: italic;
-    margin: 16px 0;
-}
-.zen-view-body a {
-    color: #0031a9;
-    text-decoration: none;
-}
-.zen-view-body a:hover {
-    text-decoration: underline;
-}
-.zen-view-body img.org-image {
-    max-width: 100%;
-    height: auto;
-    border-radius: 8px;
-    margin: 16px 0;
-    display: block;
-}
-.zen-view-body .html-embed {
-    max-width: 100%;
-    overflow: hidden;
-    margin: 16px 0;
-}
-.zen-view-body .html-embed iframe {
-    max-width: 100%;
-    height: auto;
-    aspect-ratio: 4/3;
-    border-radius: 8px;
-}
-@media (max-width: 720px) {
-    .zen-view-title { font-size: 28px; }
-    .zen-view-body .html-embed iframe {
-        width: 100% !important;
-        height: auto !important;
-        min-height: 300px;
-    }
-}
-</style>
 {{end}}

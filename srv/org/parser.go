@@ -271,6 +271,12 @@ func GenerateFrontmatter(title string, date time.Time, tags []string, identifier
 var listItemRe = regexp.MustCompile(`^(\s*)([-+])\s+(.*)$`)
 var orderedListItemRe = regexp.MustCompile(`^(\s*)\d+\.\s+(.*)$`)
 
+// PropertyKV represents a key-value property from a property drawer
+type PropertyKV struct {
+	Key   string
+	Value string
+}
+
 func renderOrgToHTML(lines []string) string {
 	var sb strings.Builder
 	var inCodeBlock bool
@@ -278,6 +284,8 @@ func renderOrgToHTML(lines []string) string {
 	var inPropertyDrawer bool
 	var codeBlockContent []string
 	var currentOrgID string // Track org ID for attachment resolution
+	var pendingProperties []PropertyKV // Properties to attach to next heading
+	var collectingHeadingProps bool // True if we just saw a heading and are collecting its props
 	
 	// Track list state with a stack of indent levels
 	var listStack []int // stack of indent levels
@@ -296,6 +304,28 @@ func renderOrgToHTML(lines []string) string {
 		}
 	}
 
+	renderProperties := func(props []PropertyKV) string {
+		if len(props) == 0 {
+			return ""
+		}
+		var propSB strings.Builder
+		propSB.WriteString(`<div class="org-properties">`)
+		for _, p := range props {
+			// Skip internal properties like ID, CUSTOM_ID
+			key := strings.ToUpper(p.Key)
+			if key == "ID" || key == "CUSTOM_ID" {
+				continue
+			}
+			propSB.WriteString(`<span class="org-property"><span class="org-property-key">`)
+			propSB.WriteString(html.EscapeString(p.Key))
+			propSB.WriteString(`</span><span class="org-property-value">`)
+			propSB.WriteString(html.EscapeString(p.Value))
+			propSB.WriteString(`</span></span>`)
+		}
+		propSB.WriteString("</div>\n")
+		return propSB.String()
+	}
+
 	for i := 0; i < len(lines); i++ {
 		line := lines[i]
 		trimmed := strings.TrimSpace(line)
@@ -303,6 +333,7 @@ func renderOrgToHTML(lines []string) string {
 		// Handle export html blocks (pass through raw)
 		if strings.HasPrefix(strings.ToLower(trimmed), "#+begin_export html") {
 			closeAllLists()
+			collectingHeadingProps = false
 			// Collect until #+end_export
 			var htmlContent []string
 			for i++; i < len(lines); i++ {
@@ -319,6 +350,7 @@ func renderOrgToHTML(lines []string) string {
 		if strings.HasPrefix(strings.ToLower(trimmed), "#+begin_src") ||
 			strings.HasPrefix(strings.ToLower(trimmed), "#+begin_example") {
 			closeAllLists()
+			collectingHeadingProps = false
 			inCodeBlock = true
 			codeBlockContent = nil
 			continue
@@ -341,19 +373,36 @@ func renderOrgToHTML(lines []string) string {
 			continue
 		}
 
-		// Handle property drawers - skip entirely
+		// Handle property drawers
 		if trimmed == ":PROPERTIES:" {
 			inPropertyDrawer = true
+			pendingProperties = nil // Reset for new drawer
 			continue
 		}
 		if trimmed == ":END:" {
 			inPropertyDrawer = false
+			// If we were collecting props for a heading, render them now
+			if collectingHeadingProps && len(pendingProperties) > 0 {
+				sb.WriteString(renderProperties(pendingProperties))
+				pendingProperties = nil
+			}
+			collectingHeadingProps = false
 			continue
 		}
 		if inPropertyDrawer {
-			// Extract ID if present
-			if strings.HasPrefix(trimmed, ":ID:") {
-				currentOrgID = strings.TrimSpace(strings.TrimPrefix(trimmed, ":ID:"))
+			// Parse property line :KEY: value
+			if strings.HasPrefix(trimmed, ":") && strings.Contains(trimmed[1:], ":") {
+				idx := strings.Index(trimmed[1:], ":")
+				key := trimmed[1 : idx+1]
+				value := strings.TrimSpace(trimmed[idx+2:])
+				
+				// Extract ID for attachment resolution
+				if strings.ToUpper(key) == "ID" {
+					currentOrgID = value
+				}
+				
+				// Store all properties
+				pendingProperties = append(pendingProperties, PropertyKV{Key: key, Value: value})
 			}
 			continue
 		}
@@ -419,6 +468,9 @@ func renderOrgToHTML(lines []string) string {
 			// Strip org-mode tags like :ATTACH: from heading
 			headingText := headingTagsRe.ReplaceAllString(m[2], "")
 			sb.WriteString(fmt.Sprintf("<h%d>%s</h%d>\n", level, formatInline(headingText), level))
+			// Mark that we should collect properties for this heading
+			collectingHeadingProps = true
+			pendingProperties = nil
 			continue
 		}
 
@@ -477,20 +529,43 @@ func renderOrgToHTML(lines []string) string {
 		// Any other content closes lists
 		closeAllLists()
 
-		// Handle attachment: lines specially (for images with org ID)
-		if strings.HasPrefix(trimmed, "attachment:") && currentOrgID != "" {
+		// Handle attachment: lines specially (for various media types with org ID)
+		if strings.HasPrefix(trimmed, "attachment:") && currentOrgID != "" && len(currentOrgID) > 2 {
 			filePath := strings.TrimPrefix(trimmed, "attachment:")
 			lower := strings.ToLower(filePath)
+			idPrefix := currentOrgID[:2]
+			idRest := currentOrgID[2:]
+			attachPath := fmt.Sprintf("/.attach/%s/%s/%s", idPrefix, idRest, filePath)
+			escapedPath := html.EscapeString(attachPath)
+			escapedName := html.EscapeString(filepath.Base(filePath))
+			
+			// Check for images
 			if strings.HasSuffix(lower, ".jpg") || strings.HasSuffix(lower, ".jpeg") ||
 				strings.HasSuffix(lower, ".png") || strings.HasSuffix(lower, ".gif") ||
-				strings.HasSuffix(lower, ".webp") {
-				// Build attachment path: .attach/XX/UUID-without-prefix/filename
-				idPrefix := currentOrgID[:2]
-				idRest := currentOrgID[2:]
-				attachPath := fmt.Sprintf("/.attach/%s/%s/%s", idPrefix, idRest, filePath)
-				sb.WriteString(`<p><img src="` + html.EscapeString(attachPath) + `" alt="` + html.EscapeString(filepath.Base(filePath)) + `" class="org-image"></p>` + "\n")
+				strings.HasSuffix(lower, ".webp") || strings.HasSuffix(lower, ".svg") {
+				sb.WriteString(`<p><img src="` + escapedPath + `" alt="` + escapedName + `" class="org-image"></p>` + "\n")
 				continue
 			}
+			// Check for videos
+			if strings.HasSuffix(lower, ".mp4") || strings.HasSuffix(lower, ".webm") ||
+				strings.HasSuffix(lower, ".mov") || strings.HasSuffix(lower, ".m4v") {
+				sb.WriteString(`<p><video src="` + escapedPath + `" controls class="org-video"></video></p>` + "\n")
+				continue
+			}
+			// Check for audio
+			if strings.HasSuffix(lower, ".mp3") || strings.HasSuffix(lower, ".wav") ||
+				strings.HasSuffix(lower, ".ogg") || strings.HasSuffix(lower, ".m4a") {
+				sb.WriteString(`<p><audio src="` + escapedPath + `" controls class="org-audio"></audio></p>` + "\n")
+				continue
+			}
+			// Check for PDF
+			if strings.HasSuffix(lower, ".pdf") {
+				sb.WriteString(`<div class="org-pdf-preview"><iframe src="` + escapedPath + `" class="org-pdf-frame"></iframe><a href="` + escapedPath + `" class="org-pdf-link" target="_blank">` + escapedName + `</a></div>` + "\n")
+				continue
+			}
+			// Other files - just link
+			sb.WriteString(`<p><a href="` + escapedPath + `" class="org-attachment">` + escapedName + `</a></p>` + "\n")
+			continue
 		}
 
 		// Regular paragraph
@@ -524,7 +599,34 @@ func formatInline(text string) string {
 		html     string
 	}
 	var links []linkInfo
-	
+
+	// Helper to check if file is an image
+	isImage := func(path string) bool {
+		lower := strings.ToLower(path)
+		return strings.HasSuffix(lower, ".jpg") || strings.HasSuffix(lower, ".jpeg") ||
+			strings.HasSuffix(lower, ".png") || strings.HasSuffix(lower, ".gif") ||
+			strings.HasSuffix(lower, ".webp") || strings.HasSuffix(lower, ".svg")
+	}
+
+	// Helper to check if file is a video
+	isVideo := func(path string) bool {
+		lower := strings.ToLower(path)
+		return strings.HasSuffix(lower, ".mp4") || strings.HasSuffix(lower, ".webm") ||
+			strings.HasSuffix(lower, ".mov") || strings.HasSuffix(lower, ".m4v")
+	}
+
+	// Helper to check if file is audio
+	isAudio := func(path string) bool {
+		lower := strings.ToLower(path)
+		return strings.HasSuffix(lower, ".mp3") || strings.HasSuffix(lower, ".wav") ||
+			strings.HasSuffix(lower, ".ogg") || strings.HasSuffix(lower, ".m4a")
+	}
+
+	// Helper to check if file is a PDF
+	isPDF := func(path string) bool {
+		return strings.HasSuffix(strings.ToLower(path), ".pdf")
+	}
+
 	text = linkRe.ReplaceAllStringFunc(text, func(m string) string {
 		matches := linkRe.FindStringSubmatch(m)
 		url := matches[1]
@@ -547,14 +649,15 @@ func formatInline(text string) string {
 			}
 		} else if strings.HasPrefix(url, "attachment:") {
 			// Handle attachment links - these need special path resolution
-			// For now, create a placeholder that we'll update later
 			filePath := strings.TrimPrefix(url, "attachment:")
-			lower := strings.ToLower(filePath)
-			if strings.HasSuffix(lower, ".jpg") || strings.HasSuffix(lower, ".jpeg") ||
-				strings.HasSuffix(lower, ".png") || strings.HasSuffix(lower, ".gif") ||
-				strings.HasSuffix(lower, ".webp") {
-				// Mark as attachment image to be resolved later
+			if isImage(filePath) {
 				htmlOut = `<img src="ATTACHMENT:` + html.EscapeString(filePath) + `" alt="` + html.EscapeString(filepath.Base(filePath)) + `" class="org-image org-attachment">`
+			} else if isVideo(filePath) {
+				htmlOut = `<video src="ATTACHMENT:` + html.EscapeString(filePath) + `" controls class="org-video org-attachment"></video>`
+			} else if isAudio(filePath) {
+				htmlOut = `<audio src="ATTACHMENT:` + html.EscapeString(filePath) + `" controls class="org-audio org-attachment"></audio>`
+			} else if isPDF(filePath) {
+				htmlOut = `<div class="org-pdf-preview org-attachment"><iframe src="ATTACHMENT:` + html.EscapeString(filePath) + `" class="org-pdf-frame"></iframe><a href="ATTACHMENT:` + html.EscapeString(filePath) + `" class="org-pdf-link" target="_blank">` + html.EscapeString(filepath.Base(filePath)) + `</a></div>`
 			} else {
 				htmlOut = `<a href="ATTACHMENT:` + html.EscapeString(filePath) + `" class="org-attachment">` + html.EscapeString(filepath.Base(filePath)) + `</a>`
 			}
@@ -572,20 +675,22 @@ func formatInline(text string) string {
 		return placeholder
 	})
 	
-	// Handle attachment: links (convert to images if image file)
+	// Handle attachment: links (convert to images/video/audio if applicable)
 	text = attachmentRe.ReplaceAllStringFunc(text, func(m string) string {
 		matches := attachmentRe.FindStringSubmatch(m)
 		filePath := matches[1]
-		lower := strings.ToLower(filePath)
 		
 		var htmlOut string
-		if strings.HasSuffix(lower, ".jpg") || strings.HasSuffix(lower, ".jpeg") ||
-			strings.HasSuffix(lower, ".png") || strings.HasSuffix(lower, ".gif") ||
-			strings.HasSuffix(lower, ".webp") {
-			// Try common attachment paths
-			htmlOut = `<img src="/data/` + html.EscapeString(filePath) + `" alt="` + html.EscapeString(filepath.Base(filePath)) + `" class="org-image">`
+		if isImage(filePath) {
+			htmlOut = `<img src="ATTACHMENT:` + html.EscapeString(filePath) + `" alt="` + html.EscapeString(filepath.Base(filePath)) + `" class="org-image org-attachment">`
+		} else if isVideo(filePath) {
+			htmlOut = `<video src="ATTACHMENT:` + html.EscapeString(filePath) + `" controls class="org-video org-attachment"></video>`
+		} else if isAudio(filePath) {
+			htmlOut = `<audio src="ATTACHMENT:` + html.EscapeString(filePath) + `" controls class="org-audio org-attachment"></audio>`
+		} else if isPDF(filePath) {
+			htmlOut = `<div class="org-pdf-preview org-attachment"><iframe src="ATTACHMENT:` + html.EscapeString(filePath) + `" class="org-pdf-frame"></iframe><a href="ATTACHMENT:` + html.EscapeString(filePath) + `" class="org-pdf-link" target="_blank">` + html.EscapeString(filepath.Base(filePath)) + `</a></div>`
 		} else {
-			htmlOut = `<a href="/data/` + html.EscapeString(filePath) + `">` + html.EscapeString(filePath) + `</a>`
+			htmlOut = `<a href="ATTACHMENT:` + html.EscapeString(filePath) + `" class="org-attachment">` + html.EscapeString(filePath) + `</a>`
 		}
 		
 		placeholder := fmt.Sprintf("\x00LINK%d\x00", len(links))

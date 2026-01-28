@@ -2,13 +2,18 @@ package srv
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"html/template"
+	"image"
+	"image/jpeg"
+	"image/png"
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -16,6 +21,9 @@ import (
 	"time"
 
 	"srv.exe.dev/srv/org"
+
+	_ "image/gif"
+	_ "golang.org/x/image/webp"
 )
 
 type Server struct {
@@ -632,6 +640,151 @@ func (s *Server) renderTemplate(w http.ResponseWriter, name string, data any) er
 	return nil
 }
 
+// serveResizedImage serves images resized to max 600px width/height for faster loading
+// imageCacheDir is where resized images are cached
+var imageCacheDir = filepath.Join(os.TempDir(), "denote-image-cache")
+
+func init() {
+	os.MkdirAll(imageCacheDir, 0755)
+}
+
+// getCacheKey generates a cache key based on file path and mod time
+func getCacheKey(filePath string, modTime time.Time) string {
+	h := sha256.New()
+	h.Write([]byte(filePath))
+	h.Write([]byte(modTime.String()))
+	return hex.EncodeToString(h.Sum(nil))[:16]
+}
+
+func serveResizedImage(w http.ResponseWriter, r *http.Request, baseDir, prefix string) {
+	// URL path needs to be unescaped for file access
+	urlPath := r.URL.Path
+	relPath := strings.TrimPrefix(urlPath, prefix)
+	
+	// Unescape URL encoding (e.g., %20 -> space)
+	unescapedPath, err := url.PathUnescape(relPath)
+	if err != nil {
+		http.Error(w, "Invalid path", 400)
+		return
+	}
+	relPath = unescapedPath
+	filePath := filepath.Join(baseDir, relPath)
+
+	// Security: prevent directory traversal
+	if strings.Contains(relPath, "..") {
+		http.Error(w, "Invalid path", 400)
+		return
+	}
+
+	// Check if file exists
+	info, err := os.Stat(filePath)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	// For non-image files, serve directly
+	ext := strings.ToLower(filepath.Ext(filePath))
+	isImage := ext == ".jpg" || ext == ".jpeg" || ext == ".png" || ext == ".gif" || ext == ".webp"
+	
+	if !isImage {
+		http.ServeFile(w, r, filePath)
+		return
+	}
+
+	// Check cache first
+	cacheKey := getCacheKey(filePath, info.ModTime())
+	cachePath := filepath.Join(imageCacheDir, cacheKey+ext)
+	
+	if cacheInfo, err := os.Stat(cachePath); err == nil {
+		// Cache hit - serve cached file
+		w.Header().Set("Cache-Control", "public, max-age=31536000")
+		http.ServeFile(w, r, cachePath)
+		slog.Debug("serving cached image", "path", relPath, "cache", cachePath, "size", cacheInfo.Size())
+		return
+	}
+
+	// Open and decode image
+	file, err := os.Open(filePath)
+	if err != nil {
+		http.Error(w, "Failed to open image", 500)
+		return
+	}
+	defer file.Close()
+
+	img, format, err := image.Decode(file)
+	if err != nil {
+		// If we can't decode, serve the original
+		http.ServeFile(w, r, filePath)
+		return
+	}
+
+	bounds := img.Bounds()
+	origW := bounds.Dx()
+	origH := bounds.Dy()
+
+	// If image is already small enough, serve original
+	maxSize := 600
+	if origW <= maxSize && origH <= maxSize {
+		file.Seek(0, 0)
+		w.Header().Set("Content-Type", "image/"+format)
+		w.Header().Set("Cache-Control", "public, max-age=31536000")
+		http.ServeContent(w, r, info.Name(), info.ModTime(), file)
+		return
+	}
+
+	// Calculate new dimensions maintaining aspect ratio
+	var newW, newH int
+	if origW > origH {
+		newW = maxSize
+		newH = int(float64(origH) * float64(maxSize) / float64(origW))
+	} else {
+		newH = maxSize
+		newW = int(float64(origW) * float64(maxSize) / float64(origH))
+	}
+
+	// Simple nearest-neighbor resize (fast, good enough for thumbnails)
+	resized := image.NewRGBA(image.Rect(0, 0, newW, newH))
+	for y := 0; y < newH; y++ {
+		for x := 0; x < newW; x++ {
+			srcX := x * origW / newW
+			srcY := y * origH / newH
+			resized.Set(x, y, img.At(srcX+bounds.Min.X, srcY+bounds.Min.Y))
+		}
+	}
+
+	// Save to cache
+	cacheFile, err := os.Create(cachePath)
+	if err == nil {
+		switch format {
+		case "jpeg":
+			jpeg.Encode(cacheFile, resized, &jpeg.Options{Quality: 85})
+		default:
+			png.Encode(cacheFile, resized)
+		}
+		cacheFile.Close()
+		slog.Info("cached resized image", "path", relPath, "cache", cachePath, "origSize", info.Size(), "newW", newW, "newH", newH)
+	}
+
+	// Serve from cache if it was created successfully
+	if _, err := os.Stat(cachePath); err == nil {
+		w.Header().Set("Cache-Control", "public, max-age=31536000")
+		http.ServeFile(w, r, cachePath)
+		return
+	}
+
+	// Fallback: encode directly to response
+	w.Header().Set("Cache-Control", "public, max-age=31536000")
+	switch format {
+	case "jpeg":
+		w.Header().Set("Content-Type", "image/jpeg")
+		jpeg.Encode(w, resized, &jpeg.Options{Quality: 85})
+	default:
+		w.Header().Set("Content-Type", "image/png")
+		png.Encode(w, resized)
+	}
+}
+
 // Serve starts the HTTP server
 func (s *Server) Serve(addr string) error {
 	mux := http.NewServeMux()
@@ -648,10 +801,16 @@ func (s *Server) Serve(addr string) error {
 	mux.HandleFunc("GET /api/tags", s.HandleAPITags)
 	mux.HandleFunc("POST /api/upload-image", s.HandleUploadImage)
 	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir(s.StaticDir))))
-	mux.Handle("/images/", http.StripPrefix("/images/", http.FileServer(http.Dir(filepath.Join(s.NotesDir, "images")))))
+	// Serve images with resizing
+	imagesDir := filepath.Join(s.NotesDir, "images")
+	mux.HandleFunc("/images/", func(w http.ResponseWriter, r *http.Request) {
+		serveResizedImage(w, r, imagesDir, "/images/")
+	})
 	// .attach is typically in the parent of notes dir (org/.attach not org/notes/.attach)
 	attachDir := filepath.Join(filepath.Dir(s.NotesDir), ".attach")
-	mux.Handle("/.attach/", http.StripPrefix("/.attach/", http.FileServer(http.Dir(attachDir))))
+	mux.HandleFunc("/.attach/", func(w http.ResponseWriter, r *http.Request) {
+		serveResizedImage(w, r, attachDir, "/.attach/")
+	})
 	slog.Info("starting server", "addr", addr)
 	return http.ListenAndServe(addr, mux)
 }
