@@ -290,6 +290,9 @@ func renderOrgToHTML(lines []string) string {
 	
 	// Track list state with a stack of indent levels
 	var listStack []int // stack of indent levels
+	
+	// Track heading levels for folding with <details>
+	var headingStack []int // stack of heading levels (1-6)
 
 	closeListsToLevel := func(targetIndent int) {
 		for len(listStack) > 0 && listStack[len(listStack)-1] >= targetIndent {
@@ -505,7 +508,7 @@ func renderOrgToHTML(lines []string) string {
 			continue
 		}
 
-		// Handle headings
+		// Handle headings with folding
 		if m := headingRe.FindStringSubmatch(line); m != nil {
 			closeAllLists()
 			level := len(m[1])
@@ -514,7 +517,19 @@ func renderOrgToHTML(lines []string) string {
 			}
 			// Strip org-mode tags like :ATTACH: from heading
 			headingText := headingTagsRe.ReplaceAllString(m[2], "")
-			sb.WriteString(fmt.Sprintf("<h%d>%s</h%d>\n", level, formatInline(headingText), level))
+			
+			// Close any open details at same or deeper level
+			for len(headingStack) > 0 && headingStack[len(headingStack)-1] >= level {
+				sb.WriteString("</details>\n")
+				headingStack = headingStack[:len(headingStack)-1]
+			}
+			
+			// Open new details for this heading
+			sb.WriteString(fmt.Sprintf(`<details class="org-fold org-fold-%d" open>`, level))
+			sb.WriteString(fmt.Sprintf(`<summary class="org-fold-summary"><h%d>%s</h%d></summary>`, level, formatInline(headingText), level))
+			sb.WriteString("\n")
+			headingStack = append(headingStack, level)
+			
 			// Mark that we should collect properties for this heading
 			collectingHeadingProps = true
 			pendingProperties = nil
@@ -637,6 +652,12 @@ func renderOrgToHTML(lines []string) string {
 
 	closeAllLists()
 	// Tables are now processed in one pass, no need to close here
+	
+	// Close any remaining open heading details
+	for len(headingStack) > 0 {
+		sb.WriteString("</details>\n")
+		headingStack = headingStack[:len(headingStack)-1]
+	}
 
 	result := sb.String()
 	
