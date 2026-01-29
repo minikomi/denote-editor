@@ -454,6 +454,96 @@ func (s *Server) HandleQuickJournal(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// HandleJournalRedirect handles GET /journal - creates/opens today's journal and redirects to edit
+func (s *Server) HandleJournalRedirect(w http.ResponseWriter, r *http.Request) {
+	now := time.Now()
+	todayPrefix := now.Format("20060102") // YYYYMMDD
+
+	// Check if a journal for today already exists
+	var existingJournal *org.Note
+	for _, n := range s.notes {
+		if strings.HasPrefix(n.Identifier, todayPrefix) {
+			for _, t := range n.Tags {
+				if t == "journal" {
+					existingJournal = n
+					break
+				}
+			}
+		}
+		if existingJournal != nil {
+			break
+		}
+	}
+
+	// Generate timestamp like "** 23:45 "
+	timestamp := now.Format("** 15:04 ")
+
+	if existingJournal != nil {
+		// Append timestamp to existing journal
+		existingContent, err := os.ReadFile(existingJournal.Path)
+		if err != nil {
+			slog.Warn("read journal failed", "error", err)
+			http.Error(w, "Cannot read journal", 500)
+			return
+		}
+
+		newContent := string(existingContent)
+		if !strings.HasSuffix(newContent, "\n") {
+			newContent += "\n"
+		}
+		newContent += "\n" + timestamp
+
+		if err := os.WriteFile(existingJournal.Path, []byte(newContent), 0644); err != nil {
+			slog.Warn("update journal failed", "error", err)
+			http.Error(w, "Cannot update journal", 500)
+			return
+		}
+
+		slog.Info("updated journal", "id", existingJournal.Identifier)
+		s.reloadNotes()
+		http.Redirect(w, r, "/note/"+existingJournal.Identifier+"/edit?focus=end", http.StatusSeeOther)
+		return
+	}
+
+	// Create new journal for today
+	identifier := now.Format("20060102T150405")
+
+	day := now.Day()
+	suffix := "th"
+	switch day % 10 {
+	case 1:
+		if day != 11 {
+			suffix = "st"
+		}
+	case 2:
+		if day != 12 {
+			suffix = "nd"
+		}
+	case 3:
+		if day != 13 {
+			suffix = "rd"
+		}
+	}
+	title := now.Format("Monday ") + fmt.Sprintf("%d%s ", day, suffix) + now.Format("Jan 2006")
+	tags := []string{"journal"}
+
+	frontmatter := org.GenerateFrontmatter(title, now, tags, identifier)
+	content := frontmatter + "\n" + timestamp
+
+	filename := org.GenerateFilename(identifier, title, tags)
+	filePath := filepath.Join(s.NotesDir, filename)
+
+	if err := os.WriteFile(filePath, []byte(content), 0644); err != nil {
+		slog.Warn("create journal failed", "error", err)
+		http.Error(w, "Cannot create journal", 500)
+		return
+	}
+
+	slog.Info("created journal", "id", identifier, "title", title)
+	s.reloadNotes()
+	http.Redirect(w, r, "/note/"+identifier+"/edit?focus=end", http.StatusSeeOther)
+}
+
 func (s *Server) HandleQuickCapture(w http.ResponseWriter, r *http.Request) {
 	// Parse JSON body
 	var req struct {
@@ -994,6 +1084,7 @@ func (s *Server) Serve(addr string) error {
 	mux.HandleFunc("GET /new", s.HandleNew)
 	mux.HandleFunc("POST /new", s.HandleCreateNote)
 	mux.HandleFunc("POST /quick-journal", s.HandleQuickJournal)
+	mux.HandleFunc("GET /journal", s.HandleJournalRedirect)
 	mux.HandleFunc("POST /quick-capture", s.HandleQuickCapture)
 	mux.HandleFunc("GET /share", s.HandleShare)
 	mux.HandleFunc("POST /share", s.HandleShare)
