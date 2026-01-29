@@ -544,10 +544,25 @@ func (s *Server) HandleJournalRedirect(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/note/"+identifier+"/edit?focus=end", http.StatusSeeOther)
 }
 
+// HandleCapturePage shows a simple capture form
+func (s *Server) HandleCapturePage(w http.ResponseWriter, r *http.Request) {
+	data := struct {
+		Tags []string
+	}{
+		Tags: org.GetAllTags(s.notes),
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if err := s.renderTemplate(w, "capture.html", data); err != nil {
+		slog.Warn("render template", "error", err)
+		http.Error(w, "Internal error", 500)
+	}
+}
+
 func (s *Server) HandleQuickCapture(w http.ResponseWriter, r *http.Request) {
 	// Parse JSON body
 	var req struct {
 		Title string `json:"title"`
+		Tags  string `json:"tags"`
 		Body  string `json:"body"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -564,7 +579,18 @@ func (s *Server) HandleQuickCapture(w http.ResponseWriter, r *http.Request) {
 
 	now := time.Now()
 	identifier := now.Format("20060102T150405")
-	tags := []string{"refile"}
+
+	// Parse tags from request, default to refile if none
+	var tags []string
+	for _, t := range strings.Split(req.Tags, ",") {
+		t = strings.TrimSpace(t)
+		if t != "" {
+			tags = append(tags, t)
+		}
+	}
+	if len(tags) == 0 {
+		tags = []string{"refile"}
+	}
 
 	// Normalize body
 	body := strings.ReplaceAll(req.Body, "\r\n", "\n")
@@ -1086,6 +1112,7 @@ func (s *Server) Serve(addr string) error {
 	mux.HandleFunc("POST /quick-journal", s.HandleQuickJournal)
 	mux.HandleFunc("GET /journal", s.HandleJournalRedirect)
 	mux.HandleFunc("POST /quick-capture", s.HandleQuickCapture)
+	mux.HandleFunc("GET /capture", s.HandleCapturePage)
 	mux.HandleFunc("GET /share", s.HandleShare)
 	mux.HandleFunc("POST /share", s.HandleShare)
 	mux.HandleFunc("GET /note/{id}", s.HandleView)
@@ -1099,7 +1126,13 @@ func (s *Server) Serve(addr string) error {
 	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir(s.StaticDir))))
 	// Service worker must be served from root for proper scope
 	mux.HandleFunc("GET /sw.js", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/javascript")
 		http.ServeFile(w, r, filepath.Join(s.StaticDir, "sw.js"))
+	})
+	// Manifest with proper MIME type
+	mux.HandleFunc("GET /manifest.json", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/manifest+json")
+		http.ServeFile(w, r, filepath.Join(s.StaticDir, "manifest.json"))
 	})
 	// Serve images with resizing
 	imagesDir := filepath.Join(s.NotesDir, "images")

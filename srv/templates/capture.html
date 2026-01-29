@@ -1,0 +1,242 @@
+{{define "title"}}Quick Capture{{end}}
+
+{{define "head"}}
+<style>
+* { box-sizing: border-box; }
+html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: #f5f3e8;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+.capture-page {
+    display: flex; flex-direction: column;
+    height: 100%; height: 100dvh;
+    max-width: 600px; margin: 0 auto;
+}
+.capture-header {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid #e6e6e0;
+}
+.back-btn {
+    font-size: 20px; text-decoration: none; color: #888;
+    width: 40px; height: 40px;
+    display: flex; align-items: center; justify-content: center;
+}
+.header-title {
+    flex: 1; font-size: 18px; font-weight: 500; margin: 0;
+}
+.save-btn {
+    background: #8b7355; color: #fff; border: none;
+    padding: 10px 24px; border-radius: 6px;
+    font-size: 16px; font-weight: 500; cursor: pointer;
+}
+.save-btn:disabled { background: #c4b8a0; }
+.capture-form {
+    flex: 1; display: flex; flex-direction: column;
+    padding: 16px; gap: 12px;
+    overflow: auto;
+}
+.title-input, .tags-input {
+    width: 100%; padding: 14px;
+    font-size: 16px; border: 1px solid #e6e6e0;
+    border-radius: 6px; background: #fffef8;
+}
+.title-input { font-size: 18px; }
+.body-input {
+    flex: 1; min-height: 120px; width: 100%; padding: 14px;
+    font-size: 16px; border: 1px solid #e6e6e0;
+    border-radius: 6px; background: #fffef8;
+    resize: none; font-family: inherit;
+}
+input:focus, textarea:focus {
+    outline: none; border-color: #8b7355;
+}
+.tags-wrapper {
+    position: relative;
+}
+.tags-dropdown {
+    display: none;
+    position: absolute;
+    top: 100%; left: 0; right: 0;
+    background: #fffef8;
+    border: 1px solid #e6e6e0;
+    border-radius: 6px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    max-height: 200px;
+    overflow-y: auto;
+    z-index: 100;
+}
+.tags-dropdown.open { display: block; }
+.tags-dropdown-item {
+    padding: 12px 14px;
+    cursor: pointer;
+    font-size: 15px;
+}
+.tags-dropdown-item:hover, .tags-dropdown-item.selected {
+    background: #f0ede4;
+}
+.selected-tags {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    margin-top: 8px;
+}
+.tag-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 12px;
+    background: #e8e4d8; color: #6b5a42;
+    border-radius: 4px; font-size: 14px;
+}
+.tag-chip-remove {
+    cursor: pointer; opacity: 0.7; font-size: 16px;
+}
+.tag-chip-remove:hover { opacity: 1; }
+</style>
+{{end}}
+
+{{define "body"}}
+<div class="capture-page">
+    <header class="capture-header">
+        <a href="/" class="back-btn">←</a>
+        <h1 class="header-title">Capture</h1>
+        <button type="button" id="save-btn" class="save-btn">Save</button>
+    </header>
+    <div class="capture-form">
+        <input type="text" id="title" class="title-input" placeholder="Title" autofocus>
+        <div class="tags-wrapper">
+            <input type="text" id="tags-input" class="tags-input" placeholder="Tags (type to search)" autocomplete="off">
+            <div id="tags-dropdown" class="tags-dropdown"></div>
+        </div>
+        <div id="selected-tags" class="selected-tags"></div>
+        <textarea id="body" class="body-input" placeholder="Notes (optional)"></textarea>
+    </div>
+</div>
+<script>
+const allTags = {{.Tags | toJSON}};
+let selectedTags = ['refile']; // Default tag for captures
+
+const titleEl = document.getElementById('title');
+const tagsInput = document.getElementById('tags-input');
+const tagsDropdown = document.getElementById('tags-dropdown');
+const selectedTagsEl = document.getElementById('selected-tags');
+const bodyEl = document.getElementById('body');
+const saveBtn = document.getElementById('save-btn');
+
+renderTags();
+
+function renderTags() {
+    selectedTagsEl.innerHTML = selectedTags.map(tag =>
+        `<span class="tag-chip">${tag}<span class="tag-chip-remove" data-tag="${tag}">✕</span></span>`
+    ).join('');
+}
+
+function addTag(tag) {
+    tag = tag.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+    if (tag && !selectedTags.includes(tag)) {
+        selectedTags.push(tag);
+        renderTags();
+    }
+    tagsInput.value = '';
+    tagsDropdown.classList.remove('open');
+}
+
+function removeTag(tag) {
+    selectedTags = selectedTags.filter(t => t !== tag);
+    renderTags();
+}
+
+selectedTagsEl.addEventListener('click', e => {
+    if (e.target.classList.contains('tag-chip-remove')) {
+        removeTag(e.target.dataset.tag);
+    }
+});
+
+tagsInput.addEventListener('input', showSuggestions);
+tagsInput.addEventListener('focus', showSuggestions);
+tagsInput.addEventListener('blur', () => {
+    setTimeout(() => tagsDropdown.classList.remove('open'), 150);
+});
+
+tagsInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+        e.preventDefault();
+        const val = tagsInput.value.trim();
+        if (val) addTag(val);
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        if (tagsDropdown.classList.contains('open')) {
+            e.preventDefault();
+            navigateDropdown(e.key === 'ArrowDown' ? 1 : -1);
+        }
+    }
+});
+
+function showSuggestions() {
+    const query = tagsInput.value.toLowerCase().trim();
+    const suggestions = allTags.filter(tag =>
+        !selectedTags.includes(tag) &&
+        (query === '' || tag.toLowerCase().includes(query))
+    ).slice(0, 8);
+    
+    if (suggestions.length === 0) {
+        tagsDropdown.classList.remove('open');
+        return;
+    }
+    
+    tagsDropdown.innerHTML = suggestions.map((tag, i) =>
+        `<div class="tags-dropdown-item${i === 0 ? ' selected' : ''}" data-tag="${tag}">${tag}</div>`
+    ).join('');
+    
+    tagsDropdown.querySelectorAll('.tags-dropdown-item').forEach(item => {
+        item.addEventListener('mousedown', e => {
+            e.preventDefault();
+            addTag(item.dataset.tag);
+        });
+    });
+    
+    tagsDropdown.classList.add('open');
+}
+
+function navigateDropdown(dir) {
+    const items = tagsDropdown.querySelectorAll('.tags-dropdown-item');
+    const selected = tagsDropdown.querySelector('.selected');
+    let idx = Array.from(items).indexOf(selected);
+    idx = Math.max(0, Math.min(items.length - 1, idx + dir));
+    items.forEach((it, i) => it.classList.toggle('selected', i === idx));
+    if (items[idx]) items[idx].scrollIntoView({ block: 'nearest' });
+}
+
+saveBtn.onclick = save;
+document.onkeydown = e => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') save();
+};
+
+async function save() {
+    const title = titleEl.value.trim();
+    if (!title) { titleEl.focus(); return; }
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Saving...';
+    try {
+        const resp = await fetch('/quick-capture', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                title,
+                tags: selectedTags.join(', '),
+                body: bodyEl.value
+            })
+        });
+        if (resp.ok) {
+            const data = await resp.json();
+            window.location.href = '/note/' + data.id;
+        } else {
+            alert('Failed to save');
+            saveBtn.disabled = false;
+            saveBtn.textContent = 'Save';
+        }
+    } catch(e) {
+        alert('Error: ' + e.message);
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Save';
+    }
+}
+</script>
+{{end}}
