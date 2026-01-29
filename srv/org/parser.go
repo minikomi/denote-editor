@@ -309,21 +309,33 @@ func renderOrgToHTML(lines []string) string {
 		if len(props) == 0 {
 			return ""
 		}
-		var propSB strings.Builder
-		propSB.WriteString(`<div class="org-properties">`)
+		
+		// Filter out internal properties
+		var visibleProps []PropertyKV
 		for _, p := range props {
-			// Skip internal properties like ID, CUSTOM_ID
 			key := strings.ToUpper(p.Key)
 			if key == "ID" || key == "CUSTOM_ID" {
 				continue
 			}
-			propSB.WriteString(`<span class="org-property"><span class="org-property-key">`)
-			propSB.WriteString(html.EscapeString(p.Key))
+			visibleProps = append(visibleProps, p)
+		}
+		
+		if len(visibleProps) == 0 {
+			return ""
+		}
+		
+		var propSB strings.Builder
+		propSB.WriteString(`<details class="org-properties-details">`)
+		propSB.WriteString(`<summary class="org-properties-summary">Properties</summary>`)
+		propSB.WriteString(`<div class="org-properties-list">`)
+		for _, p := range visibleProps {
+			propSB.WriteString(`<span class="org-property-line"><span class="org-property-key">`)
+			propSB.WriteString(html.EscapeString(strings.ToUpper(p.Key)))
 			propSB.WriteString(`</span><span class="org-property-value">`)
 			propSB.WriteString(html.EscapeString(p.Value))
-			propSB.WriteString(`</span></span>`)
+			propSB.WriteString("</span></span>")
 		}
-		propSB.WriteString("</div>\n")
+		propSB.WriteString("</div></details>\n")
 		return propSB.String()
 	}
 

@@ -19,6 +19,8 @@
             <button type="button" data-action="move-up" title="Move block up">▲</button>
             <button type="button" data-action="move-down" title="Move block down">▼</button>
             <span class="toolbar-sep"></span>
+            <button type="button" data-action="properties" title="Properties">⚙</button>
+            <span class="toolbar-sep"></span>
             <button type="button" data-action="cycle-fold" title="Cycle fold">⋯</button>
         </div>
         <span class="editor-status" id="status"></span>
@@ -59,6 +61,26 @@
         <div class="modal-footer">
             <button type="button" class="modal-btn modal-btn-secondary" id="date-modal-cancel">Cancel</button>
             <button type="button" class="modal-btn modal-btn-primary" id="date-modal-save">Save</button>
+        </div>
+    </div>
+</div>
+
+<!-- Properties Modal -->
+<div id="props-modal" class="modal-overlay">
+    <div class="modal-content modal-content-wide">
+        <div class="modal-header">
+            <span class="modal-title">Edit Properties</span>
+            <button type="button" class="modal-close" id="props-modal-close">✕</button>
+        </div>
+        <div class="modal-body" id="props-modal-body">
+            <div id="props-list" class="props-list"></div>
+            <button type="button" class="props-add-btn" id="props-add-btn">
+                <span class="props-add-icon">+</span> Add Property
+            </button>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="modal-btn modal-btn-secondary" id="props-modal-cancel">Cancel</button>
+            <button type="button" class="modal-btn modal-btn-primary" id="props-modal-save">Save</button>
         </div>
     </div>
 </div>
@@ -555,6 +577,132 @@ html, body {
 
 #link-modal-delete {
     color: #dc3545;
+}
+
+/* Properties Modal */
+.modal-content-wide {
+    max-width: 500px;
+}
+
+.props-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-height: 50vh;
+    overflow-y: auto;
+    margin-bottom: 16px;
+}
+
+.props-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    animation: prop-slide-in 0.2s ease-out;
+}
+
+@keyframes prop-slide-in {
+    from {
+        opacity: 0;
+        transform: translateY(-8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.props-key-input {
+    width: 35%;
+    padding: 10px 12px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    font-size: 14px;
+    font-family: 'Iosevka SS14 Web', monospace;
+    background: #fafafa;
+    transition: border-color 0.15s, background 0.15s;
+}
+
+.props-key-input:focus {
+    outline: none;
+    border-color: #8b7355;
+    background: #fff;
+}
+
+.props-key-input::placeholder {
+    color: #bbb;
+}
+
+.props-value-input {
+    flex: 1;
+    padding: 10px 12px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    font-size: 14px;
+    font-family: inherit;
+    transition: border-color 0.15s;
+}
+
+.props-value-input:focus {
+    outline: none;
+    border-color: #8b7355;
+}
+
+.props-value-input::placeholder {
+    color: #bbb;
+}
+
+.props-delete-btn {
+    width: 36px;
+    height: 36px;
+    border: none;
+    background: transparent;
+    color: #ccc;
+    font-size: 18px;
+    cursor: pointer;
+    border-radius: 6px;
+    transition: color 0.15s, background 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.props-delete-btn:hover {
+    color: #dc3545;
+    background: #fee;
+}
+
+.props-add-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 16px;
+    border: 2px dashed #ddd;
+    border-radius: 8px;
+    background: transparent;
+    color: #888;
+    font-size: 14px;
+    cursor: pointer;
+    transition: border-color 0.15s, color 0.15s, background 0.15s;
+    width: 100%;
+    justify-content: center;
+}
+
+.props-add-btn:hover {
+    border-color: #8b7355;
+    color: #8b7355;
+    background: #faf9f5;
+}
+
+.props-add-icon {
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.props-empty {
+    text-align: center;
+    padding: 32px 16px;
+    color: #999;
+    font-size: 14px;
 }
 
 /* Link styles in editor */
@@ -1479,7 +1627,7 @@ html, body {
         
         const action = btn.dataset.action;
         const line = getCurrentLine();
-        if (!line && !['undo', 'redo', 'cycle-fold'].includes(action)) return;
+        if (!line && !['undo', 'redo', 'cycle-fold', 'properties'].includes(action)) return;
         
         const text = getPlainText();
         const lines = text.split('\n');
@@ -1606,6 +1754,10 @@ html, body {
                     const lineIndex = parseInt(currentLine.dataset.lineIndex);
                     moveBlock(lineIndex, 1);
                 }
+                return;
+            }
+            case 'properties': {
+                openPropertiesModal();
                 return;
             }
             case 'cycle-fold': {
@@ -2194,6 +2346,227 @@ html, body {
             saveLinkFromModal();
         } else if (e.key === 'Escape') {
             closeLinkModal();
+        }
+    });
+    
+    // Properties modal handling
+    const propsModal = document.getElementById('props-modal');
+    const propsList = document.getElementById('props-list');
+    const propsAddBtn = document.getElementById('props-add-btn');
+    const propsModalClose = document.getElementById('props-modal-close');
+    const propsModalCancel = document.getElementById('props-modal-cancel');
+    const propsModalSave = document.getElementById('props-modal-save');
+    
+    let propsTargetLine = null; // The heading line whose properties we're editing
+    let propsDrawerLines = []; // Line indices of the property drawer
+    
+    function parsePropertiesFromContent() {
+        const text = getPlainText();
+        const lines = text.split('\n');
+        const properties = [];
+        
+        let inDrawer = false;
+        let drawerStart = -1;
+        let drawerEnd = -1;
+        
+        // Find the first property drawer in the document
+        for (let i = 0; i < lines.length; i++) {
+            const trimmed = lines[i].trim();
+            if (trimmed === ':PROPERTIES:') {
+                inDrawer = true;
+                drawerStart = i;
+                continue;
+            }
+            if (trimmed === ':END:' && inDrawer) {
+                drawerEnd = i;
+                break;
+            }
+            if (inDrawer) {
+                // Parse :KEY: value (flexible whitespace)
+                const match = trimmed.match(/^:([^:]+):\s*(.*)$/);
+                if (match) {
+                    properties.push({ key: match[1].trim(), value: match[2].trim() });
+                }
+            }
+        }
+        
+        return { properties, drawerStart, drawerEnd };
+    }
+    
+    function renderPropertiesForm(properties) {
+        propsList.innerHTML = '';
+        
+        if (properties.length === 0) {
+            propsList.innerHTML = '<div class="props-empty">No properties yet. Click "Add Property" to create one.</div>';
+            return;
+        }
+        
+        properties.forEach((prop, i) => {
+            const row = document.createElement('div');
+            row.className = 'props-row';
+            row.innerHTML = `
+                <input type="text" class="props-key-input" value="${escapeAttr(prop.key)}" placeholder="Key" data-index="${i}">
+                <input type="text" class="props-value-input" value="${escapeAttr(prop.value)}" placeholder="Value" data-index="${i}">
+                <button type="button" class="props-delete-btn" data-index="${i}">✕</button>
+            `;
+            propsList.appendChild(row);
+        });
+        
+        // Bind delete buttons
+        propsList.querySelectorAll('.props-delete-btn').forEach(btn => {
+            btn.onclick = () => {
+                const idx = parseInt(btn.dataset.index);
+                const rows = propsList.querySelectorAll('.props-row');
+                rows[idx].remove();
+                // Re-index remaining rows
+                propsList.querySelectorAll('.props-row').forEach((row, i) => {
+                    row.querySelectorAll('[data-index]').forEach(el => el.dataset.index = i);
+                });
+            };
+        });
+    }
+    
+    function escapeAttr(str) {
+        return str.replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+    
+    function getPropertiesFromForm() {
+        const props = [];
+        propsList.querySelectorAll('.props-row').forEach(row => {
+            const keyInput = row.querySelector('.props-key-input');
+            const valueInput = row.querySelector('.props-value-input');
+            const key = keyInput.value.trim().toUpperCase();
+            const value = valueInput.value.trim();
+            if (key) {
+                props.push({ key, value });
+            }
+        });
+        return props;
+    }
+    
+    function openPropertiesModal() {
+        const { properties, drawerStart, drawerEnd } = parsePropertiesFromContent();
+        propsDrawerLines = { start: drawerStart, end: drawerEnd };
+        renderPropertiesForm(properties);
+        propsModal.classList.add('open');
+        
+        // Focus first input or add button
+        setTimeout(() => {
+            const firstInput = propsList.querySelector('.props-key-input');
+            if (firstInput) {
+                firstInput.focus();
+            } else {
+                propsAddBtn.focus();
+            }
+        }, 100);
+    }
+    
+    function closePropertiesModal() {
+        propsModal.classList.remove('open');
+        editor.focus();
+    }
+    
+    function savePropertiesFromModal() {
+        const props = getPropertiesFromForm();
+        const text = getPlainText();
+        const lines = text.split('\n');
+        
+        // Build new drawer content
+        const drawerLines = [];
+        if (props.length > 0) {
+            drawerLines.push(':PROPERTIES:');
+            props.forEach(p => {
+                drawerLines.push(`:${p.key}: ${p.value}`);
+            });
+            drawerLines.push(':END:');
+        }
+        
+        // Replace or insert drawer
+        if (propsDrawerLines.start !== -1 && propsDrawerLines.end !== -1) {
+            // Replace existing drawer
+            const before = lines.slice(0, propsDrawerLines.start);
+            const after = lines.slice(propsDrawerLines.end + 1);
+            const newLines = [...before, ...drawerLines, ...after];
+            renderContent(newLines.join('\n'));
+        } else if (props.length > 0) {
+            // Insert new drawer at start of body (after frontmatter)
+            // Find first non-empty content line
+            let insertAt = 0;
+            for (let i = 0; i < lines.length; i++) {
+                if (lines[i].trim() !== '') {
+                    insertAt = i;
+                    break;
+                }
+            }
+            const before = lines.slice(0, insertAt);
+            const after = lines.slice(insertAt);
+            const newLines = [...before, ...drawerLines, '', ...after];
+            renderContent(newLines.join('\n'));
+        }
+        
+        scheduleSave();
+        closePropertiesModal();
+    }
+    
+    propsAddBtn.addEventListener('click', () => {
+        const emptyMsg = propsList.querySelector('.props-empty');
+        if (emptyMsg) emptyMsg.remove();
+        
+        const i = propsList.querySelectorAll('.props-row').length;
+        const row = document.createElement('div');
+        row.className = 'props-row';
+        row.innerHTML = `
+            <input type="text" class="props-key-input" value="" placeholder="Key" data-index="${i}">
+            <input type="text" class="props-value-input" value="" placeholder="Value" data-index="${i}">
+            <button type="button" class="props-delete-btn" data-index="${i}">✕</button>
+        `;
+        propsList.appendChild(row);
+        
+        row.querySelector('.props-delete-btn').onclick = () => {
+            row.remove();
+            propsList.querySelectorAll('.props-row').forEach((r, j) => {
+                r.querySelectorAll('[data-index]').forEach(el => el.dataset.index = j);
+            });
+        };
+        
+        row.querySelector('.props-key-input').focus();
+    });
+    
+    propsModalClose.addEventListener('click', closePropertiesModal);
+    propsModalCancel.addEventListener('click', closePropertiesModal);
+    propsModalSave.addEventListener('click', savePropertiesFromModal);
+    
+    propsModal.addEventListener('click', (e) => {
+        if (e.target === propsModal) closePropertiesModal();
+    });
+    
+    // Handle Enter key in props inputs
+    propsModal.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            const keyInput = e.target.closest('.props-key-input');
+            const valueInput = e.target.closest('.props-value-input');
+            
+            if (keyInput) {
+                // Move to value input
+                const row = keyInput.closest('.props-row');
+                row.querySelector('.props-value-input').focus();
+            } else if (valueInput) {
+                // Add new row or save
+                const rows = propsList.querySelectorAll('.props-row');
+                const lastRow = rows[rows.length - 1];
+                if (valueInput.closest('.props-row') === lastRow) {
+                    // Add new row
+                    propsAddBtn.click();
+                } else {
+                    // Move to next row
+                    const idx = parseInt(valueInput.dataset.index);
+                    const nextKey = propsList.querySelector(`.props-key-input[data-index="${idx + 1}"]`);
+                    if (nextKey) nextKey.focus();
+                }
+            }
+        } else if (e.key === 'Escape') {
+            closePropertiesModal();
         }
     });
     
