@@ -33,59 +33,46 @@ Make tables look polished in view mode.
 ---
 
 ### Phase 2A: Tab Navigation in Editor
-**Priority:** Medium | **Effort:** ~1 hour | **Status:** TODO
+**Priority:** Low | **Effort:** ~1 hour | **Status:** SKIPPED
 
-Allow Tab key to navigate between table cells while editing raw syntax.
-
-#### Tasks:
-- [ ] **Detect cursor in table row**
-  - Check if current line matches `|...|` pattern
-  
-- [ ] **Tab key handler**
-  - If in table: move cursor to next cell (after next `|`)
-  - Shift+Tab: move to previous cell
-  - If at last cell + Tab: create new row with same column count
-  
-- [ ] **Enter key in table**
-  - Create new row with empty cells matching column count
-  - Preserve column widths (pad with spaces)
-
-#### Files to modify:
-- `srv/templates/edit.html` - keydown handlers in editor JS
+Skipped - not useful on mobile. Visual table editor (2B) handles this better.
 
 ---
 
-### Phase 2B: Visual Table Editor
-**Priority:** Medium | **Effort:** ~3-4 hours | **Status:** TODO
+### Phase 2B: Visual Table Editor (Mobile-First)
+**Priority:** High | **Effort:** ~3-4 hours | **Status:** DONE
 
 Render tables as interactive HTML tables in the editor.
 
 #### Tasks:
-- [ ] **Table block detection**
+- [x] **Toolbar button** - Insert starter 2x2 table at cursor
+- [x] **Table block detection**
   - In `renderContent()`, detect consecutive table rows
   - Group them into a table block
   
-- [ ] **Render as HTML table**
+- [x] **Render as HTML table**
   - Create `<table class="org-table-edit">` with contenteditable cells
   - Each cell is a `<td contenteditable="true">`
   - Store original line indices as data attributes
   
-- [ ] **Sync edits back to text**
+- [x] **Sync edits back to text**
   - On cell blur/input, update the underlying text model
   - Maintain pipe alignment (calculate max width per column)
   
-- [ ] **Auto-align columns**
+- [x] **Auto-align columns**
   - When cell content changes, recalculate column widths
   - Pad cells with spaces to align pipes
   
-- [ ] **Table editing CSS**
+- [x] **Table editing CSS**
   - Match view mode styling
   - Highlight focused cell
-  - Show resize handles (optional)
+  
+- [x] **Add/Remove row/column buttons**
+  - Touch-friendly buttons below table
+  - + Row, + Col, - Row, - Col
 
-#### Files to modify:
+#### Files modified:
 - `srv/templates/edit.html` - editor JS and CSS
-- Possibly extract to `srv/static/table-editor.js`
 
 ---
 
