@@ -545,6 +545,146 @@ func (s *Server) HandleAPITags(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(tags)
 }
 
+// HandleShare handles the Web Share Target API
+func (s *Server) HandleShare(w http.ResponseWriter, r *http.Request) {
+	if r.Method == "GET" {
+		// GET request - show the share form with URL params
+		title := r.URL.Query().Get("title")
+		text := r.URL.Query().Get("text")
+		url := r.URL.Query().Get("url")
+
+		// Build body from text and url
+		var body string
+		if text != "" {
+			body = text
+		}
+		if url != "" {
+			if body != "" {
+				body += "\n\n"
+			}
+			body += url
+		}
+
+		data := struct {
+			Title      string
+			Body       string
+			Images     []string
+			ImagePaths []string
+		}{
+			Title:      title,
+			Body:       body,
+			Images:     nil,
+			ImagePaths: nil,
+		}
+
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		if err := s.renderTemplate(w, "share.html", data); err != nil {
+			slog.Warn("render template", "error", err)
+			http.Error(w, "Internal error", 500)
+		}
+		return
+	}
+
+	// POST request - handle form data with files
+	if err := r.ParseMultipartForm(32 << 20); err != nil {
+		http.Error(w, "Failed to parse form", 400)
+		return
+	}
+
+	title := r.FormValue("title")
+	text := r.FormValue("text")
+	sharedURL := r.FormValue("url")
+
+	// Build body from text and url
+	var body string
+	if text != "" {
+		body = text
+	}
+	if sharedURL != "" {
+		if body != "" {
+			body += "\n\n"
+		}
+		body += sharedURL
+	}
+
+	// Handle shared images
+	var imagePaths []string
+	var imageURLs []string
+	files := r.MultipartForm.File["images"]
+	for _, fh := range files {
+		file, err := fh.Open()
+		if err != nil {
+			continue
+		}
+		defer file.Close()
+
+		// Determine extension from content type
+		contentType := fh.Header.Get("Content-Type")
+		var ext string
+		switch contentType {
+		case "image/jpeg":
+			ext = ".jpg"
+		case "image/png":
+			ext = ".png"
+		case "image/gif":
+			ext = ".gif"
+		case "image/webp":
+			ext = ".webp"
+		default:
+			continue
+		}
+
+		// Create images directory
+		imagesDir := filepath.Join(s.NotesDir, "images")
+		if err := os.MkdirAll(imagesDir, 0755); err != nil {
+			continue
+		}
+
+		// Generate unique filename
+		randomBytes := make([]byte, 8)
+		rand.Read(randomBytes)
+		filename := fmt.Sprintf("%s-%s%s",
+			time.Now().Format("20060102-150405"),
+			hex.EncodeToString(randomBytes),
+			ext)
+
+		// Save file
+		dstPath := filepath.Join(imagesDir, filename)
+		dst, err := os.Create(dstPath)
+		if err != nil {
+			continue
+		}
+
+		if _, err := io.Copy(dst, file); err != nil {
+			dst.Close()
+			continue
+		}
+		dst.Close()
+
+		slog.Info("saved shared image", "filename", filename)
+		imagePaths = append(imagePaths, "images/"+filename)
+		imageURLs = append(imageURLs, "/images/"+filename)
+	}
+
+	data := struct {
+		Title      string
+		Body       string
+		Images     []string
+		ImagePaths []string
+	}{
+		Title:      title,
+		Body:       body,
+		Images:     imageURLs,
+		ImagePaths: imagePaths,
+	}
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if err := s.renderTemplate(w, "share.html", data); err != nil {
+		slog.Warn("render template", "error", err)
+		http.Error(w, "Internal error", 500)
+	}
+}
+
 func (s *Server) HandleUploadImage(w http.ResponseWriter, r *http.Request) {
 	// Limit upload size to 10MB
 	r.Body = http.MaxBytesReader(w, r.Body, 10<<20)
@@ -855,6 +995,8 @@ func (s *Server) Serve(addr string) error {
 	mux.HandleFunc("POST /new", s.HandleCreateNote)
 	mux.HandleFunc("POST /quick-journal", s.HandleQuickJournal)
 	mux.HandleFunc("POST /quick-capture", s.HandleQuickCapture)
+	mux.HandleFunc("GET /share", s.HandleShare)
+	mux.HandleFunc("POST /share", s.HandleShare)
 	mux.HandleFunc("GET /note/{id}", s.HandleView)
 	mux.HandleFunc("GET /note/{id}/edit", s.HandleEdit)
 	mux.HandleFunc("POST /note/{id}/save", s.HandleSave)
