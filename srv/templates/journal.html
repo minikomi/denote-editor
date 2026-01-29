@@ -1,0 +1,74 @@
+{{define "title"}}Journal{{end}}
+
+{{define "head"}}
+<style>
+* { box-sizing: border-box; }
+html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: #f5f3e8;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+.journal-page {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    height: 100%; height: 100dvh;
+    padding: 20px;
+}
+.journal-btn {
+    background: #8b7355; color: #fff; border: none;
+    padding: 20px 48px; border-radius: 12px;
+    font-size: 20px; font-weight: 600; cursor: pointer;
+    box-shadow: 0 4px 12px rgba(139, 115, 85, 0.3);
+    transition: transform 0.15s, box-shadow 0.15s;
+}
+.journal-btn:hover {
+    transform: scale(1.02);
+    box-shadow: 0 6px 20px rgba(139, 115, 85, 0.4);
+}
+.journal-btn:active {
+    transform: scale(0.98);
+}
+.journal-btn:disabled {
+    background: #c4b8a0;
+    cursor: wait;
+}
+.back-link {
+    margin-top: 24px;
+    color: #888;
+    text-decoration: none;
+    font-size: 14px;
+}
+.back-link:hover { text-decoration: underline; }
+</style>
+{{end}}
+
+{{define "body"}}
+<div class="journal-page">
+    <button type="button" id="journal-btn" class="journal-btn">Open Journal</button>
+    <a href="/" class="back-link">← Back to notes</a>
+</div>
+<script>
+const btn = document.getElementById('journal-btn');
+btn.onclick = async () => {
+    btn.disabled = true;
+    btn.textContent = 'Opening...';
+    try {
+        const resp = await fetch('/journal', { method: 'POST' });
+        if (resp.redirected) {
+            window.location.href = resp.url;
+        } else if (resp.ok) {
+            const data = await resp.json();
+            window.location.href = '/note/' + data.id + '/edit?focus=end';
+        } else {
+            alert('Failed to open journal');
+            btn.disabled = false;
+            btn.textContent = 'Open Journal';
+        }
+    } catch(e) {
+        alert('Error: ' + e.message);
+        btn.disabled = false;
+        btn.textContent = 'Open Journal';
+    }
+};
+</script>
+{{end}}

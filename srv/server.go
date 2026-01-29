@@ -454,8 +454,17 @@ func (s *Server) HandleQuickJournal(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// HandleJournalRedirect handles GET /journal - creates/opens today's journal and redirects to edit
-func (s *Server) HandleJournalRedirect(w http.ResponseWriter, r *http.Request) {
+// HandleJournalPage shows a simple page with a button to create/open journal
+func (s *Server) HandleJournalPage(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if err := s.renderTemplate(w, "journal.html", nil); err != nil {
+		slog.Warn("render template", "error", err)
+		http.Error(w, "Internal error", 500)
+	}
+}
+
+// HandleJournalGo handles POST /journal - creates/opens today's journal and redirects to edit
+func (s *Server) HandleJournalGo(w http.ResponseWriter, r *http.Request) {
 	now := time.Now()
 	todayPrefix := now.Format("20060102") // YYYYMMDD
 
@@ -1110,7 +1119,8 @@ func (s *Server) Serve(addr string) error {
 	mux.HandleFunc("GET /new", s.HandleNew)
 	mux.HandleFunc("POST /new", s.HandleCreateNote)
 	mux.HandleFunc("POST /quick-journal", s.HandleQuickJournal)
-	mux.HandleFunc("GET /journal", s.HandleJournalRedirect)
+	mux.HandleFunc("GET /journal", s.HandleJournalPage)
+	mux.HandleFunc("POST /journal", s.HandleJournalGo)
 	mux.HandleFunc("POST /quick-capture", s.HandleQuickCapture)
 	mux.HandleFunc("GET /capture", s.HandleCapturePage)
 	mux.HandleFunc("GET /share", s.HandleShare)
