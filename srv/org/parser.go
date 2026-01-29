@@ -44,6 +44,7 @@ var (
 	rawUrlRe       = regexp.MustCompile(`(https?://[^\s<>"]+)`)
 	attachmentRe   = regexp.MustCompile(`attachment:([^\s]+)`)
 	headingTagsRe  = regexp.MustCompile(`\s+:(\w+:)+$`)
+	mapsUrlRe      = regexp.MustCompile(`^https://maps\.app\.goo\.gl/[A-Za-z0-9]+$`)
 )
 
 // ParseFile parses a single org file
@@ -565,6 +566,22 @@ func renderOrgToHTML(lines []string) string {
 			}
 			// Other files - just link
 			sb.WriteString(`<p><a href="` + escapedPath + `" class="org-attachment">` + escapedName + `</a></p>` + "\n")
+			continue
+		}
+
+		// Handle standalone maps links - embed an interactive map
+		if mapsUrlRe.MatchString(trimmed) {
+			escapedUrl := html.EscapeString(trimmed)
+			sb.WriteString(`<div class="maps-embed" data-maps-url="` + escapedUrl + `">`)
+			sb.WriteString(`<div class="maps-iframe-container">`)
+			sb.WriteString(`<div class="maps-loading">Loading map...</div>`)
+			sb.WriteString(`</div>`)
+			sb.WriteString(`<a href="` + escapedUrl + `" class="maps-link" target="_blank" rel="noopener">`)
+			sb.WriteString(`<svg class="maps-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>`)
+			sb.WriteString(`<span class="maps-text">Open in Google Maps</span>`)
+			sb.WriteString(`<svg class="maps-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17L17 7M17 7H7M17 7v10"/></svg>`)
+			sb.WriteString(`</a>`)
+			sb.WriteString("</div>\n")
 			continue
 		}
 

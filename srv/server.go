@@ -785,6 +785,68 @@ func serveResizedImage(w http.ResponseWriter, r *http.Request, baseDir, prefix s
 	}
 }
 
+// HandleMapsEmbed resolves a short maps URL and returns the embed URL
+func (s *Server) HandleMapsEmbed(w http.ResponseWriter, r *http.Request) {
+	mapsURL := r.URL.Query().Get("url")
+	if mapsURL == "" {
+		http.Error(w, "missing url parameter", http.StatusBadRequest)
+		return
+	}
+
+	// Create a client that doesn't follow redirects automatically
+	client := &http.Client{
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+		Timeout: 10 * time.Second,
+	}
+
+	// Follow redirects manually to get the final URL
+	finalURL := mapsURL
+	for i := 0; i < 5; i++ {
+		resp, err := client.Get(finalURL)
+		if err != nil {
+			http.Error(w, "failed to resolve URL", http.StatusBadGateway)
+			return
+		}
+		resp.Body.Close()
+
+		if resp.StatusCode >= 300 && resp.StatusCode < 400 {
+			location := resp.Header.Get("Location")
+			if location == "" {
+				break
+			}
+			finalURL = location
+		} else {
+			break
+		}
+	}
+
+	// Extract place name from URL for the embed query
+	// URL format: https://www.google.com/maps/place/PLACE_NAME/data=...
+	var embedURL string
+	if strings.Contains(finalURL, "/maps/place/") {
+		// Extract place name between /place/ and next /
+		start := strings.Index(finalURL, "/maps/place/") + len("/maps/place/")
+		end := strings.Index(finalURL[start:], "/")
+		if end == -1 {
+			end = strings.Index(finalURL[start:], "?")
+		}
+		if end == -1 {
+			end = len(finalURL) - start
+		}
+		placeName := finalURL[start : start+end]
+		// Use the maps embed URL format
+		embedURL = "https://www.google.com/maps?q=" + placeName + "&output=embed"
+	} else {
+		// Fallback: try to use coordinates or generic embed
+		embedURL = "https://www.google.com/maps?q=" + url.QueryEscape(finalURL) + "&output=embed"
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]string{"embedUrl": embedURL})
+}
+
 // Serve starts the HTTP server
 func (s *Server) Serve(addr string) error {
 	mux := http.NewServeMux()
@@ -799,6 +861,7 @@ func (s *Server) Serve(addr string) error {
 	mux.HandleFunc("POST /reload", s.HandleReload)
 	mux.HandleFunc("GET /api/search", s.HandleAPISearch)
 	mux.HandleFunc("GET /api/tags", s.HandleAPITags)
+	mux.HandleFunc("GET /api/maps-embed", s.HandleMapsEmbed)
 	mux.HandleFunc("POST /api/upload-image", s.HandleUploadImage)
 	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir(s.StaticDir))))
 	// Serve images with resizing
