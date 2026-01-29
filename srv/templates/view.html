@@ -218,6 +218,43 @@ html, body {
     margin: 16px 0;
 }
 
+/* Table styling */
+.org-table-wrapper {
+    overflow-x: auto;
+    margin: 16px 0;
+    border-radius: 6px;
+}
+
+.org-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'Iosevka SS14 Web', 'SF Mono', monospace;
+    font-size: 14px;
+    border: 1px solid #e0dcd0;
+    background: #fffef8;
+}
+
+.org-table th,
+.org-table td {
+    padding: 8px 12px;
+    border: 1px solid #e0dcd0;
+    text-align: left;
+}
+
+.org-table th {
+    background: #f0ede5;
+    font-weight: 600;
+    color: #4a4035;
+}
+
+.org-table tr:nth-child(even) td {
+    background: #faf9f4;
+}
+
+.org-table tr:hover td {
+    background: #f5f3ea;
+}
+
 .zen-view-body .org-pdf-frame {
     width: 100%;
     height: 400px;

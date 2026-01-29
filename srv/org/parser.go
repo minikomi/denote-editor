@@ -281,7 +281,7 @@ type PropertyKV struct {
 func renderOrgToHTML(lines []string) string {
 	var sb strings.Builder
 	var inCodeBlock bool
-	var inTable bool
+	// var inTable bool  // unused - tables are now processed in one pass
 	var inPropertyDrawer bool
 	var codeBlockContent []string
 	var currentOrgID string // Track org ID for attachment resolution
@@ -449,26 +449,60 @@ func renderOrgToHTML(lines []string) string {
 			continue
 		}
 
-		// Handle tables
+		// Handle tables - collect all table rows first to detect headers
 		if tableRowRe.MatchString(line) {
 			closeAllLists()
-			if !inTable {
-				sb.WriteString("<table>\n")
-				inTable = true
+			// Peek ahead to collect all table rows and detect header
+			var tableRows []string
+			var hasSeparator bool
+			var separatorIdx int = -1
+			var lastTableLine int = i
+			
+			// Collect current and remaining table rows
+			for j := i; j < len(lines); j++ {
+				if tableRowRe.MatchString(lines[j]) {
+					tableRows = append(tableRows, lines[j])
+					lastTableLine = j
+					if tableSepRe.MatchString(lines[j]) && separatorIdx == -1 {
+						hasSeparator = true
+						separatorIdx = len(tableRows) - 1
+					}
+				} else {
+					break
+				}
 			}
-			if tableSepRe.MatchString(line) {
-				continue // skip separator rows
+			
+			// Render the table
+			sb.WriteString(`<div class="org-table-wrapper"><table class="org-table">` + "\n")
+			
+			// If separator found, rows before it are headers
+			for rowIdx, row := range tableRows {
+				if tableSepRe.MatchString(row) {
+					continue // skip separator rows
+				}
+				
+				isHeader := hasSeparator && separatorIdx > 0 && rowIdx < separatorIdx
+				cells := strings.Split(strings.Trim(strings.TrimSpace(row), "|"), "|")
+				
+				if isHeader {
+					sb.WriteString("<tr class=\"org-table-header\">")
+					for _, cell := range cells {
+						sb.WriteString("<th>" + formatInline(strings.TrimSpace(cell)) + "</th>")
+					}
+				} else {
+					sb.WriteString("<tr>")
+					for _, cell := range cells {
+						sb.WriteString("<td>" + formatInline(strings.TrimSpace(cell)) + "</td>")
+					}
+				}
+				sb.WriteString("</tr>\n")
 			}
-			cells := strings.Split(strings.Trim(trimmed, "|"), "|")
-			sb.WriteString("<tr>")
-			for _, cell := range cells {
-				sb.WriteString("<td>" + formatInline(strings.TrimSpace(cell)) + "</td>")
-			}
-			sb.WriteString("</tr>\n")
+			
+			sb.WriteString("</table></div>\n")
+			
+			// Skip past the table rows we just processed
+			i = lastTableLine
 			continue
-		} else if inTable {
-			sb.WriteString("</table>\n")
-			inTable = false
 		}
 
 		// Handle headings
@@ -602,9 +636,7 @@ func renderOrgToHTML(lines []string) string {
 	}
 
 	closeAllLists()
-	if inTable {
-		sb.WriteString("</table>\n")
-	}
+	// Tables are now processed in one pass, no need to close here
 
 	result := sb.String()
 	
