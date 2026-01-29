@@ -824,6 +824,68 @@ html, body {
     const status = document.getElementById('status');
     const noteId = '{{.Note.Identifier}}';
     
+    // Custom undo/redo stack
+    const undoStack = [];
+    const redoStack = [];
+    const MAX_UNDO_STACK = 100;
+    let lastSavedState = null;
+    
+    function pushUndo(state) {
+        if (state === lastSavedState) return; // Don't push duplicate states
+        undoStack.push(state);
+        if (undoStack.length > MAX_UNDO_STACK) {
+            undoStack.shift();
+        }
+        redoStack.length = 0; // Clear redo stack on new change
+        lastSavedState = state;
+    }
+    
+    function performUndo() {
+        if (undoStack.length === 0) return;
+        const currentState = getPlainText();
+        redoStack.push(currentState);
+        const prevState = undoStack.pop();
+        lastSavedState = prevState;
+        renderContent(prevState);
+        scheduleSave();
+    }
+    
+    function performRedo() {
+        if (redoStack.length === 0) return;
+        const currentState = getPlainText();
+        undoStack.push(currentState);
+        const nextState = redoStack.pop();
+        lastSavedState = nextState;
+        renderContent(nextState);
+        scheduleSave();
+    }
+    
+    // Save state before changes (call this before modifying content)
+    let lastUndoTime = 0;
+    let lastUndoContent = null;
+    const UNDO_DEBOUNCE_MS = 50; // Debounce for programmatic changes
+    const UNDO_TYPING_PAUSE_MS = 500; // Save after pause in typing
+    let typingUndoTimer = null;
+    
+    function saveUndoState() {
+        const now = Date.now();
+        if (now - lastUndoTime < UNDO_DEBOUNCE_MS) return;
+        const content = getPlainText();
+        if (content === lastUndoContent) return; // Don't save duplicate
+        lastUndoTime = now;
+        lastUndoContent = content;
+        pushUndo(content);
+    }
+    
+    // Save undo state after typing pause
+    function scheduleTypingUndo() {
+        if (typingUndoTimer) clearTimeout(typingUndoTimer);
+        typingUndoTimer = setTimeout(() => {
+            saveUndoState();
+            typingUndoTimer = null;
+        }, UNDO_TYPING_PAUSE_MS);
+    }
+    
     // Gutter touch handling - prevent focus loss on mobile
     let touchedFoldToggle = null;
     gutter.addEventListener('mousedown', (e) => {
@@ -1032,9 +1094,20 @@ html, body {
                 cell.dataset.row = rowIdx;
                 cell.dataset.col = colIdx;
                 cell.dataset.lineIdx = row.lineIdx;
+                cell.dataset.originalText = cellText; // Track original for undo
                 
-                // Sync on blur/input
-                cell.addEventListener('blur', () => syncTableToText(wrapper));
+                // Save undo state on focus (before editing)
+                cell.addEventListener('focus', () => {
+                    cell.dataset.originalText = cell.textContent;
+                    saveUndoState();
+                });
+                // Sync on blur
+                cell.addEventListener('blur', () => {
+                    // Only sync if content changed
+                    if (cell.textContent !== cell.dataset.originalText) {
+                        syncTableToText(wrapper);
+                    }
+                });
                 cell.addEventListener('keydown', (e) => {
                     if (e.key === 'Tab') {
                         e.preventDefault();
@@ -1141,6 +1214,7 @@ html, body {
     }
     
     function addTableRow(wrapper, table) {
+        saveUndoState();
         const colCount = table.rows[0]?.cells.length || 2;
         const tr = document.createElement('tr');
         for (let i = 0; i < colCount; i++) {
@@ -1149,7 +1223,16 @@ html, body {
             td.textContent = '';
             td.dataset.row = table.rows.length;
             td.dataset.col = i;
-            td.addEventListener('blur', () => syncTableToText(wrapper));
+            td.dataset.originalText = '';
+            td.addEventListener('focus', () => {
+                td.dataset.originalText = td.textContent;
+                saveUndoState();
+            });
+            td.addEventListener('blur', () => {
+                if (td.textContent !== td.dataset.originalText) {
+                    syncTableToText(wrapper);
+                }
+            });
             td.addEventListener('keydown', (e) => {
                 if (e.key === 'Tab') {
                     e.preventDefault();
@@ -1175,6 +1258,7 @@ html, body {
     }
     
     function addTableCol(wrapper, table) {
+        saveUndoState();
         const rows = Array.from(table.rows);
         rows.forEach((row, rowIdx) => {
             const isHeader = row.classList.contains('org-table-header');
@@ -1183,7 +1267,16 @@ html, body {
             cell.textContent = '';
             cell.dataset.row = rowIdx;
             cell.dataset.col = row.cells.length;
-            cell.addEventListener('blur', () => syncTableToText(wrapper));
+            cell.dataset.originalText = '';
+            cell.addEventListener('focus', () => {
+                cell.dataset.originalText = cell.textContent;
+                saveUndoState();
+            });
+            cell.addEventListener('blur', () => {
+                if (cell.textContent !== cell.dataset.originalText) {
+                    syncTableToText(wrapper);
+                }
+            });
             row.appendChild(cell);
         });
         syncTableToText(wrapper);
@@ -1191,6 +1284,7 @@ html, body {
     
     function deleteTableRow(wrapper, table) {
         if (table.rows.length <= 1) return; // Keep at least one row
+        saveUndoState();
         const lastRow = table.rows[table.rows.length - 1];
         lastRow.remove();
         syncTableToText(wrapper);
@@ -1199,6 +1293,7 @@ html, body {
     function deleteTableCol(wrapper, table) {
         const colCount = table.rows[0]?.cells.length || 0;
         if (colCount <= 1) return; // Keep at least one column
+        saveUndoState();
         Array.from(table.rows).forEach(row => {
             row.lastElementChild?.remove();
         });
@@ -1842,6 +1937,7 @@ html, body {
     }
     editor.addEventListener('input', () => {
         scheduleSave();
+        scheduleTypingUndo(); // Save undo state after typing pause
         
         // Check if current line should become a header (or stop being one)
         const currentLine = getCurrentLine();
@@ -2019,10 +2115,10 @@ html, body {
         
         switch (action) {
             case 'undo':
-                document.execCommand('undo');
+                performUndo();
                 return;
             case 'redo':
-                document.execCommand('redo');
+                performRedo();
                 return;
             case 'indent': {
                 const headerMatch = lineText.match(/^(\*+)(\s.*)/);
@@ -2145,6 +2241,7 @@ html, body {
             }
             case 'table': {
                 // Insert a starter 2x2 table at cursor
+                saveUndoState();
                 const tableTemplate = '|     |     |\n|-----+-----|\n|     |     |';
                 const sel = window.getSelection();
                 const currentLine = getCurrentLine();
@@ -2437,6 +2534,24 @@ html, body {
         }
     });
     
+    // Handle Ctrl+Z / Ctrl+Y for undo/redo
+    editor.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
+            e.preventDefault();
+            if (e.shiftKey) {
+                performRedo();
+            } else {
+                performUndo();
+            }
+            return;
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key === 'y') {
+            e.preventDefault();
+            performRedo();
+            return;
+        }
+    });
+    
     // Handle Tab/Shift+Tab for indent/dedent
     editor.addEventListener('keydown', (e) => {
         if (e.key === 'Tab') {
@@ -2611,7 +2726,13 @@ html, body {
     // Save on blur
     titleInput.addEventListener('blur', () => { if (isDirty) save(); });
     tagsInput.addEventListener('blur', () => { if (isDirty) save(); });
-    editor.addEventListener('blur', () => { if (isDirty) save(); });
+    editor.addEventListener('blur', () => {
+        if (typingUndoTimer) {
+            clearTimeout(typingUndoTimer);
+            saveUndoState(); // Save any pending typing undo
+        }
+        if (isDirty) save();
+    });
     
     // Warn before leaving with unsaved changes
     window.addEventListener('beforeunload', (e) => {
