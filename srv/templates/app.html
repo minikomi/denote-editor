@@ -21,7 +21,7 @@
     <script>
     // Register service worker
     if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('/static/sw.js').catch(err => console.log('SW registration failed:', err));
+        navigator.serviceWorker.register('/sw.js').catch(err => console.log('SW registration failed:', err));
     }
     </script>
 </body>

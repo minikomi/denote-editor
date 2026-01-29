@@ -1006,6 +1006,10 @@ func (s *Server) Serve(addr string) error {
 	mux.HandleFunc("GET /api/maps-embed", s.HandleMapsEmbed)
 	mux.HandleFunc("POST /api/upload-image", s.HandleUploadImage)
 	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir(s.StaticDir))))
+	// Service worker must be served from root for proper scope
+	mux.HandleFunc("GET /sw.js", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFile(w, r, filepath.Join(s.StaticDir, "sw.js"))
+	})
 	// Serve images with resizing
 	imagesDir := filepath.Join(s.NotesDir, "images")
 	mux.HandleFunc("/images/", func(w http.ResponseWriter, r *http.Request) {
