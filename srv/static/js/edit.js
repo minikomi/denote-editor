@@ -699,7 +699,7 @@
             // Add text content, rendering links specially
             renderLineContent(div, lineText);
             
-            // Add image preview (non-editable)
+            // Add image preview (non-editable) - visibility controlled by .show-images class on editor
             if (imageMatch) {
                 const imgContainer = document.createElement('div');
                 imgContainer.className = 'image-preview-container';
@@ -709,7 +709,7 @@
                 img.className = 'image-preview';
                 img.src = '/' + imageMatch[1];
                 img.alt = 'Image preview';
-                img.onload = () => updateGutter(); // Update gutter when image loads
+                img.onload = () => updateGutter();
                 imgContainer.appendChild(img);
                 
                 const deleteBtn = document.createElement('button');
@@ -1468,6 +1468,15 @@
         handleToolbarAction(btn);
     });
     
+    // Fold button is outside toolbar, needs its own listener
+    const foldBtn = document.querySelector('.toolbar-fold');
+    if (foldBtn) {
+        foldBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            handleToolbarAction(foldBtn);
+        });
+    }
+    
     function handleToolbarAction(btn) {
         
         const action = btn.dataset.action;
@@ -1482,7 +1491,7 @@
         closeOverflow();
         
         const line = getCurrentLine();
-        if (!line && !['undo', 'redo', 'cycle-fold', 'properties', 'table'].includes(action)) return;
+        if (!line && !['undo', 'redo', 'cycle-fold', 'properties', 'table', 'toggle-images'].includes(action)) return;
         
         const text = getPlainText();
         const lines = text.split('\n');
@@ -1651,6 +1660,11 @@
                         s.addRange(range);
                     }
                 }, 0);
+                return;
+            }
+            case 'toggle-images': {
+                editor.classList.toggle('show-images');
+                updateGutter();
                 return;
             }
         }

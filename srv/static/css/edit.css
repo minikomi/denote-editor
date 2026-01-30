@@ -56,6 +56,29 @@ html, body {
     font-weight: bold;
 }
 
+.toolbar-fold {
+    position: fixed;
+    bottom: 16px;
+    right: 16px;
+    width: 40px;
+    height: 40px;
+    border: none;
+    border-radius: 50%;
+    background: #555;
+    color: #fff;
+    font-size: 16px;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.toolbar-fold:active {
+    background: #333;
+}
+
 .toolbar-overflow {
     display: none;
     position: absolute;
@@ -350,18 +373,29 @@ html, body {
 }
 
 /* Image preview in editor - hide link text, show only image */
+/* Image lines - default: show text link, hide preview */
 .line.image-line {
     padding: 4px 0;
-    font-size: 0; /* Hide the link text */
+    color: var(--org-link);
 }
 
 .image-preview-container {
-    position: relative;
-    display: inline-block;
-    font-size: 16px; /* Restore font size for any text inside */
+    display: none;
 }
 
-.line.image-line .image-preview {
+/* When .show-images is on editor: hide text, show preview */
+.show-images .line.image-line {
+    font-size: 0 !important; /* Hide the link text */
+    color: transparent !important;
+}
+
+.show-images .image-preview-container {
+    position: relative;
+    display: inline-block;
+    font-size: 16px;
+}
+
+.show-images .line.image-line .image-preview {
     max-width: 300px;
     max-height: 200px;
     border-radius: 6px;
@@ -385,7 +419,7 @@ html, body {
     z-index: 10;
 }
 
-.image-preview-container:hover .image-delete {
+.show-images .image-preview-container:hover .image-delete {
     display: flex;
     align-items: center;
     justify-content: center;
