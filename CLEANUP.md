@@ -1,50 +1,9 @@
 # Denote Web Cleanup Plan
 
-## Current State Analysis
+## Completed ✓
 
-### Templates (srv/templates/)
-- `app.html` (112 lines) - Base template used by all pages
-- `base.html` (29 lines) - **UNUSED** - Old base template, not referenced
-- `index.html` (1005 lines) - Home page with inline CSS/JS
-- `view.html` (636 lines) - Note preview with inline CSS/JS
-- `edit.html` (3611 lines) - Editor with massive inline CSS/JS
-- `new.html` (415 lines) - New note page
-- `capture.html` (242 lines) - Quick capture
-- `share.html` (278 lines) - Share functionality
-- `journal.html` (98 lines) - Journal template
-- `list.html` (37 lines) - List template
-
-### Static Files (srv/static/)
-**USED:**
-- `app.js` (328 lines) - Used by base.html only (which is unused)
-- `style.css` (758 lines) - Used by base.html and app.html
-- `sw.js` (17 lines) - Service worker, registered in app.html
-- `manifest.json` - PWA manifest
-- `icon-*.png` - App icons
-
-**UNUSED:**
-- `script.js` (16 lines) - Not referenced anywhere
-- `zen.js` (1179 lines) - Not referenced
-- `zen-new.js` (577 lines) - Not referenced
-- `zen-plain.js` (636 lines) - Not referenced
-- `zen.css` (741 lines) - Not referenced
-- `editor.js` (679 lines) - Not referenced
-- `editor2.js` (1093 lines) - Not referenced
-- `editor.css` (347 lines) - Not referenced
-- `editor2.css` (257 lines) - Not referenced
-
-### Go Files
-- `cmd/srv/main.go` (30 lines) - Entry point
-- `srv/server.go` (1167 lines) - Main server logic
-- `srv/server_test.go` (117 lines) - Tests
-- `srv/org/parser.go` (822 lines) - Org-mode parser
-
----
-
-## Cleanup Tasks
-
-### Phase 1: Remove Dead Code
-- [ ] Delete unused static files:
+### Phase 1: Remove Dead Code ✓
+- [x] Deleted unused static files:
   - `srv/static/script.js`
   - `srv/static/zen.js`
   - `srv/static/zen-new.js`
@@ -54,33 +13,33 @@
   - `srv/static/editor2.js`
   - `srv/static/editor.css`
   - `srv/static/editor2.css`
-- [ ] Delete unused template:
-  - `srv/templates/base.html`
-- [ ] Remove `srv/static/app.js` if only used by base.html
+  - `srv/static/app.js`
+- [x] Deleted unused template: `srv/templates/base.html`
 
-### Phase 2: Extract Inline Styles from Templates
-The main templates have huge inline `<style>` blocks:
+### Phase 2: Extract Inline CSS ✓
+- [x] `edit.html` - Extracted to `srv/static/css/edit.css` (771 lines)
+- [x] `index.html` - Extracted to `srv/static/css/index.css` (557 lines)
+- [x] `view.html` - Extracted to `srv/static/css/view.css` (527 lines)
+- [x] `capture.html` - Extracted to `srv/static/css/capture.css` (88 lines)
+- [x] `new.html` - Extracted to `srv/static/css/new.css` (210 lines)
+- [x] `share.html` - Extracted to `srv/static/css/share.css` (166 lines)
 
-- [ ] `edit.html` - Extract ~600 lines of CSS to `edit.css`
-- [ ] `index.html` - Extract ~300 lines of CSS to `index.css`
-- [ ] `view.html` - Extract ~400 lines of CSS to `view.css`
+### Phase 3: Extract Inline JavaScript ✓
+- [x] `edit.html` - Extracted to `srv/static/js/edit.js` (2706 lines)
+- [x] `index.html` - Extracted to `srv/static/js/index.js` (336 lines)
+- [x] `view.html` - Extracted to `srv/static/js/view.js` (70 lines)
+- [x] `capture.html` - Extracted to `srv/static/js/capture.js` (127 lines)
+- [x] `new.html` - Extracted to `srv/static/js/new.js` (171 lines)
+- [x] `share.html` - Extracted to `srv/static/js/share.js` (69 lines)
 
-### Phase 3: Extract Inline JavaScript from Templates
-The main templates have massive inline `<script>` blocks:
+### File Organization ✓
+- [x] Moved icons to `srv/static/icons/`
+- [x] Created `srv/static/css/` for stylesheets
+- [x] Created `srv/static/js/` for scripts
 
-- [ ] `edit.html` - Extract ~2800 lines of JS to `edit.js`
-  - Table editing functions
-  - Undo/redo
-  - Toolbar handlers
-  - Modal handlers
-  - Folding logic
-- [ ] `index.html` - Extract ~200 lines of JS to `index.js`
-  - Filtering/search
-  - Tag selection
-  - Quick capture modal
-- [ ] `view.html` - Extract ~50 lines of JS to `view.js`
-  - Fold cycling
-  - Maps embed loading
+---
+
+## Remaining Tasks (Optional)
 
 ### Phase 4: Consolidate CSS
 - [ ] Create shared CSS variables/base styles
@@ -95,56 +54,61 @@ The main templates have massive inline `<script>` blocks:
 
 ---
 
-## File Structure After Cleanup
+## Current File Structure
 
 ```
 srv/
 ├── static/
 │   ├── css/
-│   │   ├── common.css      # Shared styles
-│   │   ├── index.css       # Index page styles
-│   │   ├── view.css        # View page styles
-│   │   └── edit.css        # Editor styles
+│   │   ├── capture.css     # 88 lines
+│   │   ├── edit.css        # 771 lines
+│   │   ├── index.css       # 557 lines
+│   │   ├── new.css         # 210 lines
+│   │   ├── share.css       # 166 lines
+│   │   └── view.css        # 527 lines
 │   ├── js/
-│   │   ├── index.js        # Index page logic
-│   │   ├── view.js         # View page logic
-│   │   └── edit.js         # Editor logic
-│   ├── sw.js
-│   ├── manifest.json
-│   └── icons/
-│       └── *.png
+│   │   ├── capture.js      # 127 lines
+│   │   ├── edit.js         # 2706 lines
+│   │   ├── index.js        # 336 lines
+│   │   ├── new.js          # 171 lines
+│   │   ├── share.js        # 69 lines
+│   │   └── view.js         # 70 lines
+│   ├── icons/
+│   │   ├── icon-192.png
+│   │   ├── icon-512.png
+│   │   └── icon-maskable-512.png
+│   ├── style.css           # Shared styles
+│   ├── sw.js               # Service worker
+│   └── manifest.json       # PWA manifest
 ├── templates/
-│   ├── app.html            # Base template
-│   ├── index.html          # Simplified, references CSS/JS
-│   ├── view.html           # Simplified
-│   ├── edit.html           # Simplified
-│   ├── new.html
-│   ├── capture.html
-│   ├── share.html
-│   ├── journal.html
-│   └── list.html
+│   ├── app.html            # 112 lines - Base template
+│   ├── index.html          # 110 lines
+│   ├── view.html           # 37 lines
+│   ├── edit.html           # 141 lines
+│   ├── new.html            # 36 lines
+│   ├── capture.html        # 30 lines
+│   ├── share.html          # 45 lines
+│   ├── journal.html        # 98 lines (kept inline - small)
+│   └── list.html           # 37 lines
 ├── org/
-│   └── parser.go
-├── server.go               # Or split into handlers.go, notes.go, api.go
-└── server_test.go
+│   └── parser.go           # 822 lines
+├── server.go               # 1167 lines
+└── server_test.go          # 117 lines
 ```
 
 ---
 
-## Priority Order
+## Results Summary
 
-1. **Phase 1** - Quick win, removes ~4500 lines of dead code
-2. **Phase 3** - Extract JS from edit.html (biggest impact, 2800+ lines)
-3. **Phase 2** - Extract CSS (cleaner templates)
-4. **Phase 4** - CSS consolidation (polish)
-5. **Phase 5** - Server refactor (optional, lower priority)
+| File | Before | After | Reduction |
+|------|--------|-------|-----------|
+| edit.html | 3611 | 141 | 96% |
+| index.html | 1005 | 110 | 89% |
+| view.html | 636 | 37 | 94% |
+| capture.html | 242 | 30 | 88% |
+| new.html | 415 | 36 | 91% |
+| share.html | 278 | 45 | 84% |
+| Dead code removed | ~4500 lines | 0 | 100% |
+| **Total reduction** | **~11,776 lines** | | |
 
----
-
-## Notes
-
-- All inline CSS uses `<style>` in `{{define "head"}}` blocks
-- All inline JS uses `<script>` at end of `{{define "body"}}` blocks
-- Templates use Go template syntax with `{{define}}` and `{{block}}`
-- Editor JS is highly interconnected - extract carefully
-- Consider keeping some critical CSS inline for faster first paint
+Templates are now clean HTML with minimal inline content. CSS and JS are properly organized in separate files for easier maintenance and caching.
