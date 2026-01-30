@@ -56,6 +56,24 @@ html, body {
     color: #888;
 }
 
+.zen-cycle-btn {
+    font-family: 'Iosevka SS14 Web', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    padding: 8px 12px;
+    background: transparent;
+    color: #8b7355;
+    border: 1px solid #d8d4c8;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+}
+
+.zen-cycle-btn:hover {
+    background: #eceadf;
+    border-color: #c8c4b8;
+}
+
 .zen-edit {
     font-family: 'Iosevka SS14 Web', sans-serif;
     font-size: 14px;
@@ -524,6 +542,7 @@ html, body {
             </svg>
         </a>
         <div class="zen-status"></div>
+        <button type="button" class="zen-cycle-btn" id="cycle-btn" title="Cycle heading visibility">▾</button>
         <a href="/note/{{.Note.Identifier}}/edit" class="zen-edit">Edit</a>
     </header>
 
@@ -544,6 +563,51 @@ html, body {
 </div>
 <script>
 (function() {
+    // Heading fold cycling
+    const cycleBtn = document.getElementById('cycle-btn');
+    const folds = document.querySelectorAll('.org-fold');
+    
+    // States: 0 = all closed, 1 = level 2 open, 2 = all open
+    let foldState = 0;
+    
+    function updateFoldState() {
+        folds.forEach(fold => {
+            const level = parseInt(fold.className.match(/org-fold-(\d)/)?.[1] || '2');
+            if (foldState === 0) {
+                // All closed
+                fold.removeAttribute('open');
+            } else if (foldState === 1) {
+                // Only top-level (level 2) open
+                if (level === 2) {
+                    fold.setAttribute('open', '');
+                } else {
+                    fold.removeAttribute('open');
+                }
+            } else {
+                // All open
+                fold.setAttribute('open', '');
+            }
+        });
+        
+        // Update button icon
+        const icons = ['▸', '▾', '▾'];
+        cycleBtn.textContent = icons[foldState];
+        cycleBtn.title = ['All collapsed', 'Top-level open', 'All expanded'][foldState];
+    }
+    
+    // Start with all closed (state 0)
+    if (folds.length > 0) {
+        updateFoldState();
+        cycleBtn.style.display = '';
+    } else {
+        cycleBtn.style.display = 'none';
+    }
+    
+    cycleBtn.addEventListener('click', () => {
+        foldState = (foldState + 1) % 3;
+        updateFoldState();
+    });
+
     // Load embedded maps
     document.querySelectorAll('.maps-embed[data-maps-url]').forEach(async (embed) => {
         const mapsUrl = embed.dataset.mapsUrl;

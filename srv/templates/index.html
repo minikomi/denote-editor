@@ -249,12 +249,45 @@ html, body {
 }
 
 .note-card {
-    display: block;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
     padding: 12px 14px;
     border-radius: 6px;
     text-decoration: none;
     color: inherit;
     transition: background 0.15s;
+}
+
+.note-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.note-edit-btn {
+    flex-shrink: 0;
+    padding: 4px 8px;
+    background: transparent;
+    border: 1px solid #d8d4c8;
+    border-radius: 4px;
+    color: #888;
+    font-size: 12px;
+    font-family: 'SF Mono', 'Menlo', monospace;
+    cursor: pointer;
+    text-decoration: none;
+    opacity: 0;
+    transition: opacity 0.15s, background 0.15s, color 0.15s;
+}
+
+.note-card:hover .note-edit-btn {
+    opacity: 1;
+}
+
+.note-edit-btn:hover {
+    background: #e8e4d8;
+    color: #6b5a42;
+    border-color: #c8c4b8;
 }
 
 .note-card:hover {
@@ -516,6 +549,10 @@ html, body {
     .tags-container {
         max-height: 180px;
     }
+    
+    .note-edit-btn {
+        opacity: 1;
+    }
 }
 
 @media (min-width: 700px) {
@@ -569,13 +606,16 @@ html, body {
     <div class="notes-list" id="notes-list">
         {{range .Notes}}
         <a href="/note/{{.Identifier}}" class="note-card" data-title="{{.Title}}" data-tags="{{range .Tags}}{{.}} {{end}}">
-            <h2 class="note-title">{{.Title}}</h2>
-            <div class="note-meta">
-                <span class="note-date">{{.DateStr}}</span>
-                {{range .Tags}}
-                <span class="note-tag">{{.}}</span>
-                {{end}}
+            <div class="note-content">
+                <h2 class="note-title">{{.Title}}</h2>
+                <div class="note-meta">
+                    <span class="note-date">{{.DateStr}}</span>
+                    {{range .Tags}}
+                    <span class="note-tag">{{.}}</span>
+                    {{end}}
+                </div>
             </div>
+            <span class="note-edit-btn" data-edit="/note/{{.Identifier}}/edit">Edit</span>
         </a>
         {{end}}
     </div>
@@ -863,6 +903,16 @@ html, body {
 
     // Initialize
     initFromURL();
+
+    // Edit button click handler
+    notesList.addEventListener('click', e => {
+        const editBtn = e.target.closest('.note-edit-btn');
+        if (editBtn) {
+            e.preventDefault();
+            e.stopPropagation();
+            window.location.href = editBtn.dataset.edit;
+        }
+    });
 
     // Quick Journal
     const fabJournal = document.getElementById('fab-journal');

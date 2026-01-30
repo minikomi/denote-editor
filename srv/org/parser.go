@@ -419,8 +419,16 @@ func renderOrgToHTML(lines []string) string {
 				
 				// Store all properties
 				pendingProperties = append(pendingProperties, PropertyKV{Key: key, Value: value})
+				continue
 			}
-			continue
+			// Line doesn't look like a property - drawer is malformed, close it
+			// and fall through to process this line normally
+			inPropertyDrawer = false
+			if collectingHeadingProps && len(pendingProperties) > 0 {
+				sb.WriteString(renderProperties(pendingProperties))
+				pendingProperties = nil
+			}
+			collectingHeadingProps = false
 		}
 
 		// Handle raw HTML blocks (iframes, etc.) - pass through without escaping

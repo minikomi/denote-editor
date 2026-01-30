@@ -9,21 +9,22 @@
                 <button type="button" data-action="undo" title="Undo">↩</button>
                 <button type="button" data-action="redo" title="Redo">↪</button>
                 <span class="toolbar-sep"></span>
+                <button type="button" data-action="heading" title="Heading">H</button>
+                <button type="button" data-action="list" title="List">•</button>
+                <button type="button" data-action="image" title="Image">🖼</button>
+                <button type="button" data-action="link" title="Link">🔗</button>
+                <span class="toolbar-sep"></span>
                 <button type="button" data-action="dedent" title="Dedent">←</button>
                 <button type="button" data-action="indent" title="Indent">→</button>
                 <span class="toolbar-sep"></span>
-                <button type="button" data-action="heading" title="Heading">H</button>
-                <button type="button" data-action="list" title="List">•</button>
-                <button type="button" data-action="link" title="Link">🔗</button>
-                <button type="button" data-action="image" title="Image">🖼</button>
-                <button type="button" data-action="table" title="Insert Table">⊞</button>
-                <span class="toolbar-sep"></span>
-                <button type="button" data-action="move-up" title="Move block up">▲</button>
-                <button type="button" data-action="move-down" title="Move block down">▼</button>
-                <span class="toolbar-sep"></span>
-                <button type="button" data-action="properties" title="Properties">⚙</button>
-                <span class="toolbar-sep"></span>
                 <button type="button" data-action="cycle-fold" title="Cycle fold">⋯</button>
+                <button type="button" class="toolbar-more" data-action="more" title="More">…</button>
+            </div>
+            <div class="toolbar-overflow" id="toolbar-overflow">
+                <button type="button" data-action="table" title="Insert Table">⊞ Table</button>
+                <button type="button" data-action="move-up" title="Move block up">▲ Move up</button>
+                <button type="button" data-action="move-down" title="Move block down">▼ Move down</button>
+                <button type="button" data-action="properties" title="Properties">⚙ Properties</button>
             </div>
         </div>
         <span class="editor-status" id="status"></span>
@@ -178,6 +179,47 @@ html, body {
 
 .toolbar-wrapper.can-scroll-right::after {
     opacity: 1;
+}
+
+.toolbar-more {
+    font-weight: bold;
+}
+
+.toolbar-overflow {
+    display: none;
+    position: absolute;
+    top: 100%;
+    right: 0;
+    background: #fff;
+    border: 1px solid #e0e0d8;
+    border-radius: 6px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    padding: 4px;
+    z-index: 200;
+    min-width: 140px;
+}
+
+.toolbar-overflow.open {
+    display: block;
+}
+
+.toolbar-overflow button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 8px 12px;
+    border: none;
+    background: transparent;
+    font-size: 13px;
+    color: #555;
+    cursor: pointer;
+    border-radius: 4px;
+    text-align: left;
+}
+
+.toolbar-overflow button:hover {
+    background: #f0f0ec;
 }
 
 .editor-back {
@@ -478,70 +520,48 @@ html, body {
     justify-content: center;
 }
 
-/* Table Editor Styles */
-.table-editor-wrapper {
-    margin: 8px 0;
-    border-radius: 6px;
-    overflow: hidden;
-}
-
-.org-table-edit {
-    width: 100%;
-    border-collapse: collapse;
+/* Table line styles - plain text editing */
+.line.table-row {
     font-family: 'Iosevka SS14 Web', 'SF Mono', monospace;
-    font-size: 14px;
-    border: 1px solid #d4cfc0;
     background: #fffef8;
+    border-left: 3px solid #d4cfc0;
+    padding-left: 8px;
+    margin-left: -11px;
 }
 
-.org-table-edit th,
-.org-table-edit td {
-    padding: 8px 12px;
-    border: 1px solid #d4cfc0;
-    text-align: left;
-    min-width: 60px;
+.line.table-row.table-separator {
+    color: #999;
 }
 
-.org-table-edit th {
-    background: #f0ede5;
+.line.table-row.table-header {
+    background: #f8f6f0;
     font-weight: 600;
-    color: #4a4035;
 }
 
-.org-table-edit td {
-    background: #fffef8;
-}
-
-.org-table-edit tr:nth-child(even) td {
-    background: #faf9f4;
-}
-
-.org-table-edit td:focus,
-.org-table-edit th:focus {
-    outline: 2px solid #8b7355;
-    outline-offset: -2px;
-    background: #fff;
-}
-
-.org-table-edit tr.org-table-header th {
-    background: #e8e4d8;
-}
-
-.table-controls {
-    display: flex;
-    gap: 8px;
-    padding: 8px;
+/* Table controls bar - shown when cursor is in table */
+.table-controls-bar {
+    display: none;
+    position: sticky;
+    top: 40px;
+    z-index: 50;
     background: #f5f3ea;
     border: 1px solid #d4cfc0;
-    border-top: none;
-    border-radius: 0 0 6px 6px;
+    border-radius: 6px;
+    padding: 6px 10px;
+    margin: 4px 0;
+    gap: 8px;
     flex-wrap: wrap;
+    align-items: center;
 }
 
-.table-btn {
+.table-controls-bar.visible {
+    display: flex;
+}
+
+.table-controls-bar .table-btn {
     font-family: 'Iosevka SS14 Web', sans-serif;
-    font-size: 12px;
-    padding: 6px 12px;
+    font-size: 11px;
+    padding: 4px 10px;
     border: 1px solid #c4b8a0;
     border-radius: 4px;
     background: #fff;
@@ -550,25 +570,25 @@ html, body {
     transition: background 0.15s, border-color 0.15s;
 }
 
-.table-btn:hover {
+.table-controls-bar .table-btn:hover {
     background: #f0ede5;
     border-color: #8b7355;
 }
 
-.table-btn:active {
-    background: #e8e4d8;
-}
-
-.table-del-row,
-.table-del-col {
+.table-controls-bar .table-btn.danger {
     color: #8b5a5a;
     border-color: #d4b8b8;
 }
 
-.table-del-row:hover,
-.table-del-col:hover {
+.table-controls-bar .table-btn.danger:hover {
     background: #faf0f0;
     border-color: #b88a8a;
+}
+
+.table-controls-bar .table-label {
+    font-size: 11px;
+    color: #888;
+    font-family: 'SF Mono', monospace;
 }
 
 @media screen and (max-width: 768px) {
@@ -1005,6 +1025,57 @@ html, body {
     const initialContent = {{.Note.BodyOnly | toJSON}};
     renderContent(initialContent);
     
+    // Track cursor position for table controls
+    let lastTableBounds = null;
+    
+    // Also update on focus and click
+    editor.addEventListener('focus', () => updateTableControls(), true);
+    editor.addEventListener('click', () => updateTableControls());
+    
+    document.addEventListener('selectionchange', () => {
+        if (document.activeElement === editor || editor.contains(document.activeElement)) {
+            updateTableControls();
+            
+            // Track when we leave a table to auto-align
+            const currentLine = getCurrentLine();
+            if (currentLine && currentLine.classList.contains('table-row')) {
+                const text = getPlainText();
+                const lines = text.split('\n');
+                const lineIndex = parseInt(currentLine.dataset.lineIndex);
+                lastTableBounds = findTableBounds(lines, lineIndex);
+            } else if (lastTableBounds) {
+                // Left the table - align it
+                const text = getPlainText();
+                const lines = text.split('\n');
+                // Verify bounds are still valid
+                if (lastTableBounds.start < lines.length && isTableRow(lines[lastTableBounds.start])) {
+                    const bounds = findTableBounds(lines, lastTableBounds.start);
+                    if (bounds) {
+                        const aligned = realignTable(lines, bounds.start, bounds.end);
+                        const newText = aligned.join('\n');
+                        if (newText !== text) {
+                            // Save cursor position
+                            const cursorLine = getCurrentLine();
+                            const cursorLineIdx = cursorLine ? parseInt(cursorLine.dataset.lineIndex) : 0;
+                            
+                            renderContent(newText);
+                            scheduleSave();
+                            
+                            // Restore cursor
+                            setTimeout(() => {
+                                const newCursorLine = editor.querySelector(`[data-line-index="${cursorLineIdx}"]`);
+                                if (newCursorLine) {
+                                    newCursorLine.focus();
+                                }
+                            }, 0);
+                        }
+                    }
+                }
+                lastTableBounds = null;
+            }
+        }
+    });
+    
     // Focus at end if requested (e.g., from quick journal)
     if (new URLSearchParams(window.location.search).get('focus') === 'end') {
         // Use setTimeout to ensure DOM is ready and help with mobile keyboard
@@ -1053,7 +1124,7 @@ html, body {
         
         for (const child of editor.children) {
             if (child.classList.contains('line')) {
-                // Regular line
+                // Regular line (including table rows)
                 let lineText = '';
                 child.childNodes.forEach(node => {
                     if (node.nodeType === Node.TEXT_NODE) {
@@ -1066,37 +1137,9 @@ html, body {
                     }
                 });
                 lines.push(lineText);
-            } else if (child.classList.contains('table-editor-wrapper')) {
-                // Table block - extract text from the visual table
-                const table = child.querySelector('table');
-                if (!table) continue;
-                
-                const rows = Array.from(table.rows);
-                const colCount = rows[0]?.cells.length || 0;
-                const colWidths = [];
-                
-                // Calculate column widths
-                for (let c = 0; c < colCount; c++) {
-                    let maxWidth = 3;
-                    rows.forEach(row => {
-                        const cell = row.cells[c];
-                        if (cell) maxWidth = Math.max(maxWidth, cell.textContent.length);
-                    });
-                    colWidths.push(maxWidth);
-                }
-                
-                // Check if first row is header
-                const hasHeader = table.querySelector('.org-table-header');
-                
-                rows.forEach((row, rowIdx) => {
-                    const cells = Array.from(row.cells).map(c => c.textContent);
-                    const lineText = '| ' + cells.map((c, i) => c.padEnd(colWidths[i] || 3)).join(' | ') + ' |';
-                    lines.push(lineText);
-                    // Add separator after header
-                    if (hasHeader && rowIdx === 0) {
-                        lines.push('|' + colWidths.map(w => '-'.repeat(w + 2)).join('+') + '|');
-                    }
-                });
+            } else if (child.classList.contains('table-controls-bar')) {
+                // Skip table controls bar
+                continue;
             }
         }
         
@@ -1121,7 +1164,7 @@ html, body {
     
     // Generate org-mode table line from cells
     function generateTableLine(cells, colWidths) {
-        return '| ' + cells.map((c, i) => c.padEnd(colWidths[i] || 5)).join(' | ') + ' |';
+        return '| ' + cells.map((c, i) => (c || '').padEnd(colWidths[i] || 3)).join(' | ') + ' |';
     }
     
     // Generate separator line
@@ -1129,245 +1172,336 @@ html, body {
         return '|' + colWidths.map(w => '-'.repeat(w + 2)).join('+') + '|';
     }
     
-    // Render a visual table editor
-    function renderTableEditor(tableLines, startLineIndex) {
-        const wrapper = document.createElement('div');
-        wrapper.className = 'table-editor-wrapper';
-        wrapper.dataset.startLine = startLineIndex;
-        wrapper.dataset.endLine = startLineIndex + tableLines.length - 1;
-        wrapper.contentEditable = 'false';
+    // Find table bounds around a line index
+    function findTableBounds(lines, lineIndex) {
+        if (!isTableRow(lines[lineIndex])) return null;
         
-        // Parse table structure
-        let separatorIdx = -1;
-        const rows = [];
-        tableLines.forEach((line, idx) => {
-            if (isTableSeparator(line)) {
-                if (separatorIdx === -1) separatorIdx = idx;
-            } else {
-                rows.push({ cells: parseTableCells(line), lineIdx: startLineIndex + idx, isSep: false });
+        let start = lineIndex;
+        let end = lineIndex;
+        
+        // Find start
+        while (start > 0 && isTableRow(lines[start - 1])) {
+            start--;
+        }
+        
+        // Find end
+        while (end < lines.length - 1 && isTableRow(lines[end + 1])) {
+            end++;
+        }
+        
+        return { start, end };
+    }
+    
+    // Realign a table (recalculate column widths and reformat)
+    function realignTable(lines, tableStart, tableEnd) {
+        const tableLines = lines.slice(tableStart, tableEnd + 1);
+        
+        // Find separator line index (if any)
+        let sepIdx = -1;
+        tableLines.forEach((line, i) => {
+            if (isTableSeparator(line) && sepIdx === -1) sepIdx = i;
+        });
+        
+        // Parse all data rows (non-separator)
+        const dataRows = [];
+        tableLines.forEach((line, i) => {
+            if (!isTableSeparator(line)) {
+                dataRows.push({ idx: i, cells: parseTableCells(line) });
             }
         });
         
-        // Create table element
-        const table = document.createElement('table');
-        table.className = 'org-table-edit';
+        if (dataRows.length === 0) return lines;
         
-        rows.forEach((row, rowIdx) => {
-            const tr = document.createElement('tr');
-            const isHeader = separatorIdx > 0 && row.lineIdx < startLineIndex + separatorIdx;
-            if (isHeader) tr.classList.add('org-table-header');
-            
-            row.cells.forEach((cellText, colIdx) => {
-                const cell = document.createElement(isHeader ? 'th' : 'td');
-                cell.contentEditable = 'true';
-                cell.textContent = cellText;
-                cell.dataset.row = rowIdx;
-                cell.dataset.col = colIdx;
-                cell.dataset.lineIdx = row.lineIdx;
-                cell.dataset.originalText = cellText; // Track original for undo
-                
-                // Save undo state on focus (before editing)
-                cell.addEventListener('focus', () => {
-                    cell.dataset.originalText = cell.textContent;
-                    saveUndoState();
-                });
-                // Sync on blur
-                cell.addEventListener('blur', () => {
-                    // Only sync if content changed
-                    if (cell.textContent !== cell.dataset.originalText) {
-                        syncTableToText(wrapper);
-                    }
-                });
-                cell.addEventListener('keydown', (e) => {
-                    if (e.key === 'Tab') {
-                        e.preventDefault();
-                        const nextCell = e.shiftKey ? getPrevCell(cell, table) : getNextCell(cell, table);
-                        if (nextCell) nextCell.focus();
-                    } else if (e.key === 'Enter' && !e.shiftKey) {
-                        e.preventDefault();
-                        // Move to same column in next row, or add row if at end
-                        const nextRow = cell.parentElement.nextElementSibling;
-                        if (nextRow) {
-                            const nextCell = nextRow.children[colIdx];
-                            if (nextCell) nextCell.focus();
-                        } else {
-                            addTableRow(wrapper, table);
-                        }
-                    }
-                });
-                
-                tr.appendChild(cell);
-            });
-            
-            table.appendChild(tr);
-        });
-        
-        wrapper.appendChild(table);
-        
-        // Add row/column buttons
-        const controls = document.createElement('div');
-        controls.className = 'table-controls';
-        controls.innerHTML = `
-            <button type="button" class="table-btn table-add-row" title="Add Row">+ Row</button>
-            <button type="button" class="table-btn table-add-col" title="Add Column">+ Col</button>
-            <button type="button" class="table-btn table-del-row" title="Delete Row">− Row</button>
-            <button type="button" class="table-btn table-del-col" title="Delete Column">− Col</button>
-        `;
-        controls.querySelector('.table-add-row').onclick = () => addTableRow(wrapper, table);
-        controls.querySelector('.table-add-col').onclick = () => addTableCol(wrapper, table);
-        controls.querySelector('.table-del-row').onclick = () => deleteTableRow(wrapper, table);
-        controls.querySelector('.table-del-col').onclick = () => deleteTableCol(wrapper, table);
-        wrapper.appendChild(controls);
-        
-        return wrapper;
-    }
-    
-    function getNextCell(cell, table) {
-        const td = cell.nextElementSibling;
-        if (td) return td;
-        const nextRow = cell.parentElement.nextElementSibling;
-        if (nextRow) return nextRow.firstElementChild;
-        return null;
-    }
-    
-    function getPrevCell(cell, table) {
-        const td = cell.previousElementSibling;
-        if (td) return td;
-        const prevRow = cell.parentElement.previousElementSibling;
-        if (prevRow) return prevRow.lastElementChild;
-        return null;
-    }
-    
-    function syncTableToText(wrapper, shouldRerender = false) {
-        const table = wrapper.querySelector('table');
-        const startLine = parseInt(wrapper.dataset.startLine);
-        
-        // Get all cells and calculate column widths
-        const rows = Array.from(table.rows);
-        const colCount = rows[0]?.cells.length || 0;
+        // Calculate column count and widths
+        const colCount = Math.max(...dataRows.map(r => r.cells.length));
         const colWidths = [];
-        
         for (let c = 0; c < colCount; c++) {
-            let maxWidth = 3; // minimum
-            rows.forEach(row => {
-                const cell = row.cells[c];
-                if (cell) maxWidth = Math.max(maxWidth, cell.textContent.length);
+            let maxWidth = 3;
+            dataRows.forEach(row => {
+                const cell = row.cells[c] || '';
+                maxWidth = Math.max(maxWidth, cell.length);
             });
             colWidths.push(maxWidth);
         }
         
-        // Find if there's a header (first row before separator)
-        const hasHeader = table.querySelector('.org-table-header');
-        
-        // Generate new lines
-        const newLines = [];
-        rows.forEach((row, rowIdx) => {
-            const cells = Array.from(row.cells).map(c => c.textContent);
-            newLines.push(generateTableLine(cells, colWidths));
-            // Add separator after header row
-            if (hasHeader && rowIdx === 0) {
-                newLines.push(generateSeparatorLine(colWidths));
+        // Rebuild table lines
+        const newTableLines = [];
+        let dataRowIdx = 0;
+        tableLines.forEach((line, i) => {
+            if (isTableSeparator(line)) {
+                newTableLines.push(generateSeparatorLine(colWidths));
+            } else {
+                const row = dataRows[dataRowIdx++];
+                // Pad cells array to colCount
+                while (row.cells.length < colCount) row.cells.push('');
+                newTableLines.push(generateTableLine(row.cells, colWidths));
             }
         });
         
-        // Update dataset for new line count
-        wrapper.dataset.endLine = startLine + newLines.length - 1;
+        // Replace in lines array
+        const result = [...lines];
+        for (let i = 0; i < newTableLines.length; i++) {
+            result[tableStart + i] = newTableLines[i];
+        }
         
-        // Schedule save (getPlainText will read directly from the visual table)
+        return result;
+    }
+    
+    // Save and restore scroll position
+    function saveScrollPosition() {
+        return window.scrollY;
+    }
+    
+    function restoreScrollPosition(scrollY) {
+        window.scrollTo(0, scrollY);
+    }
+    
+    // Add a row to table at cursor position
+    function addTableRowAtCursor() {
+        saveUndoState();
+        const scrollY = saveScrollPosition();
+        const text = getPlainText();
+        const lines = text.split('\n');
+        const currentLine = getCurrentLine();
+        if (!currentLine) return;
+        
+        const lineIndex = parseInt(currentLine.dataset.lineIndex);
+        const bounds = findTableBounds(lines, lineIndex);
+        if (!bounds) return;
+        
+        // Parse current row to get column count
+        const cells = parseTableCells(lines[lineIndex]);
+        const colCount = cells.length;
+        
+        // Create empty row
+        const emptyRow = '| ' + Array(colCount).fill('   ').join(' | ') + ' |';
+        
+        // Insert after current line
+        lines.splice(lineIndex + 1, 0, emptyRow);
+        
+        // Realign table
+        const newBounds = findTableBounds(lines, lineIndex);
+        const aligned = realignTable(lines, newBounds.start, newBounds.end);
+        
+        renderContent(aligned.join('\n'));
         scheduleSave();
+        restoreScrollPosition(scrollY);
         
-        if (shouldRerender) {
-            // Only re-render if explicitly requested
+        // Focus new row
+        setTimeout(() => {
+            const newLine = editor.querySelector(`[data-line-index="${lineIndex + 1}"]`);
+            if (newLine) {
+                newLine.focus();
+                // Place cursor at first cell content
+                const range = document.createRange();
+                const sel = window.getSelection();
+                const textNode = newLine.firstChild;
+                if (textNode) {
+                    range.setStart(textNode, 2); // After "| "
+                    range.collapse(true);
+                    sel.removeAllRanges();
+                    sel.addRange(range);
+                }
+            }
+        }, 0);
+    }
+    
+    // Add a column to table at cursor position
+    function addTableColAtCursor() {
+        saveUndoState();
+        const scrollY = saveScrollPosition();
+        const text = getPlainText();
+        const lines = text.split('\n');
+        const currentLine = getCurrentLine();
+        if (!currentLine) return;
+        
+        const lineIndex = parseInt(currentLine.dataset.lineIndex);
+        const bounds = findTableBounds(lines, lineIndex);
+        if (!bounds) return;
+        
+        // Add empty cell to each row
+        for (let i = bounds.start; i <= bounds.end; i++) {
+            const line = lines[i];
+            if (isTableSeparator(line)) {
+                // Add separator cell
+                lines[i] = line.slice(0, -1) + '+-----' + '|';
+            } else {
+                // Add empty cell before final |
+                lines[i] = line.slice(0, -1) + ' |     |';
+            }
+        }
+        
+        // Realign table
+        const aligned = realignTable(lines, bounds.start, bounds.end);
+        
+        renderContent(aligned.join('\n'));
+        scheduleSave();
+        restoreScrollPosition(scrollY);
+    }
+    
+    // Delete current row from table
+    function deleteTableRowAtCursor() {
+        saveUndoState();
+        const scrollY = saveScrollPosition();
+        const text = getPlainText();
+        const lines = text.split('\n');
+        const currentLine = getCurrentLine();
+        if (!currentLine) return;
+        
+        const lineIndex = parseInt(currentLine.dataset.lineIndex);
+        const bounds = findTableBounds(lines, lineIndex);
+        if (!bounds) return;
+        
+        // Count data rows (non-separator)
+        let dataRowCount = 0;
+        for (let i = bounds.start; i <= bounds.end; i++) {
+            if (!isTableSeparator(lines[i])) dataRowCount++;
+        }
+        
+        // Don't delete if only one data row left
+        if (dataRowCount <= 1 && !isTableSeparator(lines[lineIndex])) return;
+        
+        // Remove current line
+        lines.splice(lineIndex, 1);
+        
+        // Check if table still exists and realign
+        if (lineIndex <= lines.length && isTableRow(lines[Math.min(lineIndex, lines.length - 1)])) {
+            const newBounds = findTableBounds(lines, Math.min(lineIndex, lines.length - 1));
+            if (newBounds) {
+                const aligned = realignTable(lines, newBounds.start, newBounds.end);
+                renderContent(aligned.join('\n'));
+                scheduleSave();
+                restoreScrollPosition(scrollY);
+                return;
+            }
+        }
+        
+        renderContent(lines.join('\n'));
+        scheduleSave();
+        restoreScrollPosition(scrollY);
+    }
+    
+    // Delete last column from table
+    function deleteTableColAtCursor() {
+        saveUndoState();
+        const scrollY = saveScrollPosition();
+        const text = getPlainText();
+        const lines = text.split('\n');
+        const currentLine = getCurrentLine();
+        if (!currentLine) return;
+        
+        const lineIndex = parseInt(currentLine.dataset.lineIndex);
+        const bounds = findTableBounds(lines, lineIndex);
+        if (!bounds) return;
+        
+        // Check column count
+        const firstDataRow = lines.slice(bounds.start, bounds.end + 1).find(l => !isTableSeparator(l));
+        if (!firstDataRow) return;
+        const colCount = parseTableCells(firstDataRow).length;
+        if (colCount <= 1) return;
+        
+        // Remove last cell from each row
+        for (let i = bounds.start; i <= bounds.end; i++) {
+            const line = lines[i];
+            if (isTableSeparator(line)) {
+                // Remove last separator segment
+                const parts = line.split(/[+|]/).filter(p => p);
+                parts.pop();
+                lines[i] = '|' + parts.map(p => p).join('+') + '|';
+            } else {
+                // Remove last cell
+                const cells = parseTableCells(line);
+                cells.pop();
+                lines[i] = '| ' + cells.join(' | ') + ' |';
+            }
+        }
+        
+        // Realign table
+        const aligned = realignTable(lines, bounds.start, bounds.end);
+        
+        renderContent(aligned.join('\n'));
+        scheduleSave();
+        restoreScrollPosition(scrollY);
+    }
+    
+    // Create/update table controls bar
+    let tableControlsBar = null;
+    
+    function createTableControlsBar() {
+        if (tableControlsBar) return tableControlsBar;
+        
+        tableControlsBar = document.createElement('div');
+        tableControlsBar.className = 'table-controls-bar';
+        tableControlsBar.innerHTML = `
+            <span class="table-label">Table:</span>
+            <button type="button" class="table-btn" data-table-action="add-row">+ Row</button>
+            <button type="button" class="table-btn" data-table-action="add-col">+ Col</button>
+            <button type="button" class="table-btn danger" data-table-action="del-row">− Row</button>
+            <button type="button" class="table-btn danger" data-table-action="del-col">− Col</button>
+            <button type="button" class="table-btn" data-table-action="align">Align</button>
+        `;
+        
+        tableControlsBar.addEventListener('mousedown', (e) => {
+            e.preventDefault(); // Prevent focus loss
+        });
+        
+        tableControlsBar.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-table-action]');
+            if (!btn) return;
+            
+            const action = btn.dataset.tableAction;
+            switch (action) {
+                case 'add-row': addTableRowAtCursor(); break;
+                case 'add-col': addTableColAtCursor(); break;
+                case 'del-row': deleteTableRowAtCursor(); break;
+                case 'del-col': deleteTableColAtCursor(); break;
+                case 'align': alignTableAtCursor(); break;
+            }
+        });
+        
+        return tableControlsBar;
+    }
+    
+    function alignTableAtCursor() {
+        const scrollY = saveScrollPosition();
+        const text = getPlainText();
+        const lines = text.split('\n');
+        const currentLine = getCurrentLine();
+        if (!currentLine) return;
+        
+        const lineIndex = parseInt(currentLine.dataset.lineIndex);
+        const bounds = findTableBounds(lines, lineIndex);
+        if (!bounds) return;
+        
+        saveUndoState();
+        const aligned = realignTable(lines, bounds.start, bounds.end);
+        renderContent(aligned.join('\n'));
+        scheduleSave();
+        restoreScrollPosition(scrollY);
+    }
+    
+    function updateTableControls() {
+        const currentLine = getCurrentLine();
+        const bar = createTableControlsBar();
+        
+        if (currentLine && currentLine.classList.contains('table-row')) {
+            // Show controls bar before the table
             const text = getPlainText();
-            renderContent(text);
+            const lines = text.split('\n');
+            const lineIndex = parseInt(currentLine.dataset.lineIndex);
+            const bounds = findTableBounds(lines, lineIndex);
+            
+            if (bounds) {
+                const firstTableLine = editor.querySelector(`[data-line-index="${bounds.start}"]`);
+                if (firstTableLine) {
+                    // Always insert bar before first table line (it will be a no-op if already there)
+                    firstTableLine.before(bar);
+                    bar.classList.add('visible');
+                }
+            }
+        } else {
+            bar.classList.remove('visible');
         }
-    }
-    
-    function addTableRow(wrapper, table) {
-        saveUndoState();
-        const colCount = table.rows[0]?.cells.length || 2;
-        const tr = document.createElement('tr');
-        for (let i = 0; i < colCount; i++) {
-            const td = document.createElement('td');
-            td.contentEditable = 'true';
-            td.textContent = '';
-            td.dataset.row = table.rows.length;
-            td.dataset.col = i;
-            td.dataset.originalText = '';
-            td.addEventListener('focus', () => {
-                td.dataset.originalText = td.textContent;
-                saveUndoState();
-            });
-            td.addEventListener('blur', () => {
-                if (td.textContent !== td.dataset.originalText) {
-                    syncTableToText(wrapper);
-                }
-            });
-            td.addEventListener('keydown', (e) => {
-                if (e.key === 'Tab') {
-                    e.preventDefault();
-                    const nextCell = e.shiftKey ? getPrevCell(td, table) : getNextCell(td, table);
-                    if (nextCell) nextCell.focus();
-                } else if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    const nextRow = td.parentElement.nextElementSibling;
-                    if (nextRow) {
-                        const nextCell = nextRow.children[i];
-                        if (nextCell) nextCell.focus();
-                    } else {
-                        addTableRow(wrapper, table);
-                    }
-                }
-            });
-            tr.appendChild(td);
-        }
-        table.appendChild(tr);
-        syncTableToText(wrapper);
-        // Focus first cell of new row
-        tr.firstElementChild?.focus();
-    }
-    
-    function addTableCol(wrapper, table) {
-        saveUndoState();
-        const rows = Array.from(table.rows);
-        rows.forEach((row, rowIdx) => {
-            const isHeader = row.classList.contains('org-table-header');
-            const cell = document.createElement(isHeader ? 'th' : 'td');
-            cell.contentEditable = 'true';
-            cell.textContent = '';
-            cell.dataset.row = rowIdx;
-            cell.dataset.col = row.cells.length;
-            cell.dataset.originalText = '';
-            cell.addEventListener('focus', () => {
-                cell.dataset.originalText = cell.textContent;
-                saveUndoState();
-            });
-            cell.addEventListener('blur', () => {
-                if (cell.textContent !== cell.dataset.originalText) {
-                    syncTableToText(wrapper);
-                }
-            });
-            row.appendChild(cell);
-        });
-        syncTableToText(wrapper);
-    }
-    
-    function deleteTableRow(wrapper, table) {
-        if (table.rows.length <= 1) return; // Keep at least one row
-        saveUndoState();
-        const lastRow = table.rows[table.rows.length - 1];
-        lastRow.remove();
-        syncTableToText(wrapper);
-    }
-    
-    function deleteTableCol(wrapper, table) {
-        const colCount = table.rows[0]?.cells.length || 0;
-        if (colCount <= 1) return; // Keep at least one column
-        saveUndoState();
-        Array.from(table.rows).forEach(row => {
-            row.lastElementChild?.remove();
-        });
-        syncTableToText(wrapper);
     }
     
     function renderContent(text) {
@@ -1382,24 +1516,45 @@ html, body {
         editor.innerHTML = '';
         
         let i = 0;
+        
+        // Find table bounds for styling
+        const tableBounds = [];
+        let inTable = false;
+        let tableStart = -1;
+        for (let j = 0; j < lines.length; j++) {
+            if (isTableRow(lines[j])) {
+                if (!inTable) {
+                    inTable = true;
+                    tableStart = j;
+                }
+            } else {
+                if (inTable) {
+                    tableBounds.push({ start: tableStart, end: j - 1 });
+                    inTable = false;
+                }
+            }
+        }
+        if (inTable) {
+            tableBounds.push({ start: tableStart, end: lines.length - 1 });
+        }
+        
+        // Find separator indices within each table
+        const separatorIndices = new Set();
+        const headerRowIndices = new Set();
+        tableBounds.forEach(bounds => {
+            let foundSep = false;
+            for (let j = bounds.start; j <= bounds.end; j++) {
+                if (isTableSeparator(lines[j])) {
+                    separatorIndices.add(j);
+                    foundSep = true;
+                } else if (!foundSep) {
+                    headerRowIndices.add(j);
+                }
+            }
+        });
+        
         while (i < lines.length) {
             const lineText = lines[i];
-            
-            // Check for table block
-            if (isTableRow(lineText)) {
-                // Collect consecutive table rows
-                const tableLines = [];
-                const startIdx = i;
-                while (i < lines.length && isTableRow(lines[i])) {
-                    tableLines.push(lines[i]);
-                    i++;
-                }
-                // Render as visual table
-                const tableEditor = renderTableEditor(tableLines, startIdx);
-                editor.appendChild(tableEditor);
-                continue;
-            }
-            
             const div = document.createElement('div');
             div.className = 'line';
             div.dataset.lineIndex = i;
@@ -1408,8 +1563,20 @@ html, body {
             const headerMatch = lineText.match(/^(\*+)\s/);
             const listMatch = lineText.match(/^(\s*)[-+]\s/);
             const imageMatch = lineText.match(/\[\[file:(images\/[^\]]+\.(jpg|jpeg|png|gif|webp))\]\]/i);
+            const isTableRowLine = isTableRow(lineText);
             
             let isMovable = false;
+            
+            // Table row styling
+            if (isTableRowLine) {
+                div.classList.add('table-row');
+                if (separatorIndices.has(i)) {
+                    div.classList.add('table-separator');
+                }
+                if (headerRowIndices.has(i)) {
+                    div.classList.add('table-header');
+                }
+            }
             
             if (headerMatch) {
                 div.classList.add('header', 'h' + Math.min(headerMatch[1].length, 3));
@@ -2009,6 +2176,7 @@ html, body {
     editor.addEventListener('input', () => {
         scheduleSave();
         scheduleTypingUndo(); // Save undo state after typing pause
+        updateTableControls(); // Update table controls visibility
         
         // Check if current line should become a header (or stop being one)
         const currentLine = getCurrentLine();
@@ -2148,6 +2316,29 @@ html, body {
     window.addEventListener('resize', updateToolbarScroll);
     updateToolbarScroll();
     
+    // Overflow menu
+    const overflowMenu = document.getElementById('toolbar-overflow');
+    function toggleOverflow(e) {
+        e.stopPropagation();
+        overflowMenu.classList.toggle('open');
+    }
+    function closeOverflow() {
+        overflowMenu.classList.remove('open');
+    }
+    document.addEventListener('click', closeOverflow);
+    
+    // Handle overflow menu button clicks
+    overflowMenu.addEventListener('click', (e) => {
+        const btn = e.target.closest('button');
+        if (btn) {
+            e.stopPropagation();
+            handleToolbarAction(btn);
+        }
+    });
+    overflowMenu.addEventListener('mousedown', (e) => {
+        e.preventDefault(); // Prevent focus loss
+    });
+    
     // Prevent buttons from stealing focus (keeps keyboard open on mobile)
     toolbar.addEventListener('mousedown', (e) => {
         if (e.target.closest('button')) {
@@ -2183,6 +2374,16 @@ html, body {
     function handleToolbarAction(btn) {
         
         const action = btn.dataset.action;
+        
+        // Handle overflow menu toggle
+        if (action === 'more') {
+            toggleOverflow(event);
+            return;
+        }
+        
+        // Close overflow menu when any action is taken
+        closeOverflow();
+        
         const line = getCurrentLine();
         if (!line && !['undo', 'redo', 'cycle-fold', 'properties', 'table'].includes(action)) return;
         
@@ -2324,19 +2525,35 @@ html, body {
             case 'table': {
                 // Insert a starter 2x2 table at cursor
                 saveUndoState();
-                const tableTemplate = '|     |     |\n|-----+-----|\n|     |     |';
+                const tableTemplate = '| Col1 | Col2 |\n|------+------|\n|      |      |';
                 const sel = window.getSelection();
                 const currentLine = getCurrentLine();
+                let insertIdx;
                 if (currentLine) {
-                    const lineIndex = parseInt(currentLine.dataset.lineIndex);
+                    insertIdx = parseInt(currentLine.dataset.lineIndex) + 1;
                     // Insert table after current line
-                    lines.splice(lineIndex + 1, 0, ...tableTemplate.split('\n'));
+                    lines.splice(insertIdx, 0, ...tableTemplate.split('\n'));
                 } else {
+                    insertIdx = lines.length;
                     // No current line, append to end
                     lines.push(...tableTemplate.split('\n'));
                 }
                 renderContent(lines.join('\n'));
                 scheduleSave();
+                
+                // Focus first data row (after header and separator)
+                setTimeout(() => {
+                    const dataRow = editor.querySelector(`[data-line-index="${insertIdx + 2}"]`);
+                    if (dataRow) {
+                        dataRow.focus();
+                        const range = document.createRange();
+                        const s = window.getSelection();
+                        range.setStart(dataRow.firstChild, 2);
+                        range.collapse(true);
+                        s.removeAllRanges();
+                        s.addRange(range);
+                    }
+                }, 0);
                 return;
             }
         }
@@ -2634,9 +2851,106 @@ html, body {
         }
     });
     
-    // Handle Tab/Shift+Tab for indent/dedent
+    // Handle Tab/Shift+Tab for indent/dedent (or table navigation)
     editor.addEventListener('keydown', (e) => {
         if (e.key === 'Tab') {
+            const currentLine = getCurrentLine();
+            
+            // Check if we're in a table
+            if (currentLine && currentLine.classList.contains('table-row') && !isTableSeparator(currentLine.textContent)) {
+                e.preventDefault();
+                
+                // Get cursor position within the line
+                const sel = window.getSelection();
+                if (sel.rangeCount === 0) return;
+                const range = sel.getRangeAt(0);
+                const lineText = currentLine.textContent;
+                
+                // Find cursor offset in line
+                let cursorOffset = 0;
+                if (range.startContainer.nodeType === Node.TEXT_NODE) {
+                    cursorOffset = range.startOffset;
+                }
+                
+                // Find all pipe positions
+                const pipes = [];
+                for (let i = 0; i < lineText.length; i++) {
+                    if (lineText[i] === '|') pipes.push(i);
+                }
+                
+                if (e.shiftKey) {
+                    // Move to previous cell
+                    let targetPipe = -1;
+                    for (let i = pipes.length - 1; i >= 0; i--) {
+                        if (pipes[i] < cursorOffset - 1) {
+                            targetPipe = pipes[i];
+                            break;
+                        }
+                    }
+                    
+                    if (targetPipe === -1) {
+                        // Move to previous row's last cell
+                        const prevLine = currentLine.previousElementSibling;
+                        if (prevLine && prevLine.classList.contains('table-row') && !prevLine.classList.contains('table-separator')) {
+                            prevLine.focus();
+                            const prevText = prevLine.textContent;
+                            const prevPipes = [];
+                            for (let i = 0; i < prevText.length; i++) {
+                                if (prevText[i] === '|') prevPipes.push(i);
+                            }
+                            if (prevPipes.length >= 2) {
+                                const newRange = document.createRange();
+                                newRange.setStart(prevLine.firstChild, prevPipes[prevPipes.length - 2] + 2);
+                                newRange.collapse(true);
+                                sel.removeAllRanges();
+                                sel.addRange(newRange);
+                            }
+                        }
+                    } else {
+                        // Move to previous cell in same row
+                        const newRange = document.createRange();
+                        newRange.setStart(currentLine.firstChild, targetPipe + 2);
+                        newRange.collapse(true);
+                        sel.removeAllRanges();
+                        sel.addRange(newRange);
+                    }
+                } else {
+                    // Move to next cell
+                    let targetPipe = -1;
+                    for (let i = 0; i < pipes.length; i++) {
+                        if (pipes[i] > cursorOffset) {
+                            targetPipe = pipes[i];
+                            break;
+                        }
+                    }
+                    
+                    if (targetPipe === -1 || targetPipe === pipes[pipes.length - 1]) {
+                        // Move to next row's first cell
+                        let nextLine = currentLine.nextElementSibling;
+                        // Skip separator
+                        while (nextLine && nextLine.classList.contains('table-separator')) {
+                            nextLine = nextLine.nextElementSibling;
+                        }
+                        if (nextLine && nextLine.classList.contains('table-row')) {
+                            nextLine.focus();
+                            const newRange = document.createRange();
+                            newRange.setStart(nextLine.firstChild, 2); // After "| "
+                            newRange.collapse(true);
+                            sel.removeAllRanges();
+                            sel.addRange(newRange);
+                        }
+                    } else {
+                        // Move to next cell in same row
+                        const newRange = document.createRange();
+                        newRange.setStart(currentLine.firstChild, targetPipe + 2);
+                        newRange.collapse(true);
+                        sel.removeAllRanges();
+                        sel.addRange(newRange);
+                    }
+                }
+                return;
+            }
+            
             e.preventDefault();
             const action = e.shiftKey ? 'dedent' : 'indent';
             
@@ -2952,7 +3266,7 @@ html, body {
     let propsTargetLine = null; // The heading line whose properties we're editing
     let propsDrawerLines = []; // Line indices of the property drawer
     
-    function parsePropertiesFromContent() {
+    function parsePropertiesFromContent(targetLineIndex) {
         const text = getPlainText();
         const lines = text.split('\n');
         const properties = [];
@@ -2960,29 +3274,63 @@ html, body {
         let inDrawer = false;
         let drawerStart = -1;
         let drawerEnd = -1;
+        let headerLineIndex = -1;
         
-        // Find the first property drawer in the document
-        for (let i = 0; i < lines.length; i++) {
-            const trimmed = lines[i].trim();
-            if (trimmed === ':PROPERTIES:') {
-                inDrawer = true;
-                drawerStart = i;
-                continue;
-            }
-            if (trimmed === ':END:' && inDrawer) {
-                drawerEnd = i;
+        // Find the nearest header at or above the target line
+        for (let i = targetLineIndex; i >= 0; i--) {
+            if (lines[i].match(/^\*+\s/)) {
+                headerLineIndex = i;
                 break;
             }
-            if (inDrawer) {
-                // Parse :KEY: value (flexible whitespace)
-                const match = trimmed.match(/^:([^:]+):\s*(.*)$/);
-                if (match) {
-                    properties.push({ key: match[1].trim(), value: match[2].trim() });
+        }
+        
+        // If we found a header, look for its property drawer immediately after
+        if (headerLineIndex >= 0) {
+            // Check if line after header is :PROPERTIES:
+            const nextLineIndex = headerLineIndex + 1;
+            if (nextLineIndex < lines.length && lines[nextLineIndex].trim() === ':PROPERTIES:') {
+                drawerStart = nextLineIndex;
+                // Find :END:
+                for (let i = drawerStart + 1; i < lines.length; i++) {
+                    const trimmed = lines[i].trim();
+                    if (trimmed === ':END:') {
+                        drawerEnd = i;
+                        break;
+                    }
+                    // Parse property
+                    const match = trimmed.match(/^:([^:]+):\s*(.*)$/);
+                    if (match) {
+                        properties.push({ key: match[1].trim(), value: match[2].trim() });
+                    }
+                }
+            }
+        } else {
+            // No header found - look for drawer at start of document
+            for (let i = 0; i < lines.length; i++) {
+                const trimmed = lines[i].trim();
+                if (trimmed === ':PROPERTIES:') {
+                    inDrawer = true;
+                    drawerStart = i;
+                    continue;
+                }
+                if (trimmed === ':END:' && inDrawer) {
+                    drawerEnd = i;
+                    break;
+                }
+                if (inDrawer) {
+                    const match = trimmed.match(/^:([^:]+):\s*(.*)$/);
+                    if (match) {
+                        properties.push({ key: match[1].trim(), value: match[2].trim() });
+                    }
+                }
+                // Stop looking if we hit content (not a drawer)
+                if (!inDrawer && trimmed !== '' && !trimmed.startsWith(':')) {
+                    break;
                 }
             }
         }
         
-        return { properties, drawerStart, drawerEnd };
+        return { properties, drawerStart, drawerEnd, headerLineIndex };
     }
     
     function renderPropertiesForm(properties) {
@@ -3036,9 +3384,15 @@ html, body {
         return props;
     }
     
+    let propsTargetLineIndex = 0; // Track where we opened properties from
+    
     function openPropertiesModal() {
-        const { properties, drawerStart, drawerEnd } = parsePropertiesFromContent();
-        propsDrawerLines = { start: drawerStart, end: drawerEnd };
+        // Get current cursor position
+        const currentLine = getCurrentLine();
+        propsTargetLineIndex = currentLine ? parseInt(currentLine.dataset.lineIndex) : 0;
+        
+        const { properties, drawerStart, drawerEnd, headerLineIndex } = parsePropertiesFromContent(propsTargetLineIndex);
+        propsDrawerLines = { start: drawerStart, end: drawerEnd, headerLineIndex: headerLineIndex };
         renderPropertiesForm(properties);
         propsModal.classList.add('open');
         
@@ -3059,6 +3413,7 @@ html, body {
     }
     
     function savePropertiesFromModal() {
+        const scrollY = saveScrollPosition();
         const props = getPropertiesFromForm();
         const text = getPlainText();
         const lines = text.split('\n');
@@ -3081,23 +3436,29 @@ html, body {
             const newLines = [...before, ...drawerLines, ...after];
             renderContent(newLines.join('\n'));
         } else if (props.length > 0) {
-            // Insert new drawer at start of body (after frontmatter)
-            // Find first non-empty content line
+            // Insert new drawer after header (if found) or at start
             let insertAt = 0;
-            for (let i = 0; i < lines.length; i++) {
-                if (lines[i].trim() !== '') {
-                    insertAt = i;
-                    break;
+            if (propsDrawerLines.headerLineIndex >= 0) {
+                // Insert after the header line
+                insertAt = propsDrawerLines.headerLineIndex + 1;
+            } else {
+                // No header - insert at start of body
+                for (let i = 0; i < lines.length; i++) {
+                    if (lines[i].trim() !== '') {
+                        insertAt = i;
+                        break;
+                    }
                 }
             }
             const before = lines.slice(0, insertAt);
             const after = lines.slice(insertAt);
-            const newLines = [...before, ...drawerLines, '', ...after];
+            const newLines = [...before, ...drawerLines, ...after];
             renderContent(newLines.join('\n'));
         }
         
         scheduleSave();
         closePropertiesModal();
+        restoreScrollPosition(scrollY);
     }
     
     propsAddBtn.addEventListener('click', () => {
