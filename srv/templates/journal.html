@@ -13,24 +13,47 @@ html, body {
     align-items: center; justify-content: center;
     height: 100%; height: 100dvh;
     padding: 20px;
+    text-align: center;
 }
-.journal-btn {
+.title {
+    font-size: 24px;
+    font-weight: 500;
+    margin: 0 0 12px 0;
+    color: #333;
+}
+.subtitle {
+    font-size: 14px;
+    color: #888;
+    margin: 0 0 32px 0;
+}
+.shortcut-url {
+    background: #fff;
+    border: 1px solid #e6e6e0;
+    border-radius: 8px;
+    padding: 14px 20px;
+    font-size: 14px;
+    font-family: monospace;
+    color: #555;
+    margin-bottom: 16px;
+    word-break: break-all;
+    max-width: 100%;
+}
+.copy-btn {
     background: #8b7355; color: #fff; border: none;
-    padding: 20px 48px; border-radius: 12px;
-    font-size: 20px; font-weight: 600; cursor: pointer;
-    box-shadow: 0 4px 12px rgba(139, 115, 85, 0.3);
-    transition: transform 0.15s, box-shadow 0.15s;
+    padding: 12px 32px; border-radius: 8px;
+    font-size: 16px; font-weight: 500; cursor: pointer;
+    margin-bottom: 32px;
 }
-.journal-btn:hover {
-    transform: scale(1.02);
-    box-shadow: 0 6px 20px rgba(139, 115, 85, 0.4);
+.copy-btn:active { transform: scale(0.98); }
+.divider {
+    color: #ccc;
+    font-size: 12px;
+    margin-bottom: 24px;
 }
-.journal-btn:active {
-    transform: scale(0.98);
-}
-.journal-btn:disabled {
-    background: #c4b8a0;
-    cursor: wait;
+.open-btn {
+    background: #e8e4d8; color: #6b5a42; border: none;
+    padding: 12px 32px; border-radius: 8px;
+    font-size: 16px; cursor: pointer;
 }
 .back-link {
     margin-top: 24px;
@@ -44,31 +67,32 @@ html, body {
 
 {{define "body"}}
 <div class="journal-page">
-    <button type="button" id="journal-btn" class="journal-btn">Open Journal</button>
+    <h1 class="title">Journal Shortcut</h1>
+    <p class="subtitle">Add this URL to your home screen:</p>
+    <div class="shortcut-url" id="shortcut-url"></div>
+    <button type="button" id="copy-btn" class="copy-btn">Copy URL</button>
+    <div class="divider">— or —</div>
+    <button type="button" id="open-btn" class="open-btn">Open Journal Now</button>
     <a href="/" class="back-link">← Back to notes</a>
 </div>
 <script>
-const btn = document.getElementById('journal-btn');
-btn.onclick = async () => {
-    btn.disabled = true;
-    btn.textContent = 'Opening...';
+const shortcutUrl = location.origin + '/journal?go=1';
+document.getElementById('shortcut-url').textContent = shortcutUrl;
+
+document.getElementById('copy-btn').onclick = async () => {
     try {
-        const resp = await fetch('/journal', { method: 'POST' });
-        if (resp.redirected) {
-            window.location.href = resp.url;
-        } else if (resp.ok) {
-            const data = await resp.json();
-            window.location.href = '/note/' + data.id + '/edit?focus=end';
-        } else {
-            alert('Failed to open journal');
-            btn.disabled = false;
-            btn.textContent = 'Open Journal';
-        }
+        await navigator.clipboard.writeText(shortcutUrl);
+        document.getElementById('copy-btn').textContent = 'Copied!';
+        setTimeout(() => {
+            document.getElementById('copy-btn').textContent = 'Copy URL';
+        }, 2000);
     } catch(e) {
-        alert('Error: ' + e.message);
-        btn.disabled = false;
-        btn.textContent = 'Open Journal';
+        alert('Copy failed: ' + e.message);
     }
+};
+
+document.getElementById('open-btn').onclick = () => {
+    window.location.href = shortcutUrl;
 };
 </script>
 {{end}}

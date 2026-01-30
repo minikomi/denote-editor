@@ -1,0 +1,2706 @@
+(function() {
+    const titleInput = document.getElementById('title');
+    const tagsInput = document.getElementById('tags');
+    const dateDisplay = document.getElementById('date-display');
+    const tagsDropdown = document.getElementById('tags-dropdown');
+    
+    // Track current date value
+    let currentDateStr = dateDisplay.dataset.date;
+    const editor = document.getElementById('editor');
+    const gutter = document.getElementById('gutter');
+    const status = document.getElementById('status');
+    const noteId = DENOTE_CONFIG.noteId;
+    
+    // Custom undo/redo stack
+    const undoStack = [];
+    const redoStack = [];
+    const MAX_UNDO_STACK = 100;
+    let lastSavedState = null;
+    
+    function pushUndo(state) {
+        if (state === lastSavedState) return; // Don't push duplicate states
+        undoStack.push(state);
+        if (undoStack.length > MAX_UNDO_STACK) {
+            undoStack.shift();
+        }
+        redoStack.length = 0; // Clear redo stack on new change
+        lastSavedState = state;
+    }
+    
+    function performUndo() {
+        if (undoStack.length === 0) return;
+        const currentState = getPlainText();
+        redoStack.push(currentState);
+        const prevState = undoStack.pop();
+        lastSavedState = prevState;
+        renderContent(prevState);
+        scheduleSave();
+    }
+    
+    function performRedo() {
+        if (redoStack.length === 0) return;
+        const currentState = getPlainText();
+        undoStack.push(currentState);
+        const nextState = redoStack.pop();
+        lastSavedState = nextState;
+        renderContent(nextState);
+        scheduleSave();
+    }
+    
+    // Save state before changes (call this before modifying content)
+    let lastUndoTime = 0;
+    let lastUndoContent = null;
+    const UNDO_DEBOUNCE_MS = 50; // Debounce for programmatic changes
+    const UNDO_TYPING_PAUSE_MS = 500; // Save after pause in typing
+    let typingUndoTimer = null;
+    
+    function saveUndoState() {
+        const now = Date.now();
+        if (now - lastUndoTime < UNDO_DEBOUNCE_MS) return;
+        const content = getPlainText();
+        if (content === lastUndoContent) return; // Don't save duplicate
+        lastUndoTime = now;
+        lastUndoContent = content;
+        pushUndo(content);
+    }
+    
+    // Save undo state after typing pause
+    function scheduleTypingUndo() {
+        if (typingUndoTimer) clearTimeout(typingUndoTimer);
+        typingUndoTimer = setTimeout(() => {
+            saveUndoState();
+            typingUndoTimer = null;
+        }, UNDO_TYPING_PAUSE_MS);
+    }
+    
+    // Gutter touch handling - prevent focus loss on mobile
+    let touchedFoldToggle = null;
+    gutter.addEventListener('mousedown', (e) => {
+        if (e.target.closest('.fold-toggle')) {
+            e.preventDefault();
+        }
+    });
+    gutter.addEventListener('touchstart', (e) => {
+        const toggle = e.target.closest('.fold-toggle');
+        if (toggle) {
+            e.preventDefault();
+            touchedFoldToggle = toggle;
+        }
+    }, { passive: false });
+    gutter.addEventListener('touchend', (e) => {
+        if (touchedFoldToggle) {
+            e.preventDefault();
+            handleFoldToggle(touchedFoldToggle);
+            touchedFoldToggle = null;
+        }
+    }, { passive: false });
+    gutter.addEventListener('click', (e) => {
+        const toggle = e.target.closest('.fold-toggle');
+        if (toggle) {
+            handleFoldToggle(toggle);
+        }
+    });
+    
+    function handleFoldToggle(toggle) {
+        const lineIndex = toggle.dataset.lineIndex;
+        const line = editor.querySelector(`.line[data-line-index="${lineIndex}"]`);
+        if (line && line.classList.contains('header')) {
+            toggleFold(line);
+        }
+    }
+    
+    // All available tags for autocomplete
+    let allTags = [];
+    fetch('/api/tags')
+        .then(r => r.json())
+        .then(tags => { allTags = tags || []; });
+    
+    let saveTimeout = null;
+    let isDirty = false;
+    
+    // Initialize content
+    const initialContent = DENOTE_CONFIG.initialContent;
+    renderContent(initialContent);
+    
+    // Track cursor position for table controls
+    let lastTableBounds = null;
+    
+    // Also update on focus and click
+    editor.addEventListener('focus', () => updateTableControls(), true);
+    editor.addEventListener('click', () => updateTableControls());
+    
+    document.addEventListener('selectionchange', () => {
+        if (document.activeElement === editor || editor.contains(document.activeElement)) {
+            updateTableControls();
+            
+            // Track when we leave a table to auto-align
+            const currentLine = getCurrentLine();
+            if (currentLine && currentLine.classList.contains('table-row')) {
+                const text = getPlainText();
+                const lines = text.split('\n');
+                const lineIndex = parseInt(currentLine.dataset.lineIndex);
+                lastTableBounds = findTableBounds(lines, lineIndex);
+            } else if (lastTableBounds) {
+                // Left the table - align it
+                const text = getPlainText();
+                const lines = text.split('\n');
+                // Verify bounds are still valid
+                if (lastTableBounds.start < lines.length && isTableRow(lines[lastTableBounds.start])) {
+                    const bounds = findTableBounds(lines, lastTableBounds.start);
+                    if (bounds) {
+                        const aligned = realignTable(lines, bounds.start, bounds.end);
+                        const newText = aligned.join('\n');
+                        if (newText !== text) {
+                            // Save cursor position
+                            const cursorLine = getCurrentLine();
+                            const cursorLineIdx = cursorLine ? parseInt(cursorLine.dataset.lineIndex) : 0;
+                            
+                            renderContent(newText);
+                            scheduleSave();
+                            
+                            // Restore cursor
+                            setTimeout(() => {
+                                const newCursorLine = editor.querySelector(`[data-line-index="${cursorLineIdx}"]`);
+                                if (newCursorLine) {
+                                    newCursorLine.focus();
+                                }
+                            }, 0);
+                        }
+                    }
+                }
+                lastTableBounds = null;
+            }
+        }
+    });
+    
+    // Focus at end if requested (e.g., from quick journal)
+    if (new URLSearchParams(window.location.search).get('focus') === 'end') {
+        // Use setTimeout to ensure DOM is ready and help with mobile keyboard
+        setTimeout(() => {
+            const lines = editor.querySelectorAll('.line');
+            if (lines.length > 0) {
+                const lastLine = lines[lines.length - 1];
+                
+                // Focus editor first (important for mobile)
+                editor.focus();
+                
+                // Then set cursor position
+                const range = document.createRange();
+                const sel = window.getSelection();
+                range.selectNodeContents(lastLine);
+                range.collapse(false); // collapse to end
+                sel.removeAllRanges();
+                sel.addRange(range);
+                
+                lastLine.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                
+                // Trigger click to help mobile keyboard appear
+                editor.click();
+            }
+        }, 100);
+    }
+    
+    function setStatus(state) {
+        status.className = 'editor-status';
+        if (state === 'dirty') status.classList.add('dirty');
+        else if (state === 'saving') status.classList.add('saving');
+        else if (state === 'saved') status.classList.add('saved');
+        // Clear saved indicator after delay
+        if (state === 'saved') {
+            setTimeout(() => {
+                if (status.classList.contains('saved')) {
+                    status.className = 'editor-status';
+                }
+            }, 2000);
+        }
+    }
+    
+    function getPlainText() {
+        // Convert editor content back to plain text
+        const lines = [];
+        
+        for (const child of editor.children) {
+            if (child.classList.contains('line')) {
+                // Regular line (including table rows)
+                let lineText = '';
+                child.childNodes.forEach(node => {
+                    if (node.nodeType === Node.TEXT_NODE) {
+                        lineText += node.textContent;
+                    } else if (node.classList && node.classList.contains('org-link')) {
+                        // Reconstruct org-mode link format
+                        const url = node.dataset.url || '';
+                        const desc = node.textContent || '';
+                        lineText += `[[${url}][${desc}]]`;
+                    }
+                });
+                lines.push(lineText);
+            } else if (child.classList.contains('table-controls-bar')) {
+                // Skip table controls bar
+                continue;
+            }
+        }
+        
+        return lines.join('\n');
+    }
+    
+    // Check if a line is a table row
+    function isTableRow(line) {
+        return /^\s*\|.*\|\s*$/.test(line);
+    }
+    
+    // Check if a line is a table separator
+    function isTableSeparator(line) {
+        return /^\s*\|[-+]+\|\s*$/.test(line);
+    }
+    
+    // Parse table cells from a line
+    function parseTableCells(line) {
+        const inner = line.trim().slice(1, -1); // Remove leading/trailing |
+        return inner.split('|').map(c => c.trim());
+    }
+    
+    // Generate org-mode table line from cells
+    function generateTableLine(cells, colWidths) {
+        return '| ' + cells.map((c, i) => (c || '').padEnd(colWidths[i] || 3)).join(' | ') + ' |';
+    }
+    
+    // Generate separator line
+    function generateSeparatorLine(colWidths) {
+        return '|' + colWidths.map(w => '-'.repeat(w + 2)).join('+') + '|';
+    }
+    
+    // Find table bounds around a line index
+    function findTableBounds(lines, lineIndex) {
+        if (!isTableRow(lines[lineIndex])) return null;
+        
+        let start = lineIndex;
+        let end = lineIndex;
+        
+        // Find start
+        while (start > 0 && isTableRow(lines[start - 1])) {
+            start--;
+        }
+        
+        // Find end
+        while (end < lines.length - 1 && isTableRow(lines[end + 1])) {
+            end++;
+        }
+        
+        return { start, end };
+    }
+    
+    // Realign a table (recalculate column widths and reformat)
+    function realignTable(lines, tableStart, tableEnd) {
+        const tableLines = lines.slice(tableStart, tableEnd + 1);
+        
+        // Find separator line index (if any)
+        let sepIdx = -1;
+        tableLines.forEach((line, i) => {
+            if (isTableSeparator(line) && sepIdx === -1) sepIdx = i;
+        });
+        
+        // Parse all data rows (non-separator)
+        const dataRows = [];
+        tableLines.forEach((line, i) => {
+            if (!isTableSeparator(line)) {
+                dataRows.push({ idx: i, cells: parseTableCells(line) });
+            }
+        });
+        
+        if (dataRows.length === 0) return lines;
+        
+        // Calculate column count and widths
+        const colCount = Math.max(...dataRows.map(r => r.cells.length));
+        const colWidths = [];
+        for (let c = 0; c < colCount; c++) {
+            let maxWidth = 3;
+            dataRows.forEach(row => {
+                const cell = row.cells[c] || '';
+                maxWidth = Math.max(maxWidth, cell.length);
+            });
+            colWidths.push(maxWidth);
+        }
+        
+        // Rebuild table lines
+        const newTableLines = [];
+        let dataRowIdx = 0;
+        tableLines.forEach((line, i) => {
+            if (isTableSeparator(line)) {
+                newTableLines.push(generateSeparatorLine(colWidths));
+            } else {
+                const row = dataRows[dataRowIdx++];
+                // Pad cells array to colCount
+                while (row.cells.length < colCount) row.cells.push('');
+                newTableLines.push(generateTableLine(row.cells, colWidths));
+            }
+        });
+        
+        // Replace in lines array
+        const result = [...lines];
+        for (let i = 0; i < newTableLines.length; i++) {
+            result[tableStart + i] = newTableLines[i];
+        }
+        
+        return result;
+    }
+    
+    // Save and restore scroll position
+    function saveScrollPosition() {
+        return window.scrollY;
+    }
+    
+    function restoreScrollPosition(scrollY) {
+        window.scrollTo(0, scrollY);
+    }
+    
+    // Add a row to table at cursor position
+    function addTableRowAtCursor() {
+        saveUndoState();
+        const scrollY = saveScrollPosition();
+        const text = getPlainText();
+        const lines = text.split('\n');
+        const currentLine = getCurrentLine();
+        if (!currentLine) return;
+        
+        const lineIndex = parseInt(currentLine.dataset.lineIndex);
+        const bounds = findTableBounds(lines, lineIndex);
+        if (!bounds) return;
+        
+        // Parse current row to get column count
+        const cells = parseTableCells(lines[lineIndex]);
+        const colCount = cells.length;
+        
+        // Create empty row
+        const emptyRow = '| ' + Array(colCount).fill('   ').join(' | ') + ' |';
+        
+        // Insert after current line
+        lines.splice(lineIndex + 1, 0, emptyRow);
+        
+        // Realign table
+        const newBounds = findTableBounds(lines, lineIndex);
+        const aligned = realignTable(lines, newBounds.start, newBounds.end);
+        
+        renderContent(aligned.join('\n'));
+        scheduleSave();
+        restoreScrollPosition(scrollY);
+        
+        // Focus new row
+        setTimeout(() => {
+            const newLine = editor.querySelector(`[data-line-index="${lineIndex + 1}"]`);
+            if (newLine) {
+                newLine.focus();
+                // Place cursor at first cell content
+                const range = document.createRange();
+                const sel = window.getSelection();
+                const textNode = newLine.firstChild;
+                if (textNode) {
+                    range.setStart(textNode, 2); // After "| "
+                    range.collapse(true);
+                    sel.removeAllRanges();
+                    sel.addRange(range);
+                }
+            }
+        }, 0);
+    }
+    
+    // Add a column to table at cursor position
+    function addTableColAtCursor() {
+        saveUndoState();
+        const scrollY = saveScrollPosition();
+        const text = getPlainText();
+        const lines = text.split('\n');
+        const currentLine = getCurrentLine();
+        if (!currentLine) return;
+        
+        const lineIndex = parseInt(currentLine.dataset.lineIndex);
+        const bounds = findTableBounds(lines, lineIndex);
+        if (!bounds) return;
+        
+        // Add empty cell to each row
+        for (let i = bounds.start; i <= bounds.end; i++) {
+            const line = lines[i];
+            if (isTableSeparator(line)) {
+                // Add separator cell
+                lines[i] = line.slice(0, -1) + '+-----' + '|';
+            } else {
+                // Add empty cell before final |
+                lines[i] = line.slice(0, -1) + ' |     |';
+            }
+        }
+        
+        // Realign table
+        const aligned = realignTable(lines, bounds.start, bounds.end);
+        
+        renderContent(aligned.join('\n'));
+        scheduleSave();
+        restoreScrollPosition(scrollY);
+    }
+    
+    // Delete current row from table
+    function deleteTableRowAtCursor() {
+        saveUndoState();
+        const scrollY = saveScrollPosition();
+        const text = getPlainText();
+        const lines = text.split('\n');
+        const currentLine = getCurrentLine();
+        if (!currentLine) return;
+        
+        const lineIndex = parseInt(currentLine.dataset.lineIndex);
+        const bounds = findTableBounds(lines, lineIndex);
+        if (!bounds) return;
+        
+        // Count data rows (non-separator)
+        let dataRowCount = 0;
+        for (let i = bounds.start; i <= bounds.end; i++) {
+            if (!isTableSeparator(lines[i])) dataRowCount++;
+        }
+        
+        // Don't delete if only one data row left
+        if (dataRowCount <= 1 && !isTableSeparator(lines[lineIndex])) return;
+        
+        // Remove current line
+        lines.splice(lineIndex, 1);
+        
+        // Check if table still exists and realign
+        if (lineIndex <= lines.length && isTableRow(lines[Math.min(lineIndex, lines.length - 1)])) {
+            const newBounds = findTableBounds(lines, Math.min(lineIndex, lines.length - 1));
+            if (newBounds) {
+                const aligned = realignTable(lines, newBounds.start, newBounds.end);
+                renderContent(aligned.join('\n'));
+                scheduleSave();
+                restoreScrollPosition(scrollY);
+                return;
+            }
+        }
+        
+        renderContent(lines.join('\n'));
+        scheduleSave();
+        restoreScrollPosition(scrollY);
+    }
+    
+    // Delete last column from table
+    function deleteTableColAtCursor() {
+        saveUndoState();
+        const scrollY = saveScrollPosition();
+        const text = getPlainText();
+        const lines = text.split('\n');
+        const currentLine = getCurrentLine();
+        if (!currentLine) return;
+        
+        const lineIndex = parseInt(currentLine.dataset.lineIndex);
+        const bounds = findTableBounds(lines, lineIndex);
+        if (!bounds) return;
+        
+        // Check column count
+        const firstDataRow = lines.slice(bounds.start, bounds.end + 1).find(l => !isTableSeparator(l));
+        if (!firstDataRow) return;
+        const colCount = parseTableCells(firstDataRow).length;
+        if (colCount <= 1) return;
+        
+        // Remove last cell from each row
+        for (let i = bounds.start; i <= bounds.end; i++) {
+            const line = lines[i];
+            if (isTableSeparator(line)) {
+                // Remove last separator segment
+                const parts = line.split(/[+|]/).filter(p => p);
+                parts.pop();
+                lines[i] = '|' + parts.map(p => p).join('+') + '|';
+            } else {
+                // Remove last cell
+                const cells = parseTableCells(line);
+                cells.pop();
+                lines[i] = '| ' + cells.join(' | ') + ' |';
+            }
+        }
+        
+        // Realign table
+        const aligned = realignTable(lines, bounds.start, bounds.end);
+        
+        renderContent(aligned.join('\n'));
+        scheduleSave();
+        restoreScrollPosition(scrollY);
+    }
+    
+    // Create/update table controls bar
+    let tableControlsBar = null;
+    
+    function createTableControlsBar() {
+        if (tableControlsBar) return tableControlsBar;
+        
+        tableControlsBar = document.createElement('div');
+        tableControlsBar.className = 'table-controls-bar';
+        tableControlsBar.innerHTML = `
+            <span class="table-label">Table:</span>
+            <button type="button" class="table-btn" data-table-action="add-row">+ Row</button>
+            <button type="button" class="table-btn" data-table-action="add-col">+ Col</button>
+            <button type="button" class="table-btn danger" data-table-action="del-row">− Row</button>
+            <button type="button" class="table-btn danger" data-table-action="del-col">− Col</button>
+            <button type="button" class="table-btn" data-table-action="align">Align</button>
+        `;
+        
+        tableControlsBar.addEventListener('mousedown', (e) => {
+            e.preventDefault(); // Prevent focus loss
+        });
+        
+        tableControlsBar.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-table-action]');
+            if (!btn) return;
+            
+            const action = btn.dataset.tableAction;
+            switch (action) {
+                case 'add-row': addTableRowAtCursor(); break;
+                case 'add-col': addTableColAtCursor(); break;
+                case 'del-row': deleteTableRowAtCursor(); break;
+                case 'del-col': deleteTableColAtCursor(); break;
+                case 'align': alignTableAtCursor(); break;
+            }
+        });
+        
+        return tableControlsBar;
+    }
+    
+    function alignTableAtCursor() {
+        const scrollY = saveScrollPosition();
+        const text = getPlainText();
+        const lines = text.split('\n');
+        const currentLine = getCurrentLine();
+        if (!currentLine) return;
+        
+        const lineIndex = parseInt(currentLine.dataset.lineIndex);
+        const bounds = findTableBounds(lines, lineIndex);
+        if (!bounds) return;
+        
+        saveUndoState();
+        const aligned = realignTable(lines, bounds.start, bounds.end);
+        renderContent(aligned.join('\n'));
+        scheduleSave();
+        restoreScrollPosition(scrollY);
+    }
+    
+    function updateTableControls() {
+        const currentLine = getCurrentLine();
+        const bar = createTableControlsBar();
+        
+        if (currentLine && currentLine.classList.contains('table-row')) {
+            // Show controls bar before the table
+            const text = getPlainText();
+            const lines = text.split('\n');
+            const lineIndex = parseInt(currentLine.dataset.lineIndex);
+            const bounds = findTableBounds(lines, lineIndex);
+            
+            if (bounds) {
+                const firstTableLine = editor.querySelector(`[data-line-index="${bounds.start}"]`);
+                if (firstTableLine) {
+                    // Always insert bar before first table line (it will be a no-op if already there)
+                    firstTableLine.before(bar);
+                    bar.classList.add('visible');
+                }
+            }
+        } else {
+            bar.classList.remove('visible');
+        }
+    }
+    
+    function renderContent(text) {
+        // Save folded state before re-render
+        const foldedHeaders = new Map();
+        document.querySelectorAll('.line.header.folded').forEach(h => {
+            // Use the header text as key (more reliable than index which may shift)
+            foldedHeaders.set(h.textContent.trim(), true);
+        });
+        
+        const lines = text.split('\n');
+        editor.innerHTML = '';
+        
+        let i = 0;
+        
+        // Find table bounds for styling
+        const tableBounds = [];
+        let inTable = false;
+        let tableStart = -1;
+        for (let j = 0; j < lines.length; j++) {
+            if (isTableRow(lines[j])) {
+                if (!inTable) {
+                    inTable = true;
+                    tableStart = j;
+                }
+            } else {
+                if (inTable) {
+                    tableBounds.push({ start: tableStart, end: j - 1 });
+                    inTable = false;
+                }
+            }
+        }
+        if (inTable) {
+            tableBounds.push({ start: tableStart, end: lines.length - 1 });
+        }
+        
+        // Find separator indices within each table
+        const separatorIndices = new Set();
+        const headerRowIndices = new Set();
+        tableBounds.forEach(bounds => {
+            let foundSep = false;
+            for (let j = bounds.start; j <= bounds.end; j++) {
+                if (isTableSeparator(lines[j])) {
+                    separatorIndices.add(j);
+                    foundSep = true;
+                } else if (!foundSep) {
+                    headerRowIndices.add(j);
+                }
+            }
+        });
+        
+        while (i < lines.length) {
+            const lineText = lines[i];
+            const div = document.createElement('div');
+            div.className = 'line';
+            div.dataset.lineIndex = i;
+            
+            // Detect line type
+            const headerMatch = lineText.match(/^(\*+)\s/);
+            const listMatch = lineText.match(/^(\s*)[-+]\s/);
+            const imageMatch = lineText.match(/\[\[file:(images\/[^\]]+\.(jpg|jpeg|png|gif|webp))\]\]/i);
+            const isTableRowLine = isTableRow(lineText);
+            
+            let isMovable = false;
+            
+            // Table row styling
+            if (isTableRowLine) {
+                div.classList.add('table-row');
+                if (separatorIndices.has(i)) {
+                    div.classList.add('table-separator');
+                }
+                if (headerRowIndices.has(i)) {
+                    div.classList.add('table-header');
+                }
+            }
+            
+            if (headerMatch) {
+                div.classList.add('header', 'h' + Math.min(headerMatch[1].length, 3));
+                div.dataset.level = headerMatch[1].length;
+                div.dataset.blockType = 'header';
+                isMovable = true;
+            } else if (listMatch) {
+                div.dataset.blockType = 'list';
+                div.dataset.indent = listMatch[1].length;
+                isMovable = true;
+            } else if (imageMatch) {
+                div.classList.add('image-line');
+                div.dataset.blockType = 'image';
+                div.dataset.imagePath = imageMatch[1];
+                isMovable = true;
+            }
+            
+            // Mark movable blocks
+            if (isMovable) {
+                div.classList.add('movable');
+            }
+            
+            // Add text content, rendering links specially
+            renderLineContent(div, lineText);
+            
+            // Add image preview (non-editable)
+            if (imageMatch) {
+                const imgContainer = document.createElement('div');
+                imgContainer.className = 'image-preview-container';
+                imgContainer.contentEditable = 'false';
+                
+                const img = document.createElement('img');
+                img.className = 'image-preview';
+                img.src = '/' + imageMatch[1];
+                img.alt = 'Image preview';
+                img.onload = () => updateGutter(); // Update gutter when image loads
+                imgContainer.appendChild(img);
+                
+                const deleteBtn = document.createElement('button');
+                deleteBtn.className = 'image-delete';
+                deleteBtn.innerHTML = '✕';
+                deleteBtn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); deleteLine(i); };
+                imgContainer.appendChild(deleteBtn);
+                
+                div.appendChild(imgContainer);
+            }
+            
+            editor.appendChild(div);
+            i++;
+        }
+        
+        // Ensure at least one line
+        if (editor.children.length === 0) {
+            const div = document.createElement('div');
+            div.className = 'line';
+            div.dataset.lineIndex = '0';
+            div.appendChild(document.createElement('br'));
+            editor.appendChild(div);
+        }
+        
+        // Restore folded state
+        if (foldedHeaders.size > 0) {
+            document.querySelectorAll('.line.header').forEach(h => {
+                if (foldedHeaders.has(h.textContent.trim())) {
+                    h.classList.add('folded');
+                    // Hide children until next header of same or higher level
+                    const level = parseInt(h.dataset.level);
+                    let next = h.nextElementSibling;
+                    while (next) {
+                        if (next.classList.contains('header')) {
+                            const nextLevel = parseInt(next.dataset.level);
+                            if (nextLevel <= level) break;
+                        }
+                        next.style.display = 'none';
+                        next = next.nextElementSibling;
+                    }
+                }
+            });
+        }
+        
+        updateGutter();
+        updateMoveButtons();
+    }
+    
+    // Render line content with link parsing
+    function renderLineContent(container, text) {
+        // Regex to match org-mode links: [[url][description]] or [[url]]
+        const linkRegex = /\[\[([^\]]+)\](?:\[([^\]]+)\])?\]/g;
+        let lastIndex = 0;
+        let match;
+        
+        while ((match = linkRegex.exec(text)) !== null) {
+            // Add text before the link
+            if (match.index > lastIndex) {
+                container.appendChild(document.createTextNode(text.substring(lastIndex, match.index)));
+            }
+            
+            const url = match[1];
+            const description = match[2] || url;
+            
+            // Check if this is an image link (already handled separately)
+            if (/^file:images\/.*\.(jpg|jpeg|png|gif|webp)$/i.test(url)) {
+                // Keep as raw text for image handling
+                container.appendChild(document.createTextNode(match[0]));
+            } else {
+                // Create clickable link element
+                const linkSpan = document.createElement('span');
+                linkSpan.className = 'org-link';
+                linkSpan.textContent = description;
+                linkSpan.dataset.url = url;
+                linkSpan.contentEditable = 'false';
+                linkSpan.onclick = (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    openLinkModal(url, description, linkSpan);
+                };
+                container.appendChild(linkSpan);
+            }
+            
+            lastIndex = match.index + match[0].length;
+        }
+        
+        // Add remaining text after last link
+        if (lastIndex < text.length) {
+            container.appendChild(document.createTextNode(text.substring(lastIndex)));
+        }
+        
+        // If no content was added, add empty text node
+        if (container.childNodes.length === 0 || (container.childNodes.length === 1 && container.firstChild.textContent === '')) {
+            if (container.childNodes.length === 0) {
+                container.appendChild(document.createTextNode(''));
+            }
+        }
+    }
+    
+    function deleteLine(index) {
+        const text = getPlainText();
+        const lines = text.split('\n');
+        lines.splice(index, 1);
+        renderContent(lines.join('\n'));
+        scheduleSave();
+    }
+    
+    function moveBlock(index, direction) {
+        const text = getPlainText();
+        const lines = text.split('\n');
+        const line = lines[index];
+        let newIndex = index; // Track where the block ends up
+        
+        // Determine block type and constraints
+        const headerMatch = line.match(/^(\*+)\s/);
+        const listMatch = line.match(/^(\s*)[-+]\s/);
+        
+        if (headerMatch) {
+            // Moving a header - include its content until next same-or-higher level header
+            const level = headerMatch[1].length;
+            let endIndex = index + 1;
+            while (endIndex < lines.length) {
+                const nextHeader = lines[endIndex].match(/^(\*+)\s/);
+                if (nextHeader && nextHeader[1].length <= level) break;
+                endIndex++;
+            }
+            
+            // Find valid move targets
+            if (direction === -1) {
+                // Move up - find previous header of same level
+                let targetIndex = index - 1;
+                while (targetIndex >= 0) {
+                    const prevHeader = lines[targetIndex].match(/^(\*+)\s/);
+                    if (prevHeader && prevHeader[1].length === level) {
+                        // Move block before this header
+                        const block = lines.splice(index, endIndex - index);
+                        lines.splice(targetIndex, 0, ...block);
+                        newIndex = targetIndex;
+                        break;
+                    } else if (prevHeader && prevHeader[1].length < level) {
+                        // Can't escape parent
+                        break;
+                    }
+                    targetIndex--;
+                }
+            } else {
+                // Move down - find next header of same level after our block
+                let targetIndex = endIndex;
+                while (targetIndex < lines.length) {
+                    const nextHeader = lines[targetIndex].match(/^(\*+)\s/);
+                    if (nextHeader && nextHeader[1].length === level) {
+                        // Find end of that header's block
+                        let nextEnd = targetIndex + 1;
+                        while (nextEnd < lines.length) {
+                            const h = lines[nextEnd].match(/^(\*+)\s/);
+                            if (h && h[1].length <= level) break;
+                            nextEnd++;
+                        }
+                        // Move our block after that block
+                        const block = lines.splice(index, endIndex - index);
+                        const insertAt = nextEnd - block.length;
+                        lines.splice(insertAt, 0, ...block);
+                        newIndex = insertAt;
+                        break;
+                    } else if (nextHeader && nextHeader[1].length < level) {
+                        // Can't escape parent
+                        break;
+                    }
+                    targetIndex++;
+                }
+            }
+        } else if (listMatch) {
+            // Moving a list item with its children (deeper indented items)
+            const indent = listMatch[1].length;
+            
+            // Find end of this list item's block (includes children)
+            let endIndex = index + 1;
+            while (endIndex < lines.length) {
+                const nextLine = lines[endIndex];
+                const nextList = nextLine.match(/^(\s*)[-+]\s/);
+                // Stop if we hit a line at same or lower indent, or non-list
+                if (!nextList || nextList[1].length <= indent) break;
+                endIndex++;
+            }
+            
+            if (direction === -1) {
+                // Move up - find previous sibling at same indent
+                let targetIndex = index - 1;
+                while (targetIndex >= 0) {
+                    const prevLine = lines[targetIndex];
+                    const prevList = prevLine.match(/^(\s*)[-+]\s/);
+                    if (!prevList || prevList[1].length < indent) break; // hit parent or non-list
+                    if (prevList[1].length === indent) {
+                        // Found sibling - move our block before it
+                        const block = lines.splice(index, endIndex - index);
+                        lines.splice(targetIndex, 0, ...block);
+                        newIndex = targetIndex;
+                        break;
+                    }
+                    targetIndex--;
+                }
+            } else {
+                // Move down - find next sibling at same indent after our block
+                let targetIndex = endIndex;
+                while (targetIndex < lines.length) {
+                    const nextLine = lines[targetIndex];
+                    const nextList = nextLine.match(/^(\s*)[-+]\s/);
+                    if (!nextList || nextList[1].length < indent) break; // hit parent or non-list
+                    if (nextList[1].length === indent) {
+                        // Found sibling - find end of its block
+                        let nextEnd = targetIndex + 1;
+                        while (nextEnd < lines.length) {
+                            const l = lines[nextEnd];
+                            const m = l.match(/^(\s*)[-+]\s/);
+                            if (!m || m[1].length <= indent) break;
+                            nextEnd++;
+                        }
+                        // Move our block after that sibling's block
+                        const block = lines.splice(index, endIndex - index);
+                        const insertAt = nextEnd - block.length;
+                        lines.splice(insertAt, 0, ...block);
+                        newIndex = insertAt;
+                        break;
+                    }
+                    targetIndex++;
+                }
+            }
+        } else {
+            // Image or other movable - simple swap if adjacent is compatible
+            if (direction === -1 && index > 0) {
+                [lines[index], lines[index - 1]] = [lines[index - 1], lines[index]];
+                newIndex = index - 1;
+            } else if (direction === 1 && index < lines.length - 1) {
+                [lines[index], lines[index + 1]] = [lines[index + 1], lines[index]];
+                newIndex = index + 1;
+            }
+        }
+        
+        renderContent(lines.join('\n'));
+        scheduleSave();
+        
+        // Focus the moved line at end of text
+        setTimeout(() => {
+            const movedLine = editor.querySelector(`[data-line-index="${newIndex}"]`);
+            if (movedLine) {
+                movedLine.focus();
+                // Place cursor at end of line
+                const range = document.createRange();
+                const sel = window.getSelection();
+                const textNode = movedLine.firstChild;
+                if (textNode && textNode.nodeType === Node.TEXT_NODE) {
+                    range.setStart(textNode, textNode.textContent.length);
+                    range.collapse(true);
+                    sel.removeAllRanges();
+                    sel.addRange(range);
+                }
+            }
+        }, 0);
+    }
+    
+    function updateMoveButtons() {
+        // Disable buttons that can't move
+        const lines = Array.from(editor.querySelectorAll('.line'));
+        lines.forEach((line, i) => {
+            const upBtn = line.querySelector('.move-up');
+            const downBtn = line.querySelector('.move-down');
+            if (!upBtn || !downBtn) return;
+            
+            const blockType = line.dataset.blockType;
+            
+            if (blockType === 'header') {
+                const level = parseInt(line.dataset.level);
+                // Check if can move up
+                let canMoveUp = false;
+                for (let j = i - 1; j >= 0; j--) {
+                    const prev = lines[j];
+                    if (prev.dataset.blockType === 'header') {
+                        const prevLevel = parseInt(prev.dataset.level);
+                        if (prevLevel === level) { canMoveUp = true; break; }
+                        if (prevLevel < level) break;
+                    }
+                }
+                upBtn.disabled = !canMoveUp;
+                
+                // Check if can move down (simplified)
+                let canMoveDown = false;
+                let afterBlock = false;
+                for (let j = i + 1; j < lines.length; j++) {
+                    const next = lines[j];
+                    if (next.dataset.blockType === 'header') {
+                        const nextLevel = parseInt(next.dataset.level);
+                        if (nextLevel <= level) afterBlock = true;
+                        if (afterBlock && nextLevel === level) { canMoveDown = true; break; }
+                        if (nextLevel < level) break;
+                    }
+                }
+                downBtn.disabled = !canMoveDown;
+            } else if (blockType === 'list') {
+                const indent = parseInt(line.dataset.indent || '0');
+                const prevLine = lines[i - 1];
+                const nextLine = lines[i + 1];
+                upBtn.disabled = !prevLine || prevLine.dataset.blockType !== 'list' || parseInt(prevLine.dataset.indent || '0') !== indent;
+                downBtn.disabled = !nextLine || nextLine.dataset.blockType !== 'list' || parseInt(nextLine.dataset.indent || '0') !== indent;
+            }
+        });
+    }
+    
+    function updateGutter() {
+        gutter.innerHTML = '';
+        const editorRect = editor.getBoundingClientRect();
+        
+        // Only add fold toggles for headers (move controls are now in toolbar)
+        editor.querySelectorAll('.line.header').forEach((line) => {
+            const lineRect = line.getBoundingClientRect();
+            const toggle = document.createElement('div');
+            toggle.className = 'fold-toggle' + (line.classList.contains('folded') ? ' folded' : '');
+            toggle.textContent = line.classList.contains('folded') ? '▸' : '▾';
+            toggle.style.top = (lineRect.top - editorRect.top) + 'px';
+            toggle.dataset.lineIndex = line.dataset.lineIndex;
+            gutter.appendChild(toggle);
+        });
+        
+        // Match gutter height to editor scroll height
+        gutter.style.height = editor.scrollHeight + 'px';
+    }
+    
+    // Cycle fold state: 0 = top level folded, 1 = top open + second level folded, 2 = all open
+    let foldCycleState = 2; // Start with all open
+    
+    function cycleFoldState() {
+        foldCycleState = (foldCycleState + 1) % 3;
+        
+        const headers = editor.querySelectorAll('.line.header');
+        if (headers.length === 0) return;
+        
+        // Find the minimum and second-minimum header levels in the document
+        const levels = new Set();
+        headers.forEach(h => levels.add(parseInt(h.dataset.level)));
+        const sortedLevels = Array.from(levels).sort((a, b) => a - b);
+        const topLevel = sortedLevels[0];
+        const secondLevel = sortedLevels[1] || topLevel;
+        
+        // First unfold everything
+        headers.forEach(h => {
+            h.classList.remove('folded');
+        });
+        editor.querySelectorAll('.line').forEach(line => {
+            line.style.display = '';
+        });
+        
+        if (foldCycleState === 0) {
+            // Fold all top-level headers
+            headers.forEach(h => {
+                if (parseInt(h.dataset.level) === topLevel) {
+                    foldHeader(h);
+                }
+            });
+        } else if (foldCycleState === 1) {
+            // Fold all second-level headers (top level open)
+            headers.forEach(h => {
+                if (parseInt(h.dataset.level) === secondLevel) {
+                    foldHeader(h);
+                }
+            });
+        }
+        // foldCycleState === 2: all open (already done above)
+        
+        updateGutter();
+    }
+    
+    function foldHeader(headerLine) {
+        const level = parseInt(headerLine.dataset.level);
+        headerLine.classList.add('folded');
+        
+        let next = headerLine.nextElementSibling;
+        while (next) {
+            if (next.classList.contains('header')) {
+                const nextLevel = parseInt(next.dataset.level);
+                if (nextLevel <= level) break;
+            }
+            next.style.display = 'none';
+            next = next.nextElementSibling;
+        }
+    }
+    
+    function toggleFold(headerLine) {
+        const level = parseInt(headerLine.dataset.level);
+        const isFolded = headerLine.classList.contains('folded');
+        
+        if (isFolded) {
+            // Unfold
+            headerLine.classList.remove('folded');
+            
+            // Show lines until next header of same or higher level
+            // But respect nested folded headers - don't show their children
+            let next = headerLine.nextElementSibling;
+            let skipUntilLevel = null; // If set, skip lines until we see a header at this level or higher
+            
+            while (next) {
+                if (next.classList.contains('header')) {
+                    const nextLevel = parseInt(next.dataset.level);
+                    if (nextLevel <= level) break;
+                    
+                    // Check if we should stop skipping
+                    if (skipUntilLevel !== null && nextLevel <= skipUntilLevel) {
+                        skipUntilLevel = null;
+                    }
+                    
+                    // Show this header
+                    if (skipUntilLevel === null) {
+                        next.style.display = '';
+                        // If this header is folded, skip its children
+                        if (next.classList.contains('folded')) {
+                            skipUntilLevel = nextLevel;
+                        }
+                    }
+                } else {
+                    // Non-header line - show only if not skipping
+                    if (skipUntilLevel === null) {
+                        next.style.display = '';
+                    }
+                }
+                next = next.nextElementSibling;
+            }
+        } else {
+            // Fold
+            headerLine.classList.add('folded');
+            
+            // Hide lines until next header of same or higher level
+            let next = headerLine.nextElementSibling;
+            while (next) {
+                if (next.classList.contains('header')) {
+                    const nextLevel = parseInt(next.dataset.level);
+                    if (nextLevel <= level) break;
+                }
+                next.style.display = 'none';
+                next = next.nextElementSibling;
+            }
+        }
+        
+        updateGutter();
+    }
+    
+    async function save() {
+        if (!isDirty) return;
+        
+        setStatus('saving');
+        
+        try {
+            const resp = await fetch(`/note/${noteId}/save`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    title: titleInput.value,
+                    tags: tagsInput.value,
+                    date: currentDateStr,
+                    body: getPlainText()
+                })
+            });
+            
+            if (resp.ok) {
+                isDirty = false;
+                setStatus('saved');
+            } else {
+                setStatus('');
+            }
+        } catch (e) {
+            setStatus('');
+        }
+    }
+    
+    function scheduleSave() {
+        isDirty = true;
+        setStatus('dirty');
+        
+        if (saveTimeout) {
+            clearTimeout(saveTimeout);
+        }
+        saveTimeout = setTimeout(save, 2500);
+    }
+    
+    titleInput.addEventListener('input', scheduleSave);
+    tagsInput.addEventListener('input', () => {
+        scheduleSave();
+        showTagSuggestions();
+    });
+    
+    tagsInput.addEventListener('focus', showTagSuggestions);
+    tagsInput.addEventListener('blur', () => {
+        // Delay to allow click on dropdown
+        setTimeout(() => tagsDropdown.classList.remove('open'), 150);
+    });
+    
+    tagsInput.addEventListener('keydown', (e) => {
+        if (!tagsDropdown.classList.contains('open')) return;
+        
+        const items = tagsDropdown.querySelectorAll('.tags-dropdown-item');
+        const selected = tagsDropdown.querySelector('.tags-dropdown-item.selected');
+        let idx = Array.from(items).indexOf(selected);
+        
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            idx = Math.min(idx + 1, items.length - 1);
+            items.forEach((it, i) => it.classList.toggle('selected', i === idx));
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            idx = Math.max(idx - 1, 0);
+            items.forEach((it, i) => it.classList.toggle('selected', i === idx));
+        } else if (e.key === 'Enter' && selected) {
+            e.preventDefault();
+            selectTag(selected.textContent);
+        } else if (e.key === 'Escape') {
+            tagsDropdown.classList.remove('open');
+        }
+    });
+    
+    function showTagSuggestions() {
+        const value = tagsInput.value;
+        const parts = value.split(',');
+        const currentPart = parts[parts.length - 1].trim().toLowerCase();
+        
+        // Get tags already entered
+        const enteredTags = parts.slice(0, -1).map(t => t.trim().toLowerCase());
+        
+        // Filter suggestions
+        const suggestions = allTags.filter(tag => {
+            const lower = tag.toLowerCase();
+            return !enteredTags.includes(lower) && 
+                   (currentPart === '' || lower.includes(currentPart));
+        }).slice(0, 10);
+        
+        if (suggestions.length === 0) {
+            tagsDropdown.classList.remove('open');
+            return;
+        }
+        
+        tagsDropdown.innerHTML = suggestions.map((tag, i) => 
+            `<div class="tags-dropdown-item${i === 0 ? ' selected' : ''}">${tag}</div>`
+        ).join('');
+        
+        tagsDropdown.querySelectorAll('.tags-dropdown-item').forEach(item => {
+            item.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                selectTag(item.textContent);
+            });
+        });
+        
+        tagsDropdown.classList.add('open');
+    }
+    
+    function selectTag(tag) {
+        const value = tagsInput.value;
+        const parts = value.split(',').map(t => t.trim()).filter(t => t);
+        parts.pop(); // Remove current partial
+        parts.push(tag);
+        tagsInput.value = parts.join(', ') + ', ';
+        tagsDropdown.classList.remove('open');
+        tagsInput.focus();
+        scheduleSave();
+    }
+    editor.addEventListener('input', () => {
+        scheduleSave();
+        scheduleTypingUndo(); // Save undo state after typing pause
+        updateTableControls(); // Update table controls visibility
+        
+        // Check if current line should become a header (or stop being one)
+        const currentLine = getCurrentLine();
+        if (currentLine) {
+            const text = currentLine.textContent;
+            const headerMatch = text.match(/^(\*+)\s/);
+            const wasFolded = currentLine.classList.contains('folded');
+            const oldLevel = currentLine.dataset.level;
+            
+            if (headerMatch) {
+                // Line starts with stars + space - make it a header
+                const level = Math.min(headerMatch[1].length, 3);
+                if (!currentLine.classList.contains('header') || 
+                    currentLine.dataset.level !== String(headerMatch[1].length)) {
+                    // Level changed - if folded, need to re-fold with new level
+                    if (wasFolded && oldLevel !== String(headerMatch[1].length)) {
+                        // Unfold first (show children up to old level)
+                        currentLine.classList.remove('folded');
+                        let next = currentLine.nextElementSibling;
+                        while (next) {
+                            if (next.classList.contains('header')) {
+                                const nextLevel = parseInt(next.dataset.level);
+                                if (nextLevel <= parseInt(oldLevel)) break;
+                            }
+                            next.style.display = '';
+                            next = next.nextElementSibling;
+                        }
+                    }
+                    
+                    // Remove old header classes
+                    currentLine.classList.remove('header', 'h1', 'h2', 'h3');
+                    // Add new header classes
+                    currentLine.classList.add('header', 'h' + level);
+                    currentLine.dataset.level = headerMatch[1].length;
+                    
+                    // Re-fold with new level if it was folded
+                    if (wasFolded && oldLevel !== String(headerMatch[1].length)) {
+                        foldHeader(currentLine);
+                    }
+                }
+            } else if (currentLine.classList.contains('header')) {
+                // Line no longer starts with stars - unfold first if folded
+                if (wasFolded) {
+                    currentLine.classList.remove('folded');
+                    let next = currentLine.nextElementSibling;
+                    while (next) {
+                        if (next.classList.contains('header')) {
+                            const nextLevel = parseInt(next.dataset.level);
+                            if (nextLevel <= parseInt(oldLevel)) break;
+                        }
+                        next.style.display = '';
+                        next = next.nextElementSibling;
+                    }
+                }
+                // Remove header status
+                currentLine.classList.remove('header', 'h1', 'h2', 'h3', 'folded');
+                delete currentLine.dataset.level;
+            }
+        }
+        
+        // Update gutter for any new/removed headers
+        updateGutter();
+    });
+    
+    // Selection helpers
+    function saveSelection() {
+        const sel = window.getSelection();
+        if (sel.rangeCount === 0) return null;
+        const range = sel.getRangeAt(0);
+        
+        // Calculate character offset from start
+        let offset = 0;
+        const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT, null, false);
+        let node;
+        while (node = walker.nextNode()) {
+            if (node === range.startContainer) {
+                offset += range.startOffset;
+                break;
+            }
+            offset += node.textContent.length;
+            // Add newline between lines
+            if (node.parentElement.classList.contains('line') && 
+                node.parentElement.nextElementSibling) {
+                offset += 1;
+            }
+        }
+        return offset;
+    }
+    
+    function restoreSelection(offset) {
+        if (offset === null) return;
+        
+        let current = 0;
+        const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT, null, false);
+        let node;
+        while (node = walker.nextNode()) {
+            const len = node.textContent.length;
+            if (current + len >= offset) {
+                const range = document.createRange();
+                range.setStart(node, offset - current);
+                range.collapse(true);
+                const sel = window.getSelection();
+                sel.removeAllRanges();
+                sel.addRange(range);
+                return;
+            }
+            current += len;
+            if (node.parentElement.classList.contains('line') && 
+                node.parentElement.nextElementSibling) {
+                current += 1;
+            }
+        }
+    }
+    
+    // Get current line element
+    function getCurrentLine() {
+        const sel = window.getSelection();
+        if (sel.rangeCount === 0) return null;
+        let node = sel.getRangeAt(0).startContainer;
+        while (node && !node.classList?.contains('line')) {
+            node = node.parentElement;
+        }
+        return node;
+    }
+    
+    // Toolbar actions - use mousedown/touchstart to prevent focus loss on mobile
+    const toolbar = document.querySelector('.editor-toolbar');
+    const toolbarWrapper = document.querySelector('.toolbar-wrapper');
+    
+    // Update scroll indicator
+    function updateToolbarScroll() {
+        if (!toolbarWrapper) return;
+        const canScrollRight = toolbar.scrollWidth > toolbar.clientWidth + toolbar.scrollLeft + 5;
+        toolbarWrapper.classList.toggle('can-scroll-right', canScrollRight);
+    }
+    toolbar.addEventListener('scroll', updateToolbarScroll);
+    window.addEventListener('resize', updateToolbarScroll);
+    updateToolbarScroll();
+    
+    // Overflow menu
+    const overflowMenu = document.getElementById('toolbar-overflow');
+    function toggleOverflow(e) {
+        e.stopPropagation();
+        overflowMenu.classList.toggle('open');
+    }
+    function closeOverflow() {
+        overflowMenu.classList.remove('open');
+    }
+    document.addEventListener('click', closeOverflow);
+    
+    // Handle overflow menu button clicks
+    overflowMenu.addEventListener('click', (e) => {
+        const btn = e.target.closest('button');
+        if (btn) {
+            e.stopPropagation();
+            handleToolbarAction(btn);
+        }
+    });
+    overflowMenu.addEventListener('mousedown', (e) => {
+        e.preventDefault(); // Prevent focus loss
+    });
+    
+    // Prevent buttons from stealing focus (keeps keyboard open on mobile)
+    toolbar.addEventListener('mousedown', (e) => {
+        if (e.target.closest('button')) {
+            e.preventDefault();
+        }
+    });
+    
+    // Track touch for manual click handling
+    let touchedBtn = null;
+    toolbar.addEventListener('touchstart', (e) => {
+        const btn = e.target.closest('button');
+        if (btn) {
+            e.preventDefault();
+            touchedBtn = btn;
+        }
+    }, { passive: false });
+    
+    toolbar.addEventListener('touchend', (e) => {
+        if (touchedBtn) {
+            e.preventDefault();
+            // Trigger the action
+            handleToolbarAction(touchedBtn);
+            touchedBtn = null;
+        }
+    }, { passive: false });
+    
+    toolbar.addEventListener('click', (e) => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        handleToolbarAction(btn);
+    });
+    
+    function handleToolbarAction(btn) {
+        
+        const action = btn.dataset.action;
+        
+        // Handle overflow menu toggle
+        if (action === 'more') {
+            toggleOverflow(event);
+            return;
+        }
+        
+        // Close overflow menu when any action is taken
+        closeOverflow();
+        
+        const line = getCurrentLine();
+        if (!line && !['undo', 'redo', 'cycle-fold', 'properties', 'table'].includes(action)) return;
+        
+        const text = getPlainText();
+        const lines = text.split('\n');
+        const lineIndex = Array.from(editor.children).indexOf(line);
+        const lineText = lines[lineIndex] || '';
+        
+        // Save cursor position before modification
+        const cursorOffset = saveSelection();
+        let cursorAdjustment = 0;
+        
+        switch (action) {
+            case 'undo':
+                performUndo();
+                return;
+            case 'redo':
+                performRedo();
+                return;
+            case 'indent': {
+                const headerMatch = lineText.match(/^(\*+)(\s.*)/);
+                if (headerMatch) {
+                    lines[lineIndex] = '*' + lineText;
+                    cursorAdjustment = 1;
+                } else {
+                    lines[lineIndex] = '  ' + lineText;
+                    cursorAdjustment = 2;
+                }
+                break;
+            }
+            case 'dedent': {
+                const headerMatch = lineText.match(/^(\*\*+)(\s.*)/);
+                if (headerMatch) {
+                    lines[lineIndex] = lineText.substring(1);
+                    cursorAdjustment = -1;
+                } else if (lineText.startsWith('  ')) {
+                    lines[lineIndex] = lineText.substring(2);
+                    cursorAdjustment = -2;
+                } else if (lineText.startsWith(' ')) {
+                    lines[lineIndex] = lineText.substring(1);
+                    cursorAdjustment = -1;
+                }
+                break;
+            }
+            case 'heading': {
+                const headerMatch = lineText.match(/^(\*+)\s/);
+                if (!headerMatch) {
+                    // Find previous header level
+                    let level = 1;
+                    for (let i = lineIndex - 1; i >= 0; i--) {
+                        const m = lines[i].match(/^(\*+)\s/);
+                        if (m) {
+                            level = m[1].length;
+                            break;
+                        }
+                    }
+                    lines[lineIndex] = '*'.repeat(level) + ' ' + lineText;
+                    cursorAdjustment = level + 1; // stars + space
+                }
+                break;
+            }
+            case 'list': {
+                const headerMatch = lineText.match(/^(\*+)\s+(.*)/);
+                if (headerMatch) {
+                    lines[lineIndex] = '- ' + headerMatch[2];
+                    cursorAdjustment = 2 - (headerMatch[1].length + 1); // '- ' minus the stars and space
+                } else if (!lineText.match(/^\s*[-+]\s/)) {
+                    lines[lineIndex] = '- ' + lineText;
+                    cursorAdjustment = 2;
+                }
+                break;
+            }
+            case 'link': {
+                const sel = window.getSelection();
+                const selected = sel.toString();
+                openLinkModal('', selected, null);
+                return;
+            }
+            case 'image': {
+                // Create hidden file input and trigger it
+                const input = document.createElement('input');
+                input.type = 'file';
+                input.accept = 'image/*';
+                input.onchange = async (e) => {
+                    const file = e.target.files[0];
+                    if (!file) return;
+                    
+                    setStatus('saving');
+                    
+                    const formData = new FormData();
+                    formData.append('image', file);
+                    
+                    try {
+                        const resp = await fetch('/api/upload-image', {
+                            method: 'POST',
+                            body: formData
+                        });
+                        
+                        if (resp.ok) {
+                            const data = await resp.json();
+                            // Insert org-mode image link
+                            document.execCommand('insertText', false, `[[file:${data.path}]]`);
+                            setStatus('saved');
+                            scheduleSave();
+                        } else {
+                            setStatus('');
+                        }
+                    } catch (err) {
+                        setStatus('');
+                    }
+                };
+                input.click();
+                return;
+            }
+            case 'move-up': {
+                const currentLine = getCurrentLine();
+                if (currentLine) {
+                    const lineIndex = parseInt(currentLine.dataset.lineIndex);
+                    moveBlock(lineIndex, -1);
+                }
+                return;
+            }
+            case 'move-down': {
+                const currentLine = getCurrentLine();
+                if (currentLine) {
+                    const lineIndex = parseInt(currentLine.dataset.lineIndex);
+                    moveBlock(lineIndex, 1);
+                }
+                return;
+            }
+            case 'properties': {
+                openPropertiesModal();
+                return;
+            }
+            case 'cycle-fold': {
+                cycleFoldState();
+                return;
+            }
+            case 'table': {
+                // Insert a starter 2x2 table at cursor
+                saveUndoState();
+                const tableTemplate = '| Col1 | Col2 |\n|------+------|\n|      |      |';
+                const sel = window.getSelection();
+                const currentLine = getCurrentLine();
+                let insertIdx;
+                if (currentLine) {
+                    insertIdx = parseInt(currentLine.dataset.lineIndex) + 1;
+                    // Insert table after current line
+                    lines.splice(insertIdx, 0, ...tableTemplate.split('\n'));
+                } else {
+                    insertIdx = lines.length;
+                    // No current line, append to end
+                    lines.push(...tableTemplate.split('\n'));
+                }
+                renderContent(lines.join('\n'));
+                scheduleSave();
+                
+                // Focus first data row (after header and separator)
+                setTimeout(() => {
+                    const dataRow = editor.querySelector(`[data-line-index="${insertIdx + 2}"]`);
+                    if (dataRow) {
+                        dataRow.focus();
+                        const range = document.createRange();
+                        const s = window.getSelection();
+                        range.setStart(dataRow.firstChild, 2);
+                        range.collapse(true);
+                        s.removeAllRanges();
+                        s.addRange(range);
+                    }
+                }, 0);
+                return;
+            }
+        }
+        
+        renderContent(lines.join('\n'));
+        scheduleSave();
+        editor.focus();
+        
+        // Restore cursor position with adjustment for added/removed characters
+        if (cursorOffset !== null) {
+            restoreSelection(cursorOffset + cursorAdjustment);
+        }
+    }
+    
+    // Handle Backspace key - merge with previous line when at start
+    editor.addEventListener('keydown', (e) => {
+        if (e.key === 'Backspace') {
+            const sel = window.getSelection();
+            if (sel.rangeCount === 0) return;
+            
+            const range = sel.getRangeAt(0);
+            const currentLine = getCurrentLine();
+            if (!currentLine) return;
+            
+            // Check if cursor is at start of line
+            let cursorAtStart = false;
+            if (range.startContainer === currentLine && range.startOffset === 0) {
+                cursorAtStart = true;
+            } else if (range.startContainer.nodeType === Node.TEXT_NODE) {
+                // Check if we're at position 0 of the first text node
+                let firstTextNode = currentLine.firstChild;
+                while (firstTextNode && firstTextNode.nodeType !== Node.TEXT_NODE) {
+                    firstTextNode = firstTextNode.nextSibling;
+                }
+                if (firstTextNode === range.startContainer && range.startOffset === 0) {
+                    cursorAtStart = true;
+                }
+            }
+            
+            if (cursorAtStart && !range.toString()) { // Not a selection
+                const prevLine = currentLine.previousElementSibling;
+                if (prevLine && prevLine.classList.contains('line')) {
+                    e.preventDefault();
+                    
+                    const prevText = prevLine.textContent;
+                    const curText = currentLine.textContent;
+                    
+                    // If previous line is empty, just remove it
+                    if (!prevText || prevText === '') {
+                        prevLine.remove();
+                        // Update line indices
+                        editor.querySelectorAll('.line').forEach((line, i) => {
+                            line.dataset.lineIndex = i;
+                        });
+                        updateGutter();
+                        scheduleSave();
+                        return;
+                    }
+                    
+                    // Otherwise merge current into previous
+                    const cursorPos = prevText.length;
+                    prevLine.textContent = prevText + curText;
+                    
+                    // Update header class if needed
+                    if (prevLine.textContent.match(/^(\*+)\s/)) {
+                        prevLine.classList.add('header');
+                        prevLine.dataset.level = prevLine.textContent.match(/^(\*+)/)[1].length;
+                    } else {
+                        prevLine.classList.remove('header');
+                        delete prevLine.dataset.level;
+                    }
+                    
+                    // Remove current line
+                    currentLine.remove();
+                    
+                    // Update line indices
+                    editor.querySelectorAll('.line').forEach((line, i) => {
+                        line.dataset.lineIndex = i;
+                    });
+                    
+                    // Place cursor at merge point
+                    prevLine.focus();
+                    const newRange = document.createRange();
+                    if (prevLine.firstChild && prevLine.firstChild.nodeType === Node.TEXT_NODE) {
+                        newRange.setStart(prevLine.firstChild, Math.min(cursorPos, prevLine.firstChild.textContent.length));
+                    } else {
+                        newRange.setStart(prevLine, 0);
+                    }
+                    newRange.collapse(true);
+                    sel.removeAllRanges();
+                    sel.addRange(newRange);
+                    
+                    updateGutter();
+                    scheduleSave();
+                }
+            }
+        }
+    });
+    
+    // Handle Delete key - merge with next line when at end
+    editor.addEventListener('keydown', (e) => {
+        if (e.key === 'Delete') {
+            const sel = window.getSelection();
+            if (sel.rangeCount === 0) return;
+            
+            const range = sel.getRangeAt(0);
+            const currentLine = getCurrentLine();
+            if (!currentLine) return;
+            
+            const lineText = currentLine.textContent;
+            
+            // Check if cursor is at end of line (or line is empty)
+            let cursorAtEnd = false;
+            if (range.startContainer === currentLine && currentLine.childNodes.length === 0) {
+                // Empty line with no text nodes
+                cursorAtEnd = true;
+            } else if (range.startContainer.nodeType === Node.TEXT_NODE) {
+                // Find if we're at the end of the last text node
+                let node = currentLine.lastChild;
+                while (node && node.nodeType !== Node.TEXT_NODE) {
+                    node = node.previousSibling;
+                }
+                if (node === range.startContainer && range.startOffset === node.textContent.length) {
+                    cursorAtEnd = true;
+                }
+            } else if (range.startContainer === currentLine) {
+                // Cursor is between child nodes - check if at end
+                if (range.startOffset >= currentLine.childNodes.length) {
+                    cursorAtEnd = true;
+                }
+            }
+            
+            if (cursorAtEnd) {
+                const nextLine = currentLine.nextElementSibling;
+                if (nextLine && nextLine.classList.contains('line')) {
+                    e.preventDefault();
+                    
+                    // Merge next line's content into current line
+                    const cursorPos = lineText.length;
+                    const nextText = nextLine.textContent;
+                    
+                    // Append next line's text
+                    if (currentLine.childNodes.length === 0 || 
+                        (currentLine.childNodes.length === 1 && currentLine.firstChild.nodeName === 'BR')) {
+                        currentLine.textContent = nextText;
+                    } else {
+                        currentLine.textContent = lineText + nextText;
+                    }
+                    
+                    // Remove the next line
+                    nextLine.remove();
+                    
+                    // Update line indices
+                    editor.querySelectorAll('.line').forEach((line, i) => {
+                        line.dataset.lineIndex = i;
+                    });
+                    
+                    // Place cursor at merge point
+                    const newRange = document.createRange();
+                    if (currentLine.firstChild && currentLine.firstChild.nodeType === Node.TEXT_NODE) {
+                        newRange.setStart(currentLine.firstChild, Math.min(cursorPos, currentLine.firstChild.textContent.length));
+                    } else {
+                        newRange.setStart(currentLine, 0);
+                    }
+                    newRange.collapse(true);
+                    sel.removeAllRanges();
+                    sel.addRange(newRange);
+                    
+                    updateGutter();
+                    scheduleSave();
+                }
+            }
+        }
+    });
+    
+    // Shortcut handling for ,h and ,l
+    editor.addEventListener('keydown', (e) => {
+        if (e.key === 'h' || e.key === 'l') {
+            const sel = window.getSelection();
+            if (sel.rangeCount === 0) return;
+            
+            const range = sel.getRangeAt(0);
+            const currentLine = getCurrentLine();
+            if (!currentLine) return;
+            
+            // Check if previous character is a comma
+            const textNode = range.startContainer;
+            if (textNode.nodeType !== Node.TEXT_NODE) return;
+            
+            const offset = range.startOffset;
+            const text = textNode.textContent;
+            
+            if (offset >= 1 && text[offset - 1] === ',') {
+                e.preventDefault();
+                
+                // Delete the comma
+                const before = text.substring(0, offset - 1);
+                const after = text.substring(offset);
+                textNode.textContent = before + after;
+                
+                // Get all lines
+                const allLines = Array.from(editor.querySelectorAll('.line'));
+                const lineIndex = allLines.indexOf(currentLine);
+                
+                if (e.key === 'h') {
+                    // Find nearest header level from previous lines
+                    let level = 1;
+                    for (let i = lineIndex; i >= 0; i--) {
+                        const line = allLines[i];
+                        if (line.classList.contains('header') && line.dataset.level) {
+                            level = parseInt(line.dataset.level);
+                            break;
+                        }
+                    }
+                    
+                    // Create new header line
+                    const newLine = document.createElement('div');
+                    newLine.className = 'line header h' + Math.min(level, 3);
+                    newLine.dataset.level = level;
+                    newLine.dataset.blockType = 'header';
+                    const prefix = '*'.repeat(level) + ' ';
+                    newLine.textContent = prefix;
+                    
+                    // Insert after current line
+                    currentLine.after(newLine);
+                    
+                    // Update line indices
+                    editor.querySelectorAll('.line').forEach((line, i) => {
+                        line.dataset.lineIndex = i;
+                    });
+                    
+                    // Put cursor at end of new line
+                    const newRange = document.createRange();
+                    newRange.setStart(newLine.firstChild, prefix.length);
+                    newRange.collapse(true);
+                    sel.removeAllRanges();
+                    sel.addRange(newRange);
+                    
+                    updateGutter();
+                    scheduleSave();
+                } else if (e.key === 'l') {
+                    // Check if current line (which will be above new line) is a list item
+                    let indent = '';
+                    const currentText = currentLine.textContent;
+                    const listMatch = currentText.match(/^(\s*)[-+]\s/);
+                    if (listMatch) {
+                        indent = listMatch[1];
+                    }
+                    
+                    // Create new list line
+                    const newLine = document.createElement('div');
+                    newLine.className = 'line';
+                    newLine.dataset.blockType = 'list';
+                    newLine.dataset.indent = indent.length;
+                    const prefix = indent + '- ';
+                    newLine.textContent = prefix;
+                    
+                    // Insert after current line
+                    currentLine.after(newLine);
+                    
+                    // Update line indices
+                    editor.querySelectorAll('.line').forEach((line, i) => {
+                        line.dataset.lineIndex = i;
+                    });
+                    
+                    // Put cursor at end of new line
+                    const newRange = document.createRange();
+                    newRange.setStart(newLine.firstChild, prefix.length);
+                    newRange.collapse(true);
+                    sel.removeAllRanges();
+                    sel.addRange(newRange);
+                    
+                    updateGutter();
+                    scheduleSave();
+                }
+            }
+        }
+    });
+    
+    // Handle Ctrl+Z / Ctrl+Y for undo/redo
+    editor.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
+            e.preventDefault();
+            if (e.shiftKey) {
+                performRedo();
+            } else {
+                performUndo();
+            }
+            return;
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key === 'y') {
+            e.preventDefault();
+            performRedo();
+            return;
+        }
+    });
+    
+    // Handle Tab/Shift+Tab for indent/dedent (or table navigation)
+    editor.addEventListener('keydown', (e) => {
+        if (e.key === 'Tab') {
+            const currentLine = getCurrentLine();
+            
+            // Check if we're in a table
+            if (currentLine && currentLine.classList.contains('table-row') && !isTableSeparator(currentLine.textContent)) {
+                e.preventDefault();
+                
+                // Get cursor position within the line
+                const sel = window.getSelection();
+                if (sel.rangeCount === 0) return;
+                const range = sel.getRangeAt(0);
+                const lineText = currentLine.textContent;
+                
+                // Find cursor offset in line
+                let cursorOffset = 0;
+                if (range.startContainer.nodeType === Node.TEXT_NODE) {
+                    cursorOffset = range.startOffset;
+                }
+                
+                // Find all pipe positions
+                const pipes = [];
+                for (let i = 0; i < lineText.length; i++) {
+                    if (lineText[i] === '|') pipes.push(i);
+                }
+                
+                if (e.shiftKey) {
+                    // Move to previous cell
+                    let targetPipe = -1;
+                    for (let i = pipes.length - 1; i >= 0; i--) {
+                        if (pipes[i] < cursorOffset - 1) {
+                            targetPipe = pipes[i];
+                            break;
+                        }
+                    }
+                    
+                    if (targetPipe === -1) {
+                        // Move to previous row's last cell
+                        const prevLine = currentLine.previousElementSibling;
+                        if (prevLine && prevLine.classList.contains('table-row') && !prevLine.classList.contains('table-separator')) {
+                            prevLine.focus();
+                            const prevText = prevLine.textContent;
+                            const prevPipes = [];
+                            for (let i = 0; i < prevText.length; i++) {
+                                if (prevText[i] === '|') prevPipes.push(i);
+                            }
+                            if (prevPipes.length >= 2) {
+                                const newRange = document.createRange();
+                                newRange.setStart(prevLine.firstChild, prevPipes[prevPipes.length - 2] + 2);
+                                newRange.collapse(true);
+                                sel.removeAllRanges();
+                                sel.addRange(newRange);
+                            }
+                        }
+                    } else {
+                        // Move to previous cell in same row
+                        const newRange = document.createRange();
+                        newRange.setStart(currentLine.firstChild, targetPipe + 2);
+                        newRange.collapse(true);
+                        sel.removeAllRanges();
+                        sel.addRange(newRange);
+                    }
+                } else {
+                    // Move to next cell
+                    let targetPipe = -1;
+                    for (let i = 0; i < pipes.length; i++) {
+                        if (pipes[i] > cursorOffset) {
+                            targetPipe = pipes[i];
+                            break;
+                        }
+                    }
+                    
+                    if (targetPipe === -1 || targetPipe === pipes[pipes.length - 1]) {
+                        // Move to next row's first cell
+                        let nextLine = currentLine.nextElementSibling;
+                        // Skip separator
+                        while (nextLine && nextLine.classList.contains('table-separator')) {
+                            nextLine = nextLine.nextElementSibling;
+                        }
+                        if (nextLine && nextLine.classList.contains('table-row')) {
+                            nextLine.focus();
+                            const newRange = document.createRange();
+                            newRange.setStart(nextLine.firstChild, 2); // After "| "
+                            newRange.collapse(true);
+                            sel.removeAllRanges();
+                            sel.addRange(newRange);
+                        }
+                    } else {
+                        // Move to next cell in same row
+                        const newRange = document.createRange();
+                        newRange.setStart(currentLine.firstChild, targetPipe + 2);
+                        newRange.collapse(true);
+                        sel.removeAllRanges();
+                        sel.addRange(newRange);
+                    }
+                }
+                return;
+            }
+            
+            e.preventDefault();
+            const action = e.shiftKey ? 'dedent' : 'indent';
+            
+            const line = getCurrentLine();
+            if (!line) return;
+            
+            const text = getPlainText();
+            const lines = text.split('\n');
+            const lineIndex = Array.from(editor.children).indexOf(line);
+            const lineText = lines[lineIndex] || '';
+            
+            const cursorOffset = saveSelection();
+            let cursorAdjustment = 0;
+            
+            if (action === 'indent') {
+                const headerMatch = lineText.match(/^(\*+)(\s.*)/);
+                if (headerMatch) {
+                    lines[lineIndex] = '*' + lineText;
+                    cursorAdjustment = 1;
+                } else {
+                    lines[lineIndex] = '  ' + lineText;
+                    cursorAdjustment = 2;
+                }
+            } else {
+                const headerMatch = lineText.match(/^(\*\*+)(\s.*)/);
+                if (headerMatch) {
+                    lines[lineIndex] = lineText.substring(1);
+                    cursorAdjustment = -1;
+                } else if (lineText.startsWith('  ')) {
+                    lines[lineIndex] = lineText.substring(2);
+                    cursorAdjustment = -2;
+                } else if (lineText.startsWith(' ')) {
+                    lines[lineIndex] = lineText.substring(1);
+                    cursorAdjustment = -1;
+                }
+            }
+            
+            renderContent(lines.join('\n'));
+            scheduleSave();
+            editor.focus();
+            
+            if (cursorOffset !== null) {
+                restoreSelection(cursorOffset + cursorAdjustment);
+            }
+        }
+    });
+    
+    // Handle Enter key - create new line div
+    editor.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            
+            const sel = window.getSelection();
+            const range = sel.getRangeAt(0);
+            const currentLine = getCurrentLine();
+            
+            if (!currentLine) {
+                document.execCommand('insertLineBreak');
+                return;
+            }
+            
+            const lineText = currentLine.textContent;
+            
+            // Determine prefix for new line (lists only, not headers)
+            let prefix = '';
+            const listMatch = lineText.match(/^(\s*)([-+])\s/);
+            const numMatch = lineText.match(/^(\s*)(\d+)\.\s/);
+            
+            if (listMatch) {
+                prefix = listMatch[1] + listMatch[2] + ' ';
+            } else if (numMatch) {
+                prefix = numMatch[1] + (parseInt(numMatch[2]) + 1) + '. ';
+            }
+            // Headers don't auto-continue - go to plain text
+            
+            // Check if line is empty (just prefix) - don't continue
+            const content = lineText.replace(/^(\s*[-+]\s*|\s*\d+\.\s*|\*+\s*)/, '');
+            if (prefix && content.trim() === '') {
+                prefix = '';
+            }
+            
+            // Get text before and after cursor
+            const cursorOffset = range.startOffset;
+            let textNode = range.startContainer;
+            
+            // Find offset within line
+            let offsetInLine = 0;
+            if (textNode.nodeType === Node.TEXT_NODE) {
+                // Walk through previous siblings to find total offset
+                let node = currentLine.firstChild;
+                while (node && node !== textNode) {
+                    if (node.nodeType === Node.TEXT_NODE) {
+                        offsetInLine += node.textContent.length;
+                    }
+                    node = node.nextSibling;
+                }
+                offsetInLine += cursorOffset;
+            }
+            
+            const beforeText = lineText.substring(0, offsetInLine);
+            const afterText = lineText.substring(offsetInLine);
+            
+            // Update current line
+            currentLine.textContent = beforeText;
+            
+            // Check if this makes it a header
+            if (beforeText.match(/^(\*+)\s/)) {
+                currentLine.classList.add('header');
+                currentLine.dataset.level = beforeText.match(/^(\*+)/)[1].length;
+            } else {
+                currentLine.classList.remove('header');
+                delete currentLine.dataset.level;
+            }
+            
+            // Create new line
+            const newLine = document.createElement('div');
+            newLine.className = 'line';
+            newLine.textContent = prefix + afterText;
+            
+            // Check if new line is a header
+            const newLineText = prefix + afterText;
+            if (newLineText.match(/^(\*+)\s/)) {
+                newLine.classList.add('header');
+                newLine.dataset.level = newLineText.match(/^(\*+)/)[1].length;
+            }
+            
+            // Insert new line - if header is folded, insert after all hidden children
+            let insertAfter = currentLine;
+            if (currentLine.classList.contains('header') && currentLine.classList.contains('folded')) {
+                const level = parseInt(currentLine.dataset.level);
+                let next = currentLine.nextElementSibling;
+                while (next) {
+                    if (next.classList.contains('header')) {
+                        const nextLevel = parseInt(next.dataset.level);
+                        if (nextLevel <= level) break;
+                    }
+                    insertAfter = next;
+                    next = next.nextElementSibling;
+                }
+            }
+            insertAfter.after(newLine);
+            
+            // Move cursor to new line after prefix
+            const newRange = document.createRange();
+            if (newLine.firstChild) {
+                newRange.setStart(newLine.firstChild, prefix.length);
+            } else {
+                newLine.appendChild(document.createTextNode(''));
+                newRange.setStart(newLine.firstChild, 0);
+            }
+            newRange.collapse(true);
+            sel.removeAllRanges();
+            sel.addRange(newRange);
+            
+            // Update gutter
+            updateGutter();
+            
+            scheduleSave();
+        }
+    });
+    
+    // Save on blur
+    titleInput.addEventListener('blur', () => { if (isDirty) save(); });
+    tagsInput.addEventListener('blur', () => { if (isDirty) save(); });
+    editor.addEventListener('blur', () => {
+        if (typingUndoTimer) {
+            clearTimeout(typingUndoTimer);
+            saveUndoState(); // Save any pending typing undo
+        }
+        if (isDirty) save();
+    });
+    
+    // Warn before leaving with unsaved changes
+    window.addEventListener('beforeunload', (e) => {
+        if (isDirty) {
+            e.preventDefault();
+            e.returnValue = '';
+        }
+    });
+    
+    // Link modal handling
+    const linkModal = document.getElementById('link-modal');
+    const linkUrlInput = document.getElementById('link-url');
+    const linkDescInput = document.getElementById('link-description');
+    const linkModalClose = document.getElementById('link-modal-close');
+    const linkModalCancel = document.getElementById('link-modal-cancel');
+    const linkModalSave = document.getElementById('link-modal-save');
+    const linkModalDelete = document.getElementById('link-modal-delete');
+    
+    let currentLinkElement = null; // The link span being edited
+    let linkInsertionPoint = null; // Where to insert new link
+    
+    function openLinkModal(url = '', description = '', linkElement = null) {
+        currentLinkElement = linkElement;
+        linkUrlInput.value = url || '';
+        linkDescInput.value = description || '';
+        
+        // Show/hide delete button based on whether editing existing link
+        linkModalDelete.style.display = linkElement ? 'block' : 'none';
+        
+        // Save current selection for new link insertion
+        if (!linkElement) {
+            const sel = window.getSelection();
+            if (sel.rangeCount > 0) {
+                linkInsertionPoint = sel.getRangeAt(0).cloneRange();
+            }
+        }
+        
+        linkModal.classList.add('open');
+        linkUrlInput.focus();
+    }
+    
+    function closeLinkModal() {
+        linkModal.classList.remove('open');
+        currentLinkElement = null;
+        linkInsertionPoint = null;
+        editor.focus();
+    }
+    
+    function saveLinkFromModal() {
+        const url = linkUrlInput.value.trim();
+        const description = linkDescInput.value.trim() || url;
+        
+        if (!url) {
+            closeLinkModal();
+            return;
+        }
+        
+        if (currentLinkElement) {
+            // Update existing link
+            currentLinkElement.dataset.url = url;
+            currentLinkElement.textContent = description;
+        } else {
+            // Insert new link at cursor position
+            const linkSpan = document.createElement('span');
+            linkSpan.className = 'org-link';
+            linkSpan.textContent = description;
+            linkSpan.dataset.url = url;
+            linkSpan.contentEditable = 'false';
+            linkSpan.onclick = (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                openLinkModal(linkSpan.dataset.url, linkSpan.textContent, linkSpan);
+            };
+            
+            if (linkInsertionPoint) {
+                linkInsertionPoint.deleteContents();
+                linkInsertionPoint.insertNode(linkSpan);
+                
+                // Move cursor after the link
+                const sel = window.getSelection();
+                const range = document.createRange();
+                range.setStartAfter(linkSpan);
+                range.collapse(true);
+                sel.removeAllRanges();
+                sel.addRange(range);
+            }
+        }
+        
+        scheduleSave();
+        closeLinkModal();
+    }
+    
+    function deleteLinkFromModal() {
+        if (currentLinkElement) {
+            // Replace link with its text content
+            const text = document.createTextNode(currentLinkElement.textContent);
+            currentLinkElement.parentNode.replaceChild(text, currentLinkElement);
+            scheduleSave();
+        }
+        closeLinkModal();
+    }
+    
+    linkModalClose.addEventListener('click', closeLinkModal);
+    linkModalCancel.addEventListener('click', closeLinkModal);
+    linkModalSave.addEventListener('click', saveLinkFromModal);
+    linkModalDelete.addEventListener('click', deleteLinkFromModal);
+    
+    // Close modal on backdrop click
+    linkModal.addEventListener('click', (e) => {
+        if (e.target === linkModal) {
+            closeLinkModal();
+        }
+    });
+    
+    // Handle Enter key in modal inputs
+    linkUrlInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            linkDescInput.focus();
+        } else if (e.key === 'Escape') {
+            closeLinkModal();
+        }
+    });
+    
+    linkDescInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            saveLinkFromModal();
+        } else if (e.key === 'Escape') {
+            closeLinkModal();
+        }
+    });
+    
+    // Properties modal handling
+    const propsModal = document.getElementById('props-modal');
+    const propsList = document.getElementById('props-list');
+    const propsAddBtn = document.getElementById('props-add-btn');
+    const propsModalClose = document.getElementById('props-modal-close');
+    const propsModalCancel = document.getElementById('props-modal-cancel');
+    const propsModalSave = document.getElementById('props-modal-save');
+    
+    let propsTargetLine = null; // The heading line whose properties we're editing
+    let propsDrawerLines = []; // Line indices of the property drawer
+    
+    function parsePropertiesFromContent(targetLineIndex) {
+        const text = getPlainText();
+        const lines = text.split('\n');
+        const properties = [];
+        
+        let inDrawer = false;
+        let drawerStart = -1;
+        let drawerEnd = -1;
+        let headerLineIndex = -1;
+        
+        // Find the nearest header at or above the target line
+        for (let i = targetLineIndex; i >= 0; i--) {
+            if (lines[i].match(/^\*+\s/)) {
+                headerLineIndex = i;
+                break;
+            }
+        }
+        
+        // If we found a header, look for its property drawer immediately after
+        if (headerLineIndex >= 0) {
+            // Check if line after header is :PROPERTIES:
+            const nextLineIndex = headerLineIndex + 1;
+            if (nextLineIndex < lines.length && lines[nextLineIndex].trim() === ':PROPERTIES:') {
+                drawerStart = nextLineIndex;
+                // Find :END:
+                for (let i = drawerStart + 1; i < lines.length; i++) {
+                    const trimmed = lines[i].trim();
+                    if (trimmed === ':END:') {
+                        drawerEnd = i;
+                        break;
+                    }
+                    // Parse property
+                    const match = trimmed.match(/^:([^:]+):\s*(.*)$/);
+                    if (match) {
+                        properties.push({ key: match[1].trim(), value: match[2].trim() });
+                    }
+                }
+            }
+        } else {
+            // No header found - look for drawer at start of document
+            for (let i = 0; i < lines.length; i++) {
+                const trimmed = lines[i].trim();
+                if (trimmed === ':PROPERTIES:') {
+                    inDrawer = true;
+                    drawerStart = i;
+                    continue;
+                }
+                if (trimmed === ':END:' && inDrawer) {
+                    drawerEnd = i;
+                    break;
+                }
+                if (inDrawer) {
+                    const match = trimmed.match(/^:([^:]+):\s*(.*)$/);
+                    if (match) {
+                        properties.push({ key: match[1].trim(), value: match[2].trim() });
+                    }
+                }
+                // Stop looking if we hit content (not a drawer)
+                if (!inDrawer && trimmed !== '' && !trimmed.startsWith(':')) {
+                    break;
+                }
+            }
+        }
+        
+        return { properties, drawerStart, drawerEnd, headerLineIndex };
+    }
+    
+    function renderPropertiesForm(properties) {
+        propsList.innerHTML = '';
+        
+        if (properties.length === 0) {
+            propsList.innerHTML = '<div class="props-empty">No properties yet. Click "Add Property" to create one.</div>';
+            return;
+        }
+        
+        properties.forEach((prop, i) => {
+            const row = document.createElement('div');
+            row.className = 'props-row';
+            row.innerHTML = `
+                <input type="text" class="props-key-input" value="${escapeAttr(prop.key)}" placeholder="Key" data-index="${i}">
+                <input type="text" class="props-value-input" value="${escapeAttr(prop.value)}" placeholder="Value" data-index="${i}">
+                <button type="button" class="props-delete-btn" data-index="${i}">✕</button>
+            `;
+            propsList.appendChild(row);
+        });
+        
+        // Bind delete buttons
+        propsList.querySelectorAll('.props-delete-btn').forEach(btn => {
+            btn.onclick = () => {
+                const idx = parseInt(btn.dataset.index);
+                const rows = propsList.querySelectorAll('.props-row');
+                rows[idx].remove();
+                // Re-index remaining rows
+                propsList.querySelectorAll('.props-row').forEach((row, i) => {
+                    row.querySelectorAll('[data-index]').forEach(el => el.dataset.index = i);
+                });
+            };
+        });
+    }
+    
+    function escapeAttr(str) {
+        return str.replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+    
+    function getPropertiesFromForm() {
+        const props = [];
+        propsList.querySelectorAll('.props-row').forEach(row => {
+            const keyInput = row.querySelector('.props-key-input');
+            const valueInput = row.querySelector('.props-value-input');
+            const key = keyInput.value.trim().toUpperCase();
+            const value = valueInput.value.trim();
+            if (key) {
+                props.push({ key, value });
+            }
+        });
+        return props;
+    }
+    
+    let propsTargetLineIndex = 0; // Track where we opened properties from
+    
+    function openPropertiesModal() {
+        // Get current cursor position
+        const currentLine = getCurrentLine();
+        propsTargetLineIndex = currentLine ? parseInt(currentLine.dataset.lineIndex) : 0;
+        
+        const { properties, drawerStart, drawerEnd, headerLineIndex } = parsePropertiesFromContent(propsTargetLineIndex);
+        propsDrawerLines = { start: drawerStart, end: drawerEnd, headerLineIndex: headerLineIndex };
+        renderPropertiesForm(properties);
+        propsModal.classList.add('open');
+        
+        // Focus first input or add button
+        setTimeout(() => {
+            const firstInput = propsList.querySelector('.props-key-input');
+            if (firstInput) {
+                firstInput.focus();
+            } else {
+                propsAddBtn.focus();
+            }
+        }, 100);
+    }
+    
+    function closePropertiesModal() {
+        propsModal.classList.remove('open');
+        editor.focus();
+    }
+    
+    function savePropertiesFromModal() {
+        const scrollY = saveScrollPosition();
+        const props = getPropertiesFromForm();
+        const text = getPlainText();
+        const lines = text.split('\n');
+        
+        // Build new drawer content
+        const drawerLines = [];
+        if (props.length > 0) {
+            drawerLines.push(':PROPERTIES:');
+            props.forEach(p => {
+                drawerLines.push(`:${p.key}: ${p.value}`);
+            });
+            drawerLines.push(':END:');
+        }
+        
+        // Replace or insert drawer
+        if (propsDrawerLines.start !== -1 && propsDrawerLines.end !== -1) {
+            // Replace existing drawer
+            const before = lines.slice(0, propsDrawerLines.start);
+            const after = lines.slice(propsDrawerLines.end + 1);
+            const newLines = [...before, ...drawerLines, ...after];
+            renderContent(newLines.join('\n'));
+        } else if (props.length > 0) {
+            // Insert new drawer after header (if found) or at start
+            let insertAt = 0;
+            if (propsDrawerLines.headerLineIndex >= 0) {
+                // Insert after the header line
+                insertAt = propsDrawerLines.headerLineIndex + 1;
+            } else {
+                // No header - insert at start of body
+                for (let i = 0; i < lines.length; i++) {
+                    if (lines[i].trim() !== '') {
+                        insertAt = i;
+                        break;
+                    }
+                }
+            }
+            const before = lines.slice(0, insertAt);
+            const after = lines.slice(insertAt);
+            const newLines = [...before, ...drawerLines, ...after];
+            renderContent(newLines.join('\n'));
+        }
+        
+        scheduleSave();
+        closePropertiesModal();
+        restoreScrollPosition(scrollY);
+    }
+    
+    propsAddBtn.addEventListener('click', () => {
+        const emptyMsg = propsList.querySelector('.props-empty');
+        if (emptyMsg) emptyMsg.remove();
+        
+        const i = propsList.querySelectorAll('.props-row').length;
+        const row = document.createElement('div');
+        row.className = 'props-row';
+        row.innerHTML = `
+            <input type="text" class="props-key-input" value="" placeholder="Key" data-index="${i}">
+            <input type="text" class="props-value-input" value="" placeholder="Value" data-index="${i}">
+            <button type="button" class="props-delete-btn" data-index="${i}">✕</button>
+        `;
+        propsList.appendChild(row);
+        
+        row.querySelector('.props-delete-btn').onclick = () => {
+            row.remove();
+            propsList.querySelectorAll('.props-row').forEach((r, j) => {
+                r.querySelectorAll('[data-index]').forEach(el => el.dataset.index = j);
+            });
+        };
+        
+        row.querySelector('.props-key-input').focus();
+    });
+    
+    propsModalClose.addEventListener('click', closePropertiesModal);
+    propsModalCancel.addEventListener('click', closePropertiesModal);
+    propsModalSave.addEventListener('click', savePropertiesFromModal);
+    
+    propsModal.addEventListener('click', (e) => {
+        if (e.target === propsModal) closePropertiesModal();
+    });
+    
+    // Handle Enter key in props inputs
+    propsModal.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            const keyInput = e.target.closest('.props-key-input');
+            const valueInput = e.target.closest('.props-value-input');
+            
+            if (keyInput) {
+                // Move to value input
+                const row = keyInput.closest('.props-row');
+                row.querySelector('.props-value-input').focus();
+            } else if (valueInput) {
+                // Add new row or save
+                const rows = propsList.querySelectorAll('.props-row');
+                const lastRow = rows[rows.length - 1];
+                if (valueInput.closest('.props-row') === lastRow) {
+                    // Add new row
+                    propsAddBtn.click();
+                } else {
+                    // Move to next row
+                    const idx = parseInt(valueInput.dataset.index);
+                    const nextKey = propsList.querySelector(`.props-key-input[data-index="${idx + 1}"]`);
+                    if (nextKey) nextKey.focus();
+                }
+            }
+        } else if (e.key === 'Escape') {
+            closePropertiesModal();
+        }
+    });
+    
+    // Date modal handling
+    const dateModal = document.getElementById('date-modal');
+    const dateModalInput = document.getElementById('date-input');
+    const timeModalInput = document.getElementById('time-input');
+    const dateModalClose = document.getElementById('date-modal-close');
+    const dateModalCancel = document.getElementById('date-modal-cancel');
+    const dateModalSave = document.getElementById('date-modal-save');
+    
+    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    
+    function parseOrgDate(dateStr) {
+        // Parse "2024-12-25 Wed 07:56" format
+        const match = dateStr.match(/(\d{4}-\d{2}-\d{2})\s+\w+\s+(\d{2}:\d{2})/);
+        if (match) {
+            return { date: match[1], time: match[2] };
+        }
+        // Fallback to current date/time
+        const now = new Date();
+        return {
+            date: now.toISOString().split('T')[0],
+            time: now.toTimeString().slice(0, 5)
+        };
+    }
+    
+    function formatOrgDate(dateStr, timeStr) {
+        // Format to "2024-12-25 Wed 07:56"
+        const d = new Date(dateStr + 'T' + timeStr);
+        const dayName = dayNames[d.getDay()];
+        return `${dateStr} ${dayName} ${timeStr}`;
+    }
+    
+    function openDateModal() {
+        const parsed = parseOrgDate(currentDateStr);
+        dateModalInput.value = parsed.date;
+        timeModalInput.value = parsed.time;
+        dateModal.classList.add('open');
+        dateModalInput.focus();
+    }
+    
+    function closeDateModal() {
+        dateModal.classList.remove('open');
+    }
+    
+    function saveDateFromModal() {
+        const dateVal = dateModalInput.value;
+        const timeVal = timeModalInput.value;
+        if (dateVal && timeVal) {
+            currentDateStr = formatOrgDate(dateVal, timeVal);
+            dateDisplay.textContent = currentDateStr;
+            dateDisplay.dataset.date = currentDateStr;
+            scheduleSave();
+        }
+        closeDateModal();
+    }
+    
+    dateDisplay.addEventListener('click', openDateModal);
+    dateModalClose.addEventListener('click', closeDateModal);
+    dateModalCancel.addEventListener('click', closeDateModal);
+    dateModalSave.addEventListener('click', saveDateFromModal);
+    
+    dateModal.addEventListener('click', (e) => {
+        if (e.target === dateModal) {
+            closeDateModal();
+        }
+    });
+    
+    dateModalInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            timeModalInput.focus();
+        } else if (e.key === 'Escape') {
+            closeDateModal();
+        }
+    });
+    
+    timeModalInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            saveDateFromModal();
+        } else if (e.key === 'Escape') {
+            closeDateModal();
+        }
+    });
+})();

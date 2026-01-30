@@ -1,29 +1,29 @@
 {
   "name": "Denote",
   "short_name": "Denote",
-  "description": "Quick note capture and org-mode notes",
+  "description": "Quick note capture",
   "start_url": "/",
+  "id": "/",
   "scope": "/",
   "display": "standalone",
-  "orientation": "any",
-  "background_color": "#ffffff",
+  "background_color": "#f5f3e8",
   "theme_color": "#2563eb",
-  "categories": ["productivity", "utilities"],
+  "prefer_related_applications": false,
   "icons": [
     {
-      "src": "/static/icon-192.png",
+      "src": "/static/icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/static/icon-512.png",
+      "src": "/static/icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/static/icon-maskable-512.png",
+      "src": "/static/icons/icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
@@ -31,18 +31,11 @@
   ],
   "share_target": {
     "action": "/share",
-    "method": "POST",
-    "enctype": "multipart/form-data",
+    "method": "GET",
     "params": {
       "title": "title",
       "text": "text",
-      "url": "url",
-      "files": [
-        {
-          "name": "images",
-          "accept": ["image/*"]
-        }
-      ]
+      "url": "url"
     }
   }
 }

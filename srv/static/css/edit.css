@@ -1,0 +1,771 @@
+* {
+    box-sizing: border-box;
+}
+
+html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    background: #f5f3e8 !important;
+}
+
+.editor-container {
+    display: block !important;
+    overflow: visible !important;
+    min-height: 100vh;
+    min-height: 100dvh;
+}
+
+.editor-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-bottom: 1px solid #e6e6e0;
+    background: #f5f3e8;
+    flex-shrink: 0;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+}
+
+.toolbar-wrapper {
+    flex: 1;
+    min-width: 0;
+    position: relative;
+}
+
+.toolbar-wrapper::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 20px;
+    background: linear-gradient(to right, transparent, #f5f3e8);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s;
+}
+
+.toolbar-wrapper.can-scroll-right::after {
+    opacity: 1;
+}
+
+.toolbar-more {
+    font-weight: bold;
+}
+
+.toolbar-overflow {
+    display: none;
+    position: absolute;
+    top: 100%;
+    right: 0;
+    background: #fff;
+    border: 1px solid #e0e0d8;
+    border-radius: 6px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    padding: 4px;
+    z-index: 200;
+    min-width: 140px;
+}
+
+.toolbar-overflow.open {
+    display: block;
+}
+
+.toolbar-overflow button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 8px 12px;
+    border: none;
+    background: transparent;
+    font-size: 13px;
+    color: #555;
+    cursor: pointer;
+    border-radius: 4px;
+    text-align: left;
+}
+
+.toolbar-overflow button:hover {
+    background: #f0f0ec;
+}
+
+.editor-back {
+    font-size: 16px;
+    text-decoration: none;
+    color: #888;
+    padding: 4px 8px;
+    min-width: 36px;
+    min-height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.editor-status {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-left: auto;
+    flex-shrink: 0;
+    background: transparent;
+    transition: background 0.2s;
+}
+
+.editor-status.dirty {
+    background: #f59e0b;
+}
+
+.editor-status.saving {
+    background: #3b82f6;
+}
+
+.editor-status.saved {
+    background: #22c55e;
+}
+
+.editor-meta {
+    padding: 12px 16px;
+    border-bottom: 1px solid #e6e6e0;
+    background: #f5f3e8;
+    flex-shrink: 0;
+}
+
+.meta-title {
+    width: 100%;
+    border: none;
+    background: transparent;
+    font-size: 20px;
+    font-weight: 400;
+    color: #111;
+    padding: 2px 0;
+    margin-bottom: 6px;
+    outline: none;
+    font-family: 'Iosevka SS14 Web', Georgia, serif;
+    letter-spacing: 0.01em;
+}
+
+.meta-title::placeholder {
+    color: #aaa;
+}
+
+.tags-input-wrapper {
+    position: relative;
+}
+
+.meta-tags {
+    width: 100%;
+    border: none;
+    background: transparent;
+    font-size: 12px;
+    color: #666;
+    padding: 2px 0;
+    margin-bottom: 2px;
+    outline: none;
+    font-family: 'Iosevka SS14 Web', monospace;
+    letter-spacing: 0.02em;
+}
+
+.meta-tags::placeholder {
+    color: #aaa;
+}
+
+.tags-dropdown {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    max-height: 200px;
+    overflow-y: auto;
+    z-index: 200;
+}
+
+.tags-dropdown.open {
+    display: block;
+}
+
+.tags-dropdown-item {
+    padding: 10px 12px;
+    cursor: pointer;
+    font-family: 'SF Mono', 'Menlo', monospace;
+    font-size: 14px;
+}
+
+.tags-dropdown-item:hover,
+.tags-dropdown-item.selected {
+    background: #f0f0f0;
+}
+
+.tags-dropdown-item:active {
+    background: #e0e0e0;
+}
+
+.meta-date {
+    font-size: 11px;
+    color: #888;
+    font-family: 'SF Mono', 'Menlo', monospace;
+    padding: 2px 0;
+    cursor: pointer;
+}
+
+.meta-date:hover {
+    color: #007aff;
+}
+
+.editor-toolbar {
+    display: flex;
+    gap: 2px;
+    flex: 1;
+    min-width: 0; /* Allow shrinking */
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none; /* IE */
+}
+
+.editor-toolbar::-webkit-scrollbar {
+    display: none; /* Chrome/Safari */
+}
+
+.editor-toolbar button {
+    min-width: 28px;
+    height: 28px;
+    border: none;
+    border-radius: 3px;
+    background: transparent;
+    font-size: 12px;
+    color: #999;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    flex-shrink: 0;
+}
+
+.editor-toolbar button:hover {
+    color: #555;
+    background: rgba(0,0,0,0.04);
+}
+
+.editor-toolbar button:active {
+    background: rgba(0,0,0,0.08);
+}
+
+.toolbar-sep {
+    width: 1px;
+    height: 12px;
+    background: #e0e0d8;
+    margin: 0 4px;
+    align-self: center;
+    flex-shrink: 0;
+}
+
+.editor-wrapper {
+    display: flex;
+}
+
+.editor-gutter {
+    width: 24px;
+    flex-shrink: 0;
+    background: transparent;
+    border-right: none;
+    overflow: hidden;
+    position: relative;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.editor-gutter .fold-toggle {
+    position: absolute;
+    left: 0;
+    width: 24px;
+    height: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #bbb;
+    font-size: 10px;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.editor-gutter .fold-toggle:hover {
+    color: #888;
+}
+
+.editor-gutter .fold-toggle.folded {
+    color: #999;
+}
+
+.editor-content {
+    flex: 1;
+    padding: 20px !important;
+    padding-bottom: 50vh !important; /* extra space for mobile keyboard */
+    font-family: 'Iosevka SS14 Web', 'SF Mono', 'Menlo', monospace !important;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.7;
+    outline: none;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    background: #f5f3e8 !important;
+    color: #222 !important;
+}
+
+.editor-content:empty:before {
+    content: 'Start writing...';
+    color: #aaa;
+}
+
+.editor-content .line {
+    display: block;
+    min-height: 26px;
+}
+
+.editor-content .line.header.folded {
+    color: #666;
+}
+
+.editor-content .line.header.folded::after {
+    content: ' [...]';
+    color: #999;
+}
+
+.h1 { font-family: 'Iosevka Heading', monospace; font-weight: 900; color: #333; }
+.h2 { font-family: 'Iosevka Heading', monospace; font-weight: 900; color: #444; }
+.h3 { font-family: 'Iosevka Heading', monospace; font-weight: 900; color: #555; font-style: italic; }
+
+/* Block controls - shown in gutter */
+.line {
+    position: relative;
+}
+
+/* Image preview in editor - hide link text, show only image */
+.line.image-line {
+    padding: 4px 0;
+    font-size: 0; /* Hide the link text */
+}
+
+.image-preview-container {
+    position: relative;
+    display: inline-block;
+    font-size: 16px; /* Restore font size for any text inside */
+}
+
+.line.image-line .image-preview {
+    max-width: 300px;
+    max-height: 200px;
+    border-radius: 6px;
+    display: block;
+}
+
+.image-delete {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 24px;
+    height: 24px;
+    border: none;
+    background: rgba(0,0,0,0.7);
+    color: white;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 14px;
+    line-height: 1;
+    display: none;
+    z-index: 10;
+}
+
+.image-preview-container:hover .image-delete {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Table line styles - plain text editing */
+.line.table-row {
+    font-family: 'Iosevka SS14 Web', 'SF Mono', monospace;
+    background: #fffef8;
+    border-left: 3px solid #d4cfc0;
+    padding-left: 8px;
+    margin-left: -11px;
+}
+
+.line.table-row.table-separator {
+    color: #999;
+}
+
+.line.table-row.table-header {
+    background: #f8f6f0;
+    font-weight: 600;
+}
+
+/* Table controls bar - shown when cursor is in table */
+.table-controls-bar {
+    display: none;
+    position: sticky;
+    top: 40px;
+    z-index: 50;
+    background: #f5f3ea;
+    border: 1px solid #d4cfc0;
+    border-radius: 6px;
+    padding: 6px 10px;
+    margin: 4px 0;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.table-controls-bar.visible {
+    display: flex;
+}
+
+.table-controls-bar .table-btn {
+    font-family: 'Iosevka SS14 Web', sans-serif;
+    font-size: 11px;
+    padding: 4px 10px;
+    border: 1px solid #c4b8a0;
+    border-radius: 4px;
+    background: #fff;
+    color: #5a5040;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+}
+
+.table-controls-bar .table-btn:hover {
+    background: #f0ede5;
+    border-color: #8b7355;
+}
+
+.table-controls-bar .table-btn.danger {
+    color: #8b5a5a;
+    border-color: #d4b8b8;
+}
+
+.table-controls-bar .table-btn.danger:hover {
+    background: #faf0f0;
+    border-color: #b88a8a;
+}
+
+.table-controls-bar .table-label {
+    font-size: 11px;
+    color: #888;
+    font-family: 'SF Mono', monospace;
+}
+
+@media screen and (max-width: 768px) {
+    .meta-title {
+        font-size: 18px;
+    }
+    .editor-content {
+        font-size: 16px;
+    }
+    .editor-wrapper {
+        flex-direction: row-reverse;
+    }
+    .editor-gutter {
+        border-right: none;
+        border-left: none;
+    }
+}
+
+@media screen and (max-width: 480px) {
+    .editor-header {
+        padding: 4px 6px;
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 100;
+    }
+    
+    .editor-meta {
+        padding-top: 52px; /* Space for fixed header */
+    }
+    
+    .editor-back {
+        min-width: 32px;
+        min-height: 32px;
+        padding: 2px 4px;
+    }
+    
+    .editor-toolbar {
+        gap: 1px;
+    }
+    
+    .editor-toolbar button {
+        min-width: 26px;
+        height: 26px;
+        font-size: 11px;
+    }
+    
+    .toolbar-sep {
+        margin: 0 2px;
+        height: 10px;
+    }
+}
+
+/* Modal styles */
+.modal-overlay {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.modal-overlay.open {
+    display: flex;
+}
+
+.modal-content {
+    background: #fff;
+    border-radius: 12px;
+    width: 100%;
+    max-width: 400px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+    overflow: hidden;
+}
+
+.modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    border-bottom: 1px solid #e0e0e0;
+}
+
+.modal-title {
+    font-weight: 600;
+    font-size: 17px;
+}
+
+.modal-close {
+    background: none;
+    border: none;
+    font-size: 18px;
+    color: #666;
+    cursor: pointer;
+    padding: 4px;
+}
+
+.modal-body {
+    padding: 20px;
+}
+
+.modal-label {
+    display: block;
+    font-size: 14px;
+    color: #555;
+    margin-bottom: 16px;
+}
+
+.modal-input {
+    display: block;
+    width: 100%;
+    margin-top: 6px;
+    padding: 10px 12px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    font-size: 16px;
+    outline: none;
+}
+
+.modal-input:focus {
+    border-color: #007aff;
+}
+
+.modal-footer {
+    display: flex;
+    gap: 10px;
+    padding: 16px 20px;
+    border-top: 1px solid #e0e0e0;
+    background: #fafafa;
+}
+
+.modal-footer-spacer {
+    flex: 1;
+}
+
+.modal-btn {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 8px;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.modal-btn-primary {
+    background: #007aff;
+    color: #fff;
+}
+
+.modal-btn-primary:active {
+    background: #0056b3;
+}
+
+.modal-btn-secondary {
+    background: #e8e8e8;
+    color: #333;
+}
+
+.modal-btn-secondary:active {
+    background: #d0d0d0;
+}
+
+#link-modal-delete {
+    color: #dc3545;
+}
+
+/* Properties Modal */
+.modal-content-wide {
+    max-width: 500px;
+}
+
+.props-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-height: 50vh;
+    overflow-y: auto;
+    margin-bottom: 16px;
+}
+
+.props-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    animation: prop-slide-in 0.2s ease-out;
+}
+
+@keyframes prop-slide-in {
+    from {
+        opacity: 0;
+        transform: translateY(-8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.props-key-input {
+    width: 35%;
+    padding: 10px 12px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    font-size: 14px;
+    font-family: 'Iosevka SS14 Web', monospace;
+    background: #fafafa;
+    transition: border-color 0.15s, background 0.15s;
+}
+
+.props-key-input:focus {
+    outline: none;
+    border-color: #8b7355;
+    background: #fff;
+}
+
+.props-key-input::placeholder {
+    color: #bbb;
+}
+
+.props-value-input {
+    flex: 1;
+    padding: 10px 12px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    font-size: 14px;
+    font-family: inherit;
+    transition: border-color 0.15s;
+}
+
+.props-value-input:focus {
+    outline: none;
+    border-color: #8b7355;
+}
+
+.props-value-input::placeholder {
+    color: #bbb;
+}
+
+.props-delete-btn {
+    width: 36px;
+    height: 36px;
+    border: none;
+    background: transparent;
+    color: #ccc;
+    font-size: 18px;
+    cursor: pointer;
+    border-radius: 6px;
+    transition: color 0.15s, background 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.props-delete-btn:hover {
+    color: #dc3545;
+    background: #fee;
+}
+
+.props-add-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 16px;
+    border: 2px dashed #ddd;
+    border-radius: 8px;
+    background: transparent;
+    color: #888;
+    font-size: 14px;
+    cursor: pointer;
+    transition: border-color 0.15s, color 0.15s, background 0.15s;
+    width: 100%;
+    justify-content: center;
+}
+
+.props-add-btn:hover {
+    border-color: #8b7355;
+    color: #8b7355;
+    background: #faf9f5;
+}
+
+.props-add-icon {
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.props-empty {
+    text-align: center;
+    padding: 32px 16px;
+    color: #999;
+    font-size: 14px;
+}
+
+/* Link styles in editor */
+.org-link {
+    color: #007aff;
+    text-decoration: none;
+    cursor: pointer;
+    border-bottom: 1px solid rgba(0, 122, 255, 0.3);
+}
+
+.org-link:hover {
+    border-bottom-color: #007aff;
+}

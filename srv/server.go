@@ -159,11 +159,15 @@ func (s *Server) HandleEdit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	data := struct {
-		Note    *org.Note
-		TagsStr string
+		Note       *org.Note
+		TagsStr    string
+		OrgContent string
+		AllTags    []string
 	}{
-		Note:    note,
-		TagsStr: strings.Join(note.Tags, ", "),
+		Note:       note,
+		TagsStr:    strings.Join(note.Tags, ", "),
+		OrgContent: note.BodyOnly,
+		AllTags:    org.GetAllTags(s.notes),
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -454,17 +458,26 @@ func (s *Server) HandleQuickJournal(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// HandleJournalPage shows a simple page with a button to create/open journal
-func (s *Server) HandleJournalPage(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err := s.renderTemplate(w, "journal.html", nil); err != nil {
-		slog.Warn("render template", "error", err)
-		http.Error(w, "Internal error", 500)
+// HandleJournal handles GET /journal
+// Auto-creates/opens today's journal
+// TEMP DISABLED - set to true to enable
+const journalAutoRedirect = true
+
+func (s *Server) HandleJournal(w http.ResponseWriter, r *http.Request) {
+	if journalAutoRedirect {
+		s.doJournalEntry(w, r)
+		return
 	}
+	// Show placeholder page while creating shortcut
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Write([]byte(`<!DOCTYPE html><html><head><title>Journal</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#f5f3e8;font-family:sans-serif;}</style>
+</head><body><h1>Journal</h1></body></html>`))
 }
 
-// HandleJournalGo handles POST /journal - creates/opens today's journal and redirects to edit
-func (s *Server) HandleJournalGo(w http.ResponseWriter, r *http.Request) {
+// doJournalEntry creates/opens today's journal and redirects to edit
+func (s *Server) doJournalEntry(w http.ResponseWriter, r *http.Request) {
 	now := time.Now()
 	todayPrefix := now.Format("20060102") // YYYYMMDD
 
@@ -892,6 +905,10 @@ func (s *Server) renderTemplate(w http.ResponseWriter, name string, data any) er
 			b, _ := json.Marshal(v)
 			return template.JS(b)
 		},
+		"json": func(v interface{}) template.JS {
+			b, _ := json.Marshal(v)
+			return template.JS(b)
+		},
 		"lower": strings.ToLower,
 	}
 
@@ -1119,8 +1136,7 @@ func (s *Server) Serve(addr string) error {
 	mux.HandleFunc("GET /new", s.HandleNew)
 	mux.HandleFunc("POST /new", s.HandleCreateNote)
 	mux.HandleFunc("POST /quick-journal", s.HandleQuickJournal)
-	mux.HandleFunc("GET /journal", s.HandleJournalPage)
-	mux.HandleFunc("POST /journal", s.HandleJournalGo)
+	mux.HandleFunc("GET /journal", s.HandleJournal)
 	mux.HandleFunc("POST /quick-capture", s.HandleQuickCapture)
 	mux.HandleFunc("GET /capture", s.HandleCapturePage)
 	mux.HandleFunc("GET /share", s.HandleShare)

@@ -7,8 +7,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Denote">
-    <link rel="apple-touch-icon" href="/static/icon-192.png">
-    <link rel="manifest" href="/static/manifest.json">
+    <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
+    <link rel="manifest" href="/manifest.json">
     <title>{{block "title" .}}denote{{end}}</title>
     <link rel="stylesheet" href="/static/style.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -23,6 +23,90 @@
     if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('/sw.js').catch(err => console.log('SW registration failed:', err));
     }
+    </script>
+    <script>
+    // PWA Debug - tap the version number 5 times to see debug info
+    (function() {
+        let tapCount = 0;
+        let lastTap = 0;
+        document.addEventListener('click', async (e) => {
+            if (e.target.closest('.app-count, .header-title')) {
+                const now = Date.now();
+                if (now - lastTap < 500) tapCount++;
+                else tapCount = 1;
+                lastTap = now;
+                
+                if (tapCount >= 5) {
+                    tapCount = 0;
+                    let info = 'PWA Debug Info:\n\n';
+                    info += 'URL: ' + location.href + '\n';
+                    info += 'Protocol: ' + location.protocol + '\n';
+                    info += 'Secure: ' + (location.protocol === 'https:') + '\n\n';
+                    
+                    // Service Worker
+                    try {
+                        const reg = await navigator.serviceWorker.getRegistration();
+                        if (reg) {
+                            info += 'Service Worker: YES\n';
+                            info += 'SW Scope: ' + reg.scope + '\n';
+                            info += 'SW State: ' + (reg.active?.state || reg.installing?.state || reg.waiting?.state || 'unknown') + '\n';
+                        } else {
+                            info += 'Service Worker: NO\n';
+                        }
+                    } catch(e) {
+                        info += 'Service Worker Error: ' + e.message + '\n';
+                    }
+                    
+                    // Manifest
+                    const manifestLink = document.querySelector('link[rel=manifest]');
+                    info += '\nManifest Link: ' + (manifestLink?.href || 'MISSING') + '\n';
+                    try {
+                        const resp = await fetch('/manifest.json');
+                        info += 'Manifest Status: ' + resp.status + '\n';
+                        info += 'Manifest Type: ' + resp.headers.get('content-type') + '\n';
+                        const m = await resp.json();
+                        info += 'Manifest Name: ' + m.name + '\n';
+                        info += 'Manifest Icons: ' + m.icons?.length + '\n';
+                        info += 'Manifest Display: ' + m.display + '\n';
+                    } catch(e) {
+                        info += 'Manifest Error: ' + e.message + '\n';
+                    }
+                    
+                    // beforeinstallprompt
+                    info += '\nInstall Prompt Fired: ' + (window._pwaPromptFired ? 'YES' : 'NO') + '\n';
+                    
+                    // Check if already installed
+                    if ('getInstalledRelatedApps' in navigator) {
+                        try {
+                            const apps = await navigator.getInstalledRelatedApps();
+                            info += 'Related Apps Installed: ' + apps.length + '\n';
+                        } catch(e) {
+                            info += 'Related Apps Check: ' + e.message + '\n';
+                        }
+                    }
+                    
+                    // Check display-mode
+                    info += 'Display Mode Standalone: ' + window.matchMedia('(display-mode: standalone)').matches + '\n';
+                    
+                    alert(info);
+                    
+                    // Offer manual install if prompt is available
+                    if (window._pwaPrompt) {
+                        if (confirm('Install prompt available. Install now?')) {
+                            window._pwaPrompt.prompt();
+                        }
+                    }
+                }
+            }
+        });
+        
+        // Track install prompt
+        window.addEventListener('beforeinstallprompt', (e) => {
+            window._pwaPromptFired = true;
+            window._pwaPrompt = e;
+            console.log('PWA install prompt available!');
+        });
+    })();
     </script>
 </body>
 </html>
