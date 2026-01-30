@@ -4,25 +4,27 @@
 <div class="editor-container">
     <header class="editor-header">
         <a href="/" class="editor-back">✕</a>
-        <div class="editor-toolbar">
-            <button type="button" data-action="undo" title="Undo">↩</button>
-            <button type="button" data-action="redo" title="Redo">↪</button>
-            <span class="toolbar-sep"></span>
-            <button type="button" data-action="dedent" title="Dedent">←</button>
-            <button type="button" data-action="indent" title="Indent">→</button>
-            <span class="toolbar-sep"></span>
-            <button type="button" data-action="heading" title="Heading">H</button>
-            <button type="button" data-action="list" title="List">•</button>
-            <button type="button" data-action="link" title="Link">🔗</button>
-            <button type="button" data-action="image" title="Image">🖼</button>
-            <button type="button" data-action="table" title="Insert Table">⊞</button>
-            <span class="toolbar-sep"></span>
-            <button type="button" data-action="move-up" title="Move block up">▲</button>
-            <button type="button" data-action="move-down" title="Move block down">▼</button>
-            <span class="toolbar-sep"></span>
-            <button type="button" data-action="properties" title="Properties">⚙</button>
-            <span class="toolbar-sep"></span>
-            <button type="button" data-action="cycle-fold" title="Cycle fold">⋯</button>
+        <div class="toolbar-wrapper">
+            <div class="editor-toolbar">
+                <button type="button" data-action="undo" title="Undo">↩</button>
+                <button type="button" data-action="redo" title="Redo">↪</button>
+                <span class="toolbar-sep"></span>
+                <button type="button" data-action="dedent" title="Dedent">←</button>
+                <button type="button" data-action="indent" title="Indent">→</button>
+                <span class="toolbar-sep"></span>
+                <button type="button" data-action="heading" title="Heading">H</button>
+                <button type="button" data-action="list" title="List">•</button>
+                <button type="button" data-action="link" title="Link">🔗</button>
+                <button type="button" data-action="image" title="Image">🖼</button>
+                <button type="button" data-action="table" title="Insert Table">⊞</button>
+                <span class="toolbar-sep"></span>
+                <button type="button" data-action="move-up" title="Move block up">▲</button>
+                <button type="button" data-action="move-down" title="Move block down">▼</button>
+                <span class="toolbar-sep"></span>
+                <button type="button" data-action="properties" title="Properties">⚙</button>
+                <span class="toolbar-sep"></span>
+                <button type="button" data-action="cycle-fold" title="Cycle fold">⋯</button>
+            </div>
         </div>
         <span class="editor-status" id="status"></span>
     </header>
@@ -153,6 +155,29 @@ html, body {
     position: sticky;
     top: 0;
     z-index: 100;
+}
+
+.toolbar-wrapper {
+    flex: 1;
+    min-width: 0;
+    position: relative;
+}
+
+.toolbar-wrapper::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 20px;
+    background: linear-gradient(to right, transparent, #f5f3e8);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s;
+}
+
+.toolbar-wrapper.can-scroll-right::after {
+    opacity: 1;
 }
 
 .editor-back {
@@ -287,7 +312,15 @@ html, body {
     display: flex;
     gap: 2px;
     flex: 1;
+    min-width: 0; /* Allow shrinking */
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none; /* IE */
+}
+
+.editor-toolbar::-webkit-scrollbar {
+    display: none; /* Chrome/Safari */
 }
 
 .editor-toolbar button {
@@ -318,6 +351,7 @@ html, body {
     background: #e0e0d8;
     margin: 0 4px;
     align-self: center;
+    flex-shrink: 0;
 }
 
 .editor-wrapper {
@@ -550,6 +584,42 @@ html, body {
     .editor-gutter {
         border-right: none;
         border-left: none;
+    }
+}
+
+@media screen and (max-width: 480px) {
+    .editor-header {
+        padding: 4px 6px;
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 100;
+    }
+    
+    .editor-meta {
+        padding-top: 52px; /* Space for fixed header */
+    }
+    
+    .editor-back {
+        min-width: 32px;
+        min-height: 32px;
+        padding: 2px 4px;
+    }
+    
+    .editor-toolbar {
+        gap: 1px;
+    }
+    
+    .editor-toolbar button {
+        min-width: 26px;
+        height: 26px;
+        font-size: 11px;
+    }
+    
+    .toolbar-sep {
+        margin: 0 2px;
+        height: 10px;
     }
 }
 
@@ -1375,6 +1445,7 @@ html, body {
                 img.className = 'image-preview';
                 img.src = '/' + imageMatch[1];
                 img.alt = 'Image preview';
+                img.onload = () => updateGutter(); // Update gutter when image loads
                 imgContainer.appendChild(img);
                 
                 const deleteBtn = document.createElement('button');
@@ -2065,6 +2136,17 @@ html, body {
     
     // Toolbar actions - use mousedown/touchstart to prevent focus loss on mobile
     const toolbar = document.querySelector('.editor-toolbar');
+    const toolbarWrapper = document.querySelector('.toolbar-wrapper');
+    
+    // Update scroll indicator
+    function updateToolbarScroll() {
+        if (!toolbarWrapper) return;
+        const canScrollRight = toolbar.scrollWidth > toolbar.clientWidth + toolbar.scrollLeft + 5;
+        toolbarWrapper.classList.toggle('can-scroll-right', canScrollRight);
+    }
+    toolbar.addEventListener('scroll', updateToolbarScroll);
+    window.addEventListener('resize', updateToolbarScroll);
+    updateToolbarScroll();
     
     // Prevent buttons from stealing focus (keeps keyboard open on mobile)
     toolbar.addEventListener('mousedown', (e) => {
@@ -2714,13 +2796,6 @@ html, body {
             
             scheduleSave();
         }
-    });
-    
-    // Sync gutter scroll with window
-    window.addEventListener('scroll', () => {
-        const editorRect = editor.getBoundingClientRect();
-        const gutterOffset = Math.max(0, -editorRect.top);
-        gutter.style.transform = `translateY(-${gutterOffset}px)`;
     });
     
     // Save on blur
