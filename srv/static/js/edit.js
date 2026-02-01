@@ -437,6 +437,55 @@
     }
     
     // Delete current row from table
+    // Add a horizontal separator line to table at cursor position
+    function addTableSeparatorAtCursor() {
+        saveUndoState();
+        const scrollY = saveScrollPosition();
+        const text = getPlainText();
+        const lines = text.split('\n');
+        const currentLine = getCurrentLine();
+        if (!currentLine) return;
+        
+        const lineIndex = parseInt(currentLine.dataset.lineIndex);
+        const bounds = findTableBounds(lines, lineIndex);
+        if (!bounds) return;
+        
+        // Parse current row to get column count and widths
+        const tableLines = lines.slice(bounds.start, bounds.end + 1);
+        const dataRows = tableLines.filter(l => !isTableSeparator(l));
+        if (dataRows.length === 0) return;
+        
+        const colCount = Math.max(...dataRows.map(r => parseTableCells(r).length));
+        const colWidths = [];
+        for (let c = 0; c < colCount; c++) {
+            let maxWidth = 3;
+            dataRows.forEach(row => {
+                const cells = parseTableCells(row);
+                const cell = cells[c] || '';
+                maxWidth = Math.max(maxWidth, cell.length);
+            });
+            colWidths.push(maxWidth);
+        }
+        
+        // Create separator line with proper widths
+        const sepLine = generateSeparatorLine(colWidths);
+        
+        // Insert after current line
+        lines.splice(lineIndex + 1, 0, sepLine);
+        
+        renderContent(lines.join('\n'));
+        scheduleSave();
+        restoreScrollPosition(scrollY);
+        
+        // Focus the line after the separator
+        setTimeout(() => {
+            const newLine = editor.querySelector(`[data-line-index="${lineIndex + 2}"]`);
+            if (newLine) {
+                newLine.focus();
+            }
+        }, 0);
+    }
+    
     function deleteTableRowAtCursor() {
         saveUndoState();
         const scrollY = saveScrollPosition();
@@ -533,6 +582,7 @@
             <span class="table-label">Table:</span>
             <button type="button" class="table-btn" data-table-action="add-row">+ Row</button>
             <button type="button" class="table-btn" data-table-action="add-col">+ Col</button>
+            <button type="button" class="table-btn" data-table-action="add-sep">+ ―</button>
             <button type="button" class="table-btn danger" data-table-action="del-row">− Row</button>
             <button type="button" class="table-btn danger" data-table-action="del-col">− Col</button>
             <button type="button" class="table-btn" data-table-action="align">Align</button>
@@ -550,6 +600,7 @@
             switch (action) {
                 case 'add-row': addTableRowAtCursor(); break;
                 case 'add-col': addTableColAtCursor(); break;
+                case 'add-sep': addTableSeparatorAtCursor(); break;
                 case 'del-row': deleteTableRowAtCursor(); break;
                 case 'del-col': deleteTableColAtCursor(); break;
                 case 'align': alignTableAtCursor(); break;
@@ -1840,9 +1891,9 @@
         }
     });
     
-    // Shortcut handling for ,h and ,l
+    // Shortcut handling for ,h, ,l, and ,t
     editor.addEventListener('keydown', (e) => {
-        if (e.key === 'h' || e.key === 'l') {
+        if (e.key === 'h' || e.key === 'l' || e.key === 't') {
             const sel = window.getSelection();
             if (sel.rangeCount === 0) return;
             
@@ -1938,6 +1989,61 @@
                     sel.addRange(newRange);
                     
                     updateGutter();
+                    scheduleSave();
+                } else if (e.key === 't') {
+                    // Insert a table after current line
+                    saveUndoState();
+                    
+                    // Check if current line has text - use words as column headers
+                    const lineText = (before + after).trim();
+                    let headers = ['Col1', 'Col2'];
+                    if (lineText) {
+                        headers = lineText.split(/\s+/).filter(w => w);
+                        if (headers.length < 2) headers.push('Col2');
+                        // Clear the current line
+                        textNode.textContent = '';
+                    }
+                    
+                    // Build table with dynamic headers
+                    const colWidths = headers.map(h => Math.max(h.length, 3));
+                    const headerRow = '| ' + headers.map((h, i) => h.padEnd(colWidths[i])).join(' | ') + ' |';
+                    const sepRow = '|' + colWidths.map(w => '-'.repeat(w + 2)).join('+') + '|';
+                    const dataRow = '| ' + colWidths.map(w => ' '.repeat(w)).join(' | ') + ' |';
+                    const tableLines = [headerRow, sepRow, dataRow];
+                    
+                    // Insert table lines after current line
+                    let insertAfter = currentLine;
+                    tableLines.forEach((tableLine, idx) => {
+                        const newLine = document.createElement('div');
+                        newLine.className = 'line table-row';
+                        if (idx === 1) {
+                            newLine.classList.add('table-separator');
+                        } else if (idx === 0) {
+                            newLine.classList.add('table-header');
+                        }
+                        newLine.textContent = tableLine;
+                        insertAfter.after(newLine);
+                        insertAfter = newLine;
+                    });
+                    
+                    // Update line indices
+                    editor.querySelectorAll('.line').forEach((line, i) => {
+                        line.dataset.lineIndex = i;
+                    });
+                    
+                    // Focus the data row (third table line)
+                    const dataRowEl = currentLine.nextElementSibling?.nextElementSibling?.nextElementSibling;
+                    if (dataRowEl) {
+                        dataRowEl.focus();
+                        const newRange = document.createRange();
+                        newRange.setStart(dataRowEl.firstChild, 2); // After "| "
+                        newRange.collapse(true);
+                        sel.removeAllRanges();
+                        sel.addRange(newRange);
+                    }
+                    
+                    updateGutter();
+                    updateTableControls();
                     scheduleSave();
                 }
             }

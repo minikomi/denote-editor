@@ -24,6 +24,7 @@ import (
 
 	_ "image/gif"
 	_ "golang.org/x/image/webp"
+	xdraw "golang.org/x/image/draw"
 )
 
 type Server struct {
@@ -851,6 +852,32 @@ func (s *Server) HandleUploadImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Decode the image
+	img, _, err := image.Decode(file)
+	if err != nil {
+		http.Error(w, "Failed to decode image", 400)
+		return
+	}
+
+	// Resize if larger than 1200px on longest side
+	const maxDimension = 1200
+	bounds := img.Bounds()
+	origWidth := bounds.Dx()
+	origHeight := bounds.Dy()
+
+	if origWidth > maxDimension || origHeight > maxDimension {
+		var newWidth, newHeight int
+		if origWidth > origHeight {
+			newWidth = maxDimension
+			newHeight = origHeight * maxDimension / origWidth
+		} else {
+			newHeight = maxDimension
+			newWidth = origWidth * maxDimension / origHeight
+		}
+		img = resizeImage(img, newWidth, newHeight)
+		slog.Info("resized image", "from", fmt.Sprintf("%dx%d", origWidth, origHeight), "to", fmt.Sprintf("%dx%d", newWidth, newHeight))
+	}
+
 	// Create images directory
 	imagesDir := filepath.Join(s.NotesDir, "images")
 	if err := os.MkdirAll(imagesDir, 0755); err != nil {
@@ -858,9 +885,13 @@ func (s *Server) HandleUploadImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Generate unique filename
+	// Generate unique filename - always save as JPEG for consistency and smaller size
 	randomBytes := make([]byte, 8)
 	rand.Read(randomBytes)
+	// Convert PNG/WebP to JPEG for smaller file size, keep original ext for GIF
+	if ext != ".gif" {
+		ext = ".jpg"
+	}
 	filename := fmt.Sprintf("%s-%s%s",
 		time.Now().Format("20060102-150405"),
 		hex.EncodeToString(randomBytes),
@@ -875,7 +906,18 @@ func (s *Server) HandleUploadImage(w http.ResponseWriter, r *http.Request) {
 	}
 	defer dst.Close()
 
-	if _, err := io.Copy(dst, file); err != nil {
+	// Encode based on extension
+	if ext == ".jpg" {
+		err = jpeg.Encode(dst, img, &jpeg.Options{Quality: 85})
+	} else if ext == ".png" {
+		err = png.Encode(dst, img)
+	} else {
+		// For GIF, we need to re-read and copy the original file
+		// since we can't easily re-encode animated GIFs
+		file.Seek(0, 0)
+		_, err = io.Copy(dst, file)
+	}
+	if err != nil {
 		http.Error(w, "Failed to save image", 500)
 		return
 	}
@@ -887,6 +929,13 @@ func (s *Server) HandleUploadImage(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]string{
 		"path": "images/" + filename,
 	})
+}
+
+// resizeImage resizes an image to the specified dimensions using high-quality interpolation
+func resizeImage(img image.Image, width, height int) image.Image {
+	dst := image.NewRGBA(image.Rect(0, 0, width, height))
+	xdraw.CatmullRom.Scale(dst, dst.Bounds(), img, img.Bounds(), xdraw.Over, nil)
+	return dst
 }
 
 func (s *Server) renderTemplate(w http.ResponseWriter, name string, data any) error {
