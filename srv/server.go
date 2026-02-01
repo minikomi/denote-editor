@@ -938,6 +938,189 @@ func resizeImage(img image.Image, width, height int) image.Image {
 	return dst
 }
 
+// Version represents a historical version of a note from syncthing .stversions
+type Version struct {
+	Timestamp string `json:"timestamp"`
+	Date      string `json:"date"`
+	Filename  string `json:"filename"`
+}
+
+// HandleListVersions returns list of available versions for a note
+func (s *Server) HandleListVersions(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+
+	// Find the note to get its filename
+	var note *org.Note
+	for _, n := range s.notes {
+		if n.Identifier == id {
+			note = n
+			break
+		}
+	}
+	if note == nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	// Look for versions in .stversions
+	// Syncthing stores versions as: filename~YYYYMMDD-HHMMSS.ext
+	stVersionsDir := filepath.Join(filepath.Dir(s.NotesDir), ".stversions", "notes")
+	baseFilename := filepath.Base(note.Path)
+	baseName := strings.TrimSuffix(baseFilename, ".org")
+
+	var versions []Version
+
+	entries, err := os.ReadDir(stVersionsDir)
+	if err != nil {
+		// No versions directory yet - return empty list
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(versions)
+		return
+	}
+
+	for _, entry := range entries {
+		name := entry.Name()
+		// Match pattern: baseName~YYYYMMDD-HHMMSS.org
+		if !strings.HasPrefix(name, baseName+"~") || !strings.HasSuffix(name, ".org") {
+			continue
+		}
+
+		// Extract timestamp: between ~ and .org
+		tsPart := strings.TrimPrefix(name, baseName+"~")
+		tsPart = strings.TrimSuffix(tsPart, ".org")
+
+		// Parse timestamp YYYYMMDD-HHMMSS
+		if len(tsPart) == 15 {
+			t, err := time.Parse("20060102-150405", tsPart)
+			if err == nil {
+				versions = append(versions, Version{
+					Timestamp: tsPart,
+					Date:      t.Format("Jan 2, 2006 3:04 PM"),
+					Filename:  name,
+				})
+			}
+		}
+	}
+
+	// Sort by timestamp descending (newest first)
+	for i := 0; i < len(versions)-1; i++ {
+		for j := i + 1; j < len(versions); j++ {
+			if versions[j].Timestamp > versions[i].Timestamp {
+				versions[i], versions[j] = versions[j], versions[i]
+			}
+		}
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(versions)
+}
+
+// HandleGetVersion returns the content of a specific version
+func (s *Server) HandleGetVersion(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	ts := r.PathValue("timestamp")
+
+	// Find the note
+	var note *org.Note
+	for _, n := range s.notes {
+		if n.Identifier == id {
+			note = n
+			break
+		}
+	}
+	if note == nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	// Build version file path
+	stVersionsDir := filepath.Join(filepath.Dir(s.NotesDir), ".stversions", "notes")
+	baseFilename := filepath.Base(note.Path)
+	baseName := strings.TrimSuffix(baseFilename, ".org")
+	versionFile := filepath.Join(stVersionsDir, baseName+"~"+ts+".org")
+
+	// Read and parse the version
+	content, err := os.ReadFile(versionFile)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	// Parse to extract body (skip frontmatter)
+	lines := strings.Split(string(content), "\n")
+	var bodyLines []string
+	inFrontmatter := false
+	for i, line := range lines {
+		if i == 0 && strings.HasPrefix(line, "#+") {
+			inFrontmatter = true
+			continue
+		}
+		if inFrontmatter && strings.HasPrefix(line, "#+") {
+			continue
+		}
+		if inFrontmatter && !strings.HasPrefix(line, "#+") {
+			inFrontmatter = false
+			// Skip leading empty line after frontmatter
+			if strings.TrimSpace(line) == "" {
+				continue
+			}
+		}
+		bodyLines = append(bodyLines, line)
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]string{
+		"content": strings.Join(bodyLines, "\n"),
+	})
+}
+
+// HandleRestoreVersion restores a note to a specific version
+func (s *Server) HandleRestoreVersion(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	ts := r.PathValue("timestamp")
+
+	// Find the note
+	var note *org.Note
+	for _, n := range s.notes {
+		if n.Identifier == id {
+			note = n
+			break
+		}
+	}
+	if note == nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	// Build version file path
+	stVersionsDir := filepath.Join(filepath.Dir(s.NotesDir), ".stversions", "notes")
+	baseFilename := filepath.Base(note.Path)
+	baseName := strings.TrimSuffix(baseFilename, ".org")
+	versionFile := filepath.Join(stVersionsDir, baseName+"~"+ts+".org")
+
+	// Read version content
+	content, err := os.ReadFile(versionFile)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	// Write to current note file
+	if err := os.WriteFile(note.Path, content, 0644); err != nil {
+		slog.Warn("restore version failed", "error", err)
+		http.Error(w, "Failed to restore", 500)
+		return
+	}
+
+	slog.Info("restored version", "id", id, "timestamp", ts)
+
+	// Reload notes
+	s.reloadNotes()
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
+}
+
 func (s *Server) renderTemplate(w http.ResponseWriter, name string, data any) error {
 	basePath := filepath.Join(s.TemplatesDir, "app.html")
 	tmplPath := filepath.Join(s.TemplatesDir, name)
@@ -1193,6 +1376,9 @@ func (s *Server) Serve(addr string) error {
 	mux.HandleFunc("GET /note/{id}", s.HandleView)
 	mux.HandleFunc("GET /note/{id}/edit", s.HandleEdit)
 	mux.HandleFunc("POST /note/{id}/save", s.HandleSave)
+	mux.HandleFunc("GET /api/note/{id}/versions", s.HandleListVersions)
+	mux.HandleFunc("GET /api/note/{id}/version/{timestamp}", s.HandleGetVersion)
+	mux.HandleFunc("POST /api/note/{id}/restore/{timestamp}", s.HandleRestoreVersion)
 	mux.HandleFunc("POST /reload", s.HandleReload)
 	mux.HandleFunc("GET /api/search", s.HandleAPISearch)
 	mux.HandleFunc("GET /api/tags", s.HandleAPITags)

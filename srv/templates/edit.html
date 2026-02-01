@@ -40,6 +40,7 @@
                 <button type="button" data-action="move-down" title="Move block down">▼ Move down</button>
                 <button type="button" data-action="properties" title="Properties">⚙ Properties</button>
                 <button type="button" data-action="toggle-images" id="toggle-images-btn" title="Toggle image previews">🖼 Images</button>
+                <button type="button" data-action="versions" title="Version History">🕒 History</button>
             </div>
         </div>
         <span class="editor-status" id="status"></span>
@@ -126,6 +127,32 @@
             <div class="modal-footer-spacer"></div>
             <button type="button" class="modal-btn modal-btn-secondary" id="link-modal-cancel">Cancel</button>
             <button type="button" class="modal-btn modal-btn-primary" id="link-modal-save">Save</button>
+        </div>
+    </div>
+</div>
+
+<!-- Version History Modal -->
+<div id="versions-modal" class="modal-overlay">
+    <div class="modal-content modal-content-wide">
+        <div class="modal-header">
+            <span class="modal-title">Version History</span>
+            <button type="button" class="modal-close" id="versions-modal-close">✕</button>
+        </div>
+        <div class="modal-body">
+            <div id="versions-list" class="versions-list">
+                <div class="versions-loading">Loading versions...</div>
+            </div>
+            <div id="version-preview" class="version-preview" style="display: none;">
+                <div class="version-preview-header">
+                    <span id="version-preview-date"></span>
+                    <button type="button" class="version-preview-back" id="version-preview-back">← Back</button>
+                </div>
+                <pre id="version-preview-content" class="version-preview-content"></pre>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="modal-btn modal-btn-secondary" id="versions-modal-cancel">Close</button>
+            <button type="button" class="modal-btn modal-btn-primary" id="versions-restore-btn" style="display: none;">Restore This Version</button>
         </div>
     </div>
 </div>

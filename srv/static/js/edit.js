@@ -1542,7 +1542,7 @@
         closeOverflow();
         
         const line = getCurrentLine();
-        if (!line && !['undo', 'redo', 'cycle-fold', 'properties', 'table', 'toggle-images'].includes(action)) return;
+        if (!line && !['undo', 'redo', 'cycle-fold', 'properties', 'table', 'toggle-images', 'versions'].includes(action)) return;
         
         const text = getPlainText();
         const lines = text.split('\n');
@@ -1716,6 +1716,10 @@
             case 'toggle-images': {
                 editor.classList.toggle('show-images');
                 updateGutter();
+                return;
+            }
+            case 'versions': {
+                openVersionsModal();
                 return;
             }
         }
@@ -2823,4 +2827,131 @@
             closeDateModal();
         }
     });
+    
+    // Version History Modal
+    const versionsModal = document.getElementById('versions-modal');
+    const versionsModalClose = document.getElementById('versions-modal-close');
+    const versionsModalCancel = document.getElementById('versions-modal-cancel');
+    const versionsList = document.getElementById('versions-list');
+    const versionPreview = document.getElementById('version-preview');
+    const versionPreviewDate = document.getElementById('version-preview-date');
+    const versionPreviewContent = document.getElementById('version-preview-content');
+    const versionPreviewBack = document.getElementById('version-preview-back');
+    const versionsRestoreBtn = document.getElementById('versions-restore-btn');
+    
+    let selectedVersionTimestamp = null;
+    
+    async function openVersionsModal() {
+        versionsModal.classList.add('open');
+        versionsList.style.display = 'block';
+        versionPreview.style.display = 'none';
+        versionsRestoreBtn.style.display = 'none';
+        versionsList.innerHTML = '<div class="versions-loading">Loading versions...</div>';
+        
+        try {
+            const resp = await fetch(`/api/note/${DENOTE_CONFIG.noteId}/versions`);
+            const versions = await resp.json();
+            
+            if (!versions || versions.length === 0) {
+                versionsList.innerHTML = '<div class="versions-empty">No previous versions available yet.<br><br>Versions are created automatically by Syncthing when files change.</div>';
+                return;
+            }
+            
+            versionsList.innerHTML = '';
+            versions.forEach(v => {
+                const item = document.createElement('div');
+                item.className = 'version-item';
+                item.innerHTML = `
+                    <span class="version-date">${v.date}</span>
+                    <div class="version-actions">
+                        <button class="version-btn" data-action="preview" data-ts="${v.timestamp}">Preview</button>
+                        <button class="version-btn primary" data-action="restore" data-ts="${v.timestamp}">Restore</button>
+                    </div>
+                `;
+                versionsList.appendChild(item);
+            });
+        } catch (err) {
+            versionsList.innerHTML = '<div class="versions-empty">Failed to load versions.</div>';
+        }
+    }
+    
+    async function previewVersion(timestamp, dateStr) {
+        selectedVersionTimestamp = timestamp;
+        versionPreviewDate.textContent = dateStr || timestamp;
+        versionPreviewContent.textContent = 'Loading...';
+        versionsList.style.display = 'none';
+        versionPreview.style.display = 'block';
+        versionsRestoreBtn.style.display = 'inline-block';
+        
+        try {
+            const resp = await fetch(`/api/note/${DENOTE_CONFIG.noteId}/version/${timestamp}`);
+            const data = await resp.json();
+            versionPreviewContent.textContent = data.content || '(empty)';
+        } catch (err) {
+            versionPreviewContent.textContent = 'Failed to load version content.';
+        }
+    }
+    
+    async function restoreVersion(timestamp) {
+        if (!confirm('Restore this version? Your current content will be replaced.')) return;
+        
+        try {
+            const resp = await fetch(`/api/note/${DENOTE_CONFIG.noteId}/restore/${timestamp}`, {
+                method: 'POST'
+            });
+            if (resp.ok) {
+                // Reload the page to get the restored content
+                window.location.reload();
+            } else {
+                alert('Failed to restore version.');
+            }
+        } catch (err) {
+            alert('Failed to restore version.');
+        }
+    }
+    
+    function closeVersionsModal() {
+        versionsModal.classList.remove('open');
+        selectedVersionTimestamp = null;
+    }
+    
+    versionsList.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-action]');
+        if (!btn) return;
+        
+        const action = btn.dataset.action;
+        const ts = btn.dataset.ts;
+        const dateStr = btn.closest('.version-item')?.querySelector('.version-date')?.textContent;
+        
+        if (action === 'preview') {
+            previewVersion(ts, dateStr);
+        } else if (action === 'restore') {
+            restoreVersion(ts);
+        }
+    });
+    
+    versionPreviewBack.addEventListener('click', () => {
+        versionsList.style.display = 'block';
+        versionPreview.style.display = 'none';
+        versionsRestoreBtn.style.display = 'none';
+        selectedVersionTimestamp = null;
+    });
+    
+    versionsRestoreBtn.addEventListener('click', () => {
+        if (selectedVersionTimestamp) {
+            restoreVersion(selectedVersionTimestamp);
+        }
+    });
+    
+    versionsModalClose.addEventListener('click', closeVersionsModal);
+    versionsModalCancel.addEventListener('click', closeVersionsModal);
+    
+    versionsModal.addEventListener('click', (e) => {
+        if (e.target === versionsModal) {
+            closeVersionsModal();
+        }
+    });
+    
+    // Expose for toolbar
+    window.openVersionsModal = openVersionsModal;
 })();
