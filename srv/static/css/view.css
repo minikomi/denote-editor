@@ -525,3 +525,45 @@ html, body {
         min-height: 300px;
     }
 }
+
+/* Backlinks */
+.zen-backlinks {
+    margin-top: 48px;
+    padding-top: 24px;
+    border-top: 1px dashed #d0c8c0;
+}
+
+.zen-backlinks-title {
+    font-family: 'Iosevka SS14', monospace;
+    font-size: 12px;
+    font-weight: 500;
+    color: #999;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin: 0 0 12px 0;
+}
+
+.zen-backlinks-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+}
+
+.zen-backlinks-list li {
+    margin: 0;
+}
+
+.zen-backlinks-list a {
+    font-size: 15px;
+    color: #6b5a4a;
+    text-decoration: none;
+    border-bottom: 1px dashed #c0b0a0;
+}
+
+.zen-backlinks-list a:hover {
+    color: #4a3a2a;
+    border-bottom-style: solid;
+}

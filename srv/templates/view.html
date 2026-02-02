@@ -2,7 +2,7 @@
 
 {{define "head"}}
 <link href="https://iosevka-webfonts.github.io/iosevka-ss14/iosevka-ss14.css" rel="stylesheet">
-<link rel="stylesheet" href="/static/css/view.css">
+<link rel="stylesheet" href="/static/css/view.css?v=2">
 {{end}}
 
 {{define "body"}}
@@ -30,6 +30,16 @@
             <div class="zen-view-body">
                 {{.Note.Content | safeHTML}}
             </div>
+            {{if .Backlinks}}
+            <div class="zen-backlinks">
+                <h2 class="zen-backlinks-title">Linked from</h2>
+                <ul class="zen-backlinks-list">
+                    {{range .Backlinks}}
+                    <li><a href="/note/{{.Identifier}}">{{.Title}}</a></li>
+                    {{end}}
+                </ul>
+            </div>
+            {{end}}
         </article>
     </main>
 </div>

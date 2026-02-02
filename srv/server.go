@@ -69,7 +69,8 @@ type listData struct {
 }
 
 type noteData struct {
-	Note *org.Note
+	Note      *org.Note
+	Backlinks []*org.Note
 }
 
 func (s *Server) HandleList(w http.ResponseWriter, r *http.Request) {
@@ -117,6 +118,22 @@ func (s *Server) HandleList(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// findBacklinks returns all notes that link to the given identifier
+func (s *Server) findBacklinks(targetID string) []*org.Note {
+	var backlinks []*org.Note
+	pattern := "[[denote:" + targetID + "]"
+	
+	for _, note := range s.notes {
+		if note.Identifier == targetID {
+			continue // Skip self
+		}
+		if strings.Contains(note.RawContent, pattern) {
+			backlinks = append(backlinks, note)
+		}
+	}
+	return backlinks
+}
+
 func (s *Server) HandleView(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 
@@ -133,7 +150,10 @@ func (s *Server) HandleView(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	data := noteData{Note: note}
+	data := noteData{
+		Note:      note,
+		Backlinks: s.findBacklinks(id),
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := s.renderTemplate(w, "view.html", data); err != nil {
 		slog.Warn("render template", "error", err)
