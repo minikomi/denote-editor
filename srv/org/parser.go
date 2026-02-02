@@ -790,6 +790,13 @@ func formatInline(text string) string {
 				}
 				htmlOut = `<img src="/` + html.EscapeString(filePath) + `" alt="` + html.EscapeString(alt) + `" class="org-image">`
 			}
+		} else if strings.HasPrefix(url, "denote:") {
+			// Handle denote: links - internal links to other notes
+			noteId := strings.TrimPrefix(url, "denote:")
+			if label == "" {
+				label = noteId
+			}
+			htmlOut = `<a href="/note/` + html.EscapeString(noteId) + `" class="org-link-internal">` + html.EscapeString(label) + `</a>`
 		} else if strings.HasPrefix(url, "attachment:") {
 			// Handle attachment links - these need special path resolution
 			filePath := strings.TrimPrefix(url, "attachment:")

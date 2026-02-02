@@ -1,5 +1,5 @@
 // Service Worker for Denote PWA
-const CACHE_NAME = 'denote-v3';
+const CACHE_NAME = 'denote-v4';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

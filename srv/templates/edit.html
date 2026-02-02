@@ -12,7 +12,7 @@
     src: url('https://iosevka-webfonts.github.io/iosevka/WOFF2/Iosevka-Heavy.woff2') format('woff2');
 }
 </style>
-<link rel="stylesheet" href="/static/css/edit.css">
+<link rel="stylesheet" href="/static/css/edit.css?v=3">
 {{end}}
 
 {{define "body"}}
@@ -107,20 +107,43 @@
 
 <!-- Link Modal -->
 <div id="link-modal" class="modal-overlay">
-    <div class="modal-content">
+    <div class="modal-content modal-content-wide">
         <div class="modal-header">
-            <span class="modal-title">Edit Link</span>
+            <span class="modal-title">Insert Link</span>
             <button type="button" class="modal-close" id="link-modal-close">✕</button>
         </div>
+        <div class="link-modal-tabs">
+            <button type="button" class="link-tab active" data-tab="page">Page</button>
+            <button type="button" class="link-tab" data-tab="url">URL</button>
+        </div>
         <div class="modal-body">
-            <label class="modal-label">
-                URL
-                <input type="text" id="link-url" class="modal-input" placeholder="https://example.com">
-            </label>
-            <label class="modal-label">
-                Description
-                <input type="text" id="link-description" class="modal-input" placeholder="Link text">
-            </label>
+            <!-- Page tab content -->
+            <div id="link-tab-page" class="link-tab-content active">
+                <label class="modal-label">
+                    Search pages
+                    <input type="text" id="link-page-search" class="modal-input" placeholder="Search or create new page..." autocomplete="off">
+                </label>
+                <div id="link-page-results" class="link-page-results"></div>
+                <div id="link-page-selected" class="link-page-selected" style="display: none;">
+                    <span class="link-page-selected-title"></span>
+                    <button type="button" class="link-page-clear">✕</button>
+                </div>
+                <label class="modal-label">
+                    Display text (optional)
+                    <input type="text" id="link-page-description" class="modal-input" placeholder="Link text">
+                </label>
+            </div>
+            <!-- URL tab content -->
+            <div id="link-tab-url" class="link-tab-content">
+                <label class="modal-label">
+                    URL
+                    <input type="text" id="link-url" class="modal-input" placeholder="https://example.com">
+                </label>
+                <label class="modal-label">
+                    Description
+                    <input type="text" id="link-description" class="modal-input" placeholder="Link text">
+                </label>
+            </div>
         </div>
         <div class="modal-footer">
             <button type="button" class="modal-btn modal-btn-secondary" id="link-modal-delete">Delete</button>
@@ -164,5 +187,5 @@ const DENOTE_CONFIG = {
     allTags: {{.AllTags | json}}
 };
 </script>
-<script src="/static/js/edit.js"></script>
+<script src="/static/js/edit.js?v=3"></script>
 {{end}}

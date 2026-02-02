@@ -2361,13 +2361,78 @@
     const linkModalSave = document.getElementById('link-modal-save');
     const linkModalDelete = document.getElementById('link-modal-delete');
     
+    // Page tab elements
+    const linkPageSearch = document.getElementById('link-page-search');
+    const linkPageResults = document.getElementById('link-page-results');
+    const linkPageSelected = document.getElementById('link-page-selected');
+    const linkPageDescription = document.getElementById('link-page-description');
+    const linkTabs = document.querySelectorAll('.link-tab');
+    const linkTabContents = document.querySelectorAll('.link-tab-content');
+    
     let currentLinkElement = null; // The link span being edited
     let linkInsertionPoint = null; // Where to insert new link
+    let selectedPage = null; // Selected page for denote link {id, title}
+    let searchTimeout = null;
+    let selectedResultIndex = -1;
+    
+    // Tab switching
+    linkTabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+            const tabName = tab.dataset.tab;
+            linkTabs.forEach(t => t.classList.toggle('active', t.dataset.tab === tabName));
+            linkTabContents.forEach(c => c.classList.toggle('active', c.id === `link-tab-${tabName}`));
+            
+            if (tabName === 'page') {
+                linkPageSearch.focus();
+            } else {
+                linkUrlInput.focus();
+            }
+        });
+    });
     
     function openLinkModal(url = '', description = '', linkElement = null) {
         currentLinkElement = linkElement;
-        linkUrlInput.value = url || '';
-        linkDescInput.value = description || '';
+        selectedPage = null;
+        selectedResultIndex = -1;
+        
+        // Reset both tabs
+        linkUrlInput.value = '';
+        linkDescInput.value = '';
+        linkPageSearch.value = '';
+        linkPageDescription.value = '';
+        linkPageResults.innerHTML = '';
+        linkPageResults.classList.remove('has-results');
+        linkPageSelected.style.display = 'none';
+        
+        // For new links with selected text, pre-fill both description fields
+        if (!url && description) {
+            linkPageDescription.value = description;
+            linkDescInput.value = description;
+        }
+        
+        // Determine which tab to show and populate
+        let activeTab = 'page'; // Default to page tab for new links
+        
+        if (url) {
+            if (url.startsWith('denote:')) {
+                // Internal denote link - show page tab
+                activeTab = 'page';
+                const noteId = url.replace('denote:', '');
+                selectedPage = { id: noteId, title: description || noteId };
+                linkPageSelected.querySelector('.link-page-selected-title').textContent = description || noteId;
+                linkPageSelected.style.display = 'flex';
+                linkPageDescription.value = description || '';
+            } else {
+                // External URL - show URL tab
+                activeTab = 'url';
+                linkUrlInput.value = url;
+                linkDescInput.value = description || '';
+            }
+        }
+        
+        // Activate the appropriate tab
+        linkTabs.forEach(t => t.classList.toggle('active', t.dataset.tab === activeTab));
+        linkTabContents.forEach(c => c.classList.toggle('active', c.id === `link-tab-${activeTab}`));
         
         // Show/hide delete button based on whether editing existing link
         linkModalDelete.style.display = linkElement ? 'block' : 'none';
@@ -2381,23 +2446,186 @@
         }
         
         linkModal.classList.add('open');
-        linkUrlInput.focus();
+        
+        if (activeTab === 'page') {
+            linkPageSearch.focus();
+        } else {
+            linkUrlInput.focus();
+        }
     }
     
-    function closeLinkModal() {
+    function closeLinkModal(skipFocus = false) {
         linkModal.classList.remove('open');
         currentLinkElement = null;
         linkInsertionPoint = null;
-        editor.focus();
+        selectedPage = null;
+        selectedResultIndex = -1;
+        if (!skipFocus) {
+            editor.focus();
+        }
     }
     
-    function saveLinkFromModal() {
-        const url = linkUrlInput.value.trim();
-        const description = linkDescInput.value.trim() || url;
-        
-        if (!url) {
-            closeLinkModal();
+    async function searchPages(query) {
+        if (!query.trim()) {
+            linkPageResults.innerHTML = '';
+            linkPageResults.classList.remove('has-results');
             return;
+        }
+        
+        try {
+            const resp = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
+            const notes = await resp.json();
+            
+            linkPageResults.innerHTML = '';
+            selectedResultIndex = -1;
+            
+            // Filter out current note
+            const filtered = notes.filter(n => n.Identifier !== DENOTE_CONFIG.noteId).slice(0, 8);
+            
+            filtered.forEach((note, index) => {
+                const div = document.createElement('div');
+                div.className = 'link-page-result';
+                div.dataset.index = index;
+                div.innerHTML = `
+                    <span class="link-page-result-title">${escapeHtml(note.Title)}</span>
+                    <span class="link-page-result-meta">${note.DateStr || ''} ${note.Tags ? note.Tags.map(t => '#' + t).join(' ') : ''}</span>
+                `;
+                div.addEventListener('click', () => selectPage(note));
+                linkPageResults.appendChild(div);
+            });
+            
+            // Add "Create new page" option
+            const createDiv = document.createElement('div');
+            createDiv.className = 'link-page-result link-page-result-create';
+            createDiv.dataset.index = filtered.length;
+            createDiv.innerHTML = `
+                <span class="link-page-result-title">+ Create "${escapeHtml(query)}"</span>
+                <span class="link-page-result-meta">New page</span>
+            `;
+            createDiv.addEventListener('click', () => createAndSelectPage(query));
+            linkPageResults.appendChild(createDiv);
+            
+            linkPageResults.classList.add('has-results');
+        } catch (err) {
+            console.error('Search failed:', err);
+        }
+    }
+    
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+    
+    function selectPage(note) {
+        selectedPage = { id: note.Identifier, title: note.Title };
+        linkPageSearch.value = '';
+        linkPageResults.innerHTML = '';
+        linkPageResults.classList.remove('has-results');
+        linkPageSelected.querySelector('.link-page-selected-title').textContent = note.Title;
+        linkPageSelected.style.display = 'flex';
+        
+        // Pre-fill description with title if empty
+        if (!linkPageDescription.value) {
+            linkPageDescription.value = note.Title;
+        }
+        linkPageDescription.focus();
+    }
+    
+    async function createAndSelectPage(title) {
+        try {
+            const resp = await fetch('/new', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ title: title, tags: '', body: '' })
+            });
+            
+            if (!resp.ok) throw new Error('Failed to create page');
+            
+            const data = await resp.json();
+            selectPage({ Identifier: data.id, Title: title });
+        } catch (err) {
+            console.error('Failed to create page:', err);
+            alert('Failed to create page');
+        }
+    }
+    
+    function clearSelectedPage() {
+        selectedPage = null;
+        linkPageSelected.style.display = 'none';
+        linkPageSearch.focus();
+    }
+    
+    // Page search input handling
+    linkPageSearch.addEventListener('input', (e) => {
+        clearTimeout(searchTimeout);
+        searchTimeout = setTimeout(() => searchPages(e.target.value), 200);
+    });
+    
+    // Keyboard navigation in search results
+    linkPageSearch.addEventListener('keydown', (e) => {
+        const results = linkPageResults.querySelectorAll('.link-page-result');
+        
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            selectedResultIndex = Math.min(selectedResultIndex + 1, results.length - 1);
+            updateResultSelection(results);
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            selectedResultIndex = Math.max(selectedResultIndex - 1, 0);
+            updateResultSelection(results);
+        } else if (e.key === 'Enter') {
+            e.preventDefault();
+            if (selectedResultIndex >= 0 && results[selectedResultIndex]) {
+                results[selectedResultIndex].click();
+            } else if (linkPageSearch.value.trim()) {
+                // Create new page if no selection
+                createAndSelectPage(linkPageSearch.value.trim());
+            }
+        } else if (e.key === 'Escape') {
+            closeLinkModal();
+        }
+    });
+    
+    function updateResultSelection(results) {
+        results.forEach((r, i) => r.classList.toggle('selected', i === selectedResultIndex));
+        if (results[selectedResultIndex]) {
+            results[selectedResultIndex].scrollIntoView({ block: 'nearest' });
+        }
+    }
+    
+    // Clear selected page button
+    document.querySelector('.link-page-clear')?.addEventListener('click', clearSelectedPage);
+    
+    linkPageDescription.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            saveLinkFromModal();
+        } else if (e.key === 'Escape') {
+            closeLinkModal();
+        }
+    });
+    
+    function saveLinkFromModal() {
+        const activeTab = document.querySelector('.link-tab.active')?.dataset.tab;
+        
+        let url, description;
+        
+        if (activeTab === 'page') {
+            if (!selectedPage) {
+                closeLinkModal();
+                return;
+            }
+            url = `denote:${selectedPage.id}`;
+            description = linkPageDescription.value.trim() || selectedPage.title;
+        } else {
+            url = linkUrlInput.value.trim();
+            description = linkDescInput.value.trim() || url;
+            
+            if (!url) {
+                closeLinkModal();
+                return;
+            }
         }
         
         if (currentLinkElement) {
@@ -2421,18 +2649,30 @@
                 linkInsertionPoint.deleteContents();
                 linkInsertionPoint.insertNode(linkSpan);
                 
-                // Move cursor after the link
+                // Ensure there's a text node after the link for cursor positioning
+                let nextNode = linkSpan.nextSibling;
+                if (!nextNode || nextNode.nodeType !== Node.TEXT_NODE) {
+                    // Insert a space after the link if there's no text node
+                    const spacer = document.createTextNode(' ');
+                    linkSpan.parentNode.insertBefore(spacer, linkSpan.nextSibling);
+                    nextNode = spacer;
+                }
+                
+                // Move cursor into the text node after the link
                 const sel = window.getSelection();
                 const range = document.createRange();
-                range.setStartAfter(linkSpan);
+                range.setStart(nextNode, 0);
                 range.collapse(true);
                 sel.removeAllRanges();
                 sel.addRange(range);
+                
+                // Focus editor to activate the selection
+                editor.focus();
             }
         }
         
         scheduleSave();
-        closeLinkModal();
+        closeLinkModal(true); // Skip focus since we already set cursor
     }
     
     function deleteLinkFromModal() {
@@ -2457,7 +2697,7 @@
         }
     });
     
-    // Handle Enter key in modal inputs
+    // Handle Enter key in URL tab inputs
     linkUrlInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
             e.preventDefault();

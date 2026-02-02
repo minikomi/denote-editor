@@ -666,6 +666,132 @@ html, body {
     color: #dc3545;
 }
 
+/* Link Modal Tabs */
+.link-modal-tabs {
+    display: flex;
+    border-bottom: 1px solid #e0e0e0;
+    padding: 0 20px;
+}
+
+.link-tab {
+    background: none;
+    border: none;
+    padding: 12px 16px;
+    font-size: 14px;
+    color: #666;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+}
+
+.link-tab.active {
+    color: #007aff;
+    border-bottom-color: #007aff;
+}
+
+.link-tab:hover:not(.active) {
+    color: #333;
+}
+
+.link-tab-content {
+    display: none;
+}
+
+.link-tab-content.active {
+    display: block;
+}
+
+.link-page-results {
+    max-height: 200px;
+    overflow-y: auto;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    margin-bottom: 16px;
+    display: none;
+}
+
+.link-page-results.has-results {
+    display: block;
+}
+
+.link-page-result {
+    padding: 10px 12px;
+    cursor: pointer;
+    border-bottom: 1px solid #eee;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.link-page-result:last-child {
+    border-bottom: none;
+}
+
+.link-page-result:hover,
+.link-page-result.selected {
+    background: #f0f7ff;
+}
+
+.link-page-result-title {
+    font-weight: 500;
+    color: #333;
+}
+
+.link-page-result-meta {
+    font-size: 12px;
+    color: #888;
+}
+
+.link-page-result-create {
+    color: #007aff;
+    font-style: italic;
+}
+
+.link-page-result-create .link-page-result-title {
+    color: #007aff;
+}
+
+.link-page-selected {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    background: #f0f7ff;
+    border: 1px solid #007aff;
+    border-radius: 8px;
+    margin-bottom: 16px;
+}
+
+.link-page-selected-title {
+    flex: 1;
+    font-weight: 500;
+    color: #007aff;
+}
+
+.link-page-clear {
+    background: none;
+    border: none;
+    color: #666;
+    cursor: pointer;
+    padding: 4px;
+    font-size: 14px;
+}
+
+.link-page-clear:hover {
+    color: #333;
+}
+
+/* Internal link styling in view */
+.org-link-internal {
+    color: #007aff;
+    text-decoration: none;
+    border-bottom: 1px dashed #007aff;
+}
+
+.org-link-internal:hover {
+    border-bottom-style: solid;
+}
+
 /* Properties Modal */
 .modal-content-wide {
     max-width: 500px;
