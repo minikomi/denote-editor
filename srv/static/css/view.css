@@ -210,12 +210,18 @@ html, body {
     border: none;
 }
 
+/* Add spacing between sibling folds */
+.org-fold + .org-fold {
+    margin-top: 8px;
+}
+
 .org-fold-summary {
     cursor: pointer;
     list-style: none;
     display: flex;
     align-items: center;
     gap: 8px;
+    padding: 4px 0;
 }
 
 .org-fold-summary::-webkit-details-marker {
@@ -252,16 +258,36 @@ html, body {
     padding-left: 8px;
 }
 
-/* Indent nested content slightly */
-.org-fold > :not(summary) {
-    /* Content inherits natural flow */
+/* Content inside open folds gets padding to align with heading text */
+.org-fold[open] > :not(summary) {
+    padding-left: 24px;
 }
 
-/* Visual nesting indicator */
+/* But nested folds don't get double padding */
+.org-fold[open] > .org-fold {
+    padding-left: 0;
+}
+
+/* Visual nesting indicator for nested folds */
 .org-fold .org-fold {
-    margin-left: 8px;
-    padding-left: 12px;
+    margin-left: 24px;
     border-left: 2px solid #e6e6e0;
+}
+
+/* Nested fold summary and content both get same padding from border */
+.org-fold .org-fold > .org-fold-summary {
+    padding-left: 14px;
+}
+
+/* Content in nested folds aligns with heading text (after arrow) */
+.org-fold .org-fold[open] > :not(summary):not(.org-fold) {
+    padding-left: 38px;  /* 14px base + 16px arrow + 8px gap */
+    margin-left: 0;
+}
+
+/* Deeply nested folds */
+.org-fold .org-fold .org-fold {
+    margin-left: 14px;
 }
 
 .org-fold .org-fold:hover {
