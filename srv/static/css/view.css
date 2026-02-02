@@ -193,14 +193,15 @@ html, body {
 }
 
 .zen-view-body a {
-    color: #6b5a42;
+    color: #4a3f2e;
     text-decoration: none;
-    border-bottom: 1px solid #c4b8a0;
+    border-bottom: 1px dashed #8b7355;
+    font-weight: 500;
 }
 
 .zen-view-body a:hover {
     color: #4a3f2e;
-    border-bottom-color: #8b7355;
+    border-bottom-style: solid;
 }
 
 /* Folding sections */

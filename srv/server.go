@@ -75,6 +75,12 @@ type noteData struct {
 }
 
 func (s *Server) HandleList(w http.ResponseWriter, r *http.Request) {
+	// Always reload notes from disk
+	if err := s.reloadNotes(); err != nil {
+		http.Error(w, "Failed to load notes", http.StatusInternalServerError)
+		return
+	}
+
 	query := r.URL.Query().Get("q")
 	tag := r.URL.Query().Get("tag")
 
