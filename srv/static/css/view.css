@@ -625,13 +625,18 @@ html, body {
         max-width: 60%;
     }
     
-    /* Reduce nested fold indentation on mobile */
+    /* No extra indentation for nested folds on mobile - all inline */
     .org-fold .org-fold {
-        margin-left: 6px;
+        margin-left: 0;
+        border-left: none;
     }
     
-    .org-fold .org-fold .org-fold {
-        margin-left: 4px;
+    .org-fold .org-fold > .org-fold-summary {
+        padding-left: 0;
+    }
+    
+    .org-fold .org-fold[open] > :not(summary):not(.org-fold) {
+        padding-left: 24px;
     }
 }
 
