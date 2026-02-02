@@ -590,7 +590,7 @@ func renderOrgToHTML(lines []string) string {
 			continue
 		}
 
-		// Handle empty lines
+		// Handle empty lines - they mark paragraph breaks
 		if trimmed == "" {
 			// Empty line might end a list if next non-empty line isn't a list item
 			continue
@@ -654,8 +654,61 @@ func renderOrgToHTML(lines []string) string {
 			continue
 		}
 
-		// Regular paragraph
-		sb.WriteString("<p>" + formatInline(trimmed) + "</p>\n")
+		// Regular paragraph - collect consecutive non-blank lines
+		// Single newlines become <br>, blank lines create new paragraphs
+		var paragraphLines []string
+		paragraphLines = append(paragraphLines, trimmed)
+		
+		// Look ahead to collect more lines until we hit a blank line or special content
+		for i+1 < len(lines) {
+			nextLine := lines[i+1]
+			nextTrimmed := strings.TrimSpace(nextLine)
+			
+			// Stop at blank lines (paragraph break)
+			if nextTrimmed == "" {
+				break
+			}
+			// Stop at headings
+			if strings.HasPrefix(nextTrimmed, "*") && len(nextTrimmed) > 1 && (nextTrimmed[1] == ' ' || nextTrimmed[1] == '*') {
+				break
+			}
+			// Stop at list items
+			if strings.HasPrefix(nextTrimmed, "- ") || strings.HasPrefix(nextTrimmed, "+ ") ||
+				(len(nextTrimmed) > 2 && nextTrimmed[0] >= '0' && nextTrimmed[0] <= '9' && (nextTrimmed[1] == '.' || nextTrimmed[1] == ')')) {
+				break
+			}
+			// Stop at org directives
+			if strings.HasPrefix(nextTrimmed, "#") {
+				break
+			}
+			// Stop at property drawers
+			if nextTrimmed == ":PROPERTIES:" || nextTrimmed == ":END:" {
+				break
+			}
+			// Stop at tables
+			if strings.HasPrefix(nextTrimmed, "|") {
+				break
+			}
+			// Stop at attachments
+			if strings.HasPrefix(nextTrimmed, "attachment:") {
+				break
+			}
+			// Stop at maps links
+			if mapsUrlRe.MatchString(nextTrimmed) {
+				break
+			}
+			
+			// Continue the paragraph
+			i++
+			paragraphLines = append(paragraphLines, nextTrimmed)
+		}
+		
+		// Join with <br> and wrap in <p>
+		var formattedLines []string
+		for _, pl := range paragraphLines {
+			formattedLines = append(formattedLines, formatInline(pl))
+		}
+		sb.WriteString("<p>" + strings.Join(formattedLines, "<br>") + "</p>\n")
 	}
 
 	closeAllLists()
