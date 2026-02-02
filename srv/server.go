@@ -236,6 +236,19 @@ func (s *Server) HandleSave(w http.ResponseWriter, r *http.Request) {
 		content = frontmatter
 	}
 
+	// Copy current file to .stversions before overwriting (local versioning)
+	if _, err := os.Stat(note.Path); err == nil {
+		stVersionsDir := filepath.Join(filepath.Dir(s.NotesDir), ".stversions", "notes")
+		if err := os.MkdirAll(stVersionsDir, 0755); err == nil {
+			baseName := strings.TrimSuffix(filepath.Base(note.Path), ".org")
+			timestamp := time.Now().Format("20060102-150405")
+			versionFile := filepath.Join(stVersionsDir, baseName+"~"+timestamp+".org")
+			if oldContent, err := os.ReadFile(note.Path); err == nil {
+				os.WriteFile(versionFile, oldContent, 0644)
+			}
+		}
+	}
+
 	// Write to file
 	if err := os.WriteFile(note.Path, []byte(content), 0644); err != nil {
 		http.Error(w, "Cannot save file", 500)
