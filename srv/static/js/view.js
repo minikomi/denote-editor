@@ -75,7 +75,7 @@
     const folds = document.querySelectorAll('.org-fold');
     
     // States: 0 = all closed, 1 = level 2 open, 2 = all open
-    let foldState = 1; // Start with level 2 open, level 3+ folded
+    let foldState = 2; // Start with all expanded
     
     function updateFoldState() {
         folds.forEach(fold => {
@@ -113,6 +113,13 @@
     cycleBtn.addEventListener('click', () => {
         foldState = (foldState + 1) % 3;
         updateFoldState();
+    });
+
+    // Reset to "all closed" when user manually toggles a fold
+    folds.forEach(fold => {
+        fold.addEventListener('toggle', () => {
+            foldState = 0;
+        });
     });
 
     // Load embedded maps

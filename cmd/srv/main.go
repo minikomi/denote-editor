@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	"srv.exe.dev/srv"
+	"github.com/minikomi/denote-web/srv"
 )
 
 var (

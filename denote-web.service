@@ -1,13 +1,20 @@
+# Example systemd service file for denote-web
+# Edit the paths below for your system, then:
+#   sudo cp denote-web.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable denote-web
+#   sudo systemctl start denote-web
+
 [Unit]
 Description=Denote Web Interface
 After=network.target
 
 [Service]
 Type=simple
-User=exedev
-Group=exedev
-WorkingDirectory=/home/exedev/denote-web
-ExecStart=/home/exedev/denote-web/denote-srv -listen :8000 -notes /home/exedev/org/notes
+User=YOUR_USER
+Group=YOUR_USER
+WorkingDirectory=/path/to/denote-web
+ExecStart=/path/to/denote-web/denote-srv -listen :8000 -notes /path/to/your/notes
 Restart=on-failure
 RestartSec=5
 

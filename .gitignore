@@ -22,3 +22,6 @@ denote-srv
 # OS
 .DS_Store
 Thumbs.db
+
+# Local agent instructions
+AGENT.md

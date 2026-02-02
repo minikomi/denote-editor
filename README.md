@@ -1,57 +1,88 @@
-# Go Shelley Template
+# Denote Web
 
-This is a starter template for building Go web applications on exe.dev. It demonstrates end-to-end usage including HTTP handlers, authentication, database integration, and deployment.
+A mobile-friendly web interface for viewing and editing [Denote](https://protesilaos.com/emacs/denote) org-mode notes.
 
-Use this as a foundation to build your own service.
+![Denote Web](https://img.shields.io/badge/license-MIT-blue.svg)
 
-## Building and Running
+## Features
 
-Build with `make build`, then run `./srv`. The server listens on port 8000 by default.
+- **View & Edit** - Browse and edit your Denote notes from any device
+- **Mobile-first** - Touch-friendly UI optimized for phones
+- **Quick Journal** - One-tap daily journal entries with timestamps
+- **Quick Capture** - Fast note capture for ideas on the go
+- **Search** - Full-text search across all notes
+- **Tags** - Filter notes by Denote tags
+- **Backlinks** - See which notes link to the current note
+- **Images** - Upload, resize, and embed images
+- **PWA** - Install as a Progressive Web App
+- **Version History** - Browse and restore previous versions (via .stversions)
 
-## Running as a systemd service
+## Org-mode Support
 
-To run the server as a systemd service:
+- Headings (collapsible)
+- Bold, italic, code, verbatim
+- Links (web, denote:, attachment:)
+- Checklists
+- Tables
+- Source blocks
+- Quote blocks
+- Images (inline and attached)
+
+## Installation
+
+### Prerequisites
+
+- Go 1.21+
+- A directory of Denote org-mode notes
+
+### Build
 
 ```bash
-# Install the service file
-sudo cp srv.service /etc/systemd/system/srv.service
-
-# Reload systemd and enable the service
-sudo systemctl daemon-reload
-sudo systemctl enable srv.service
-
-# Start the service
-sudo systemctl start srv
-
-# Check status
-systemctl status srv
-
-# View logs
-journalctl -u srv -f
-```
-
-To restart after code changes:
-
-```bash
+git clone https://github.com/YOURUSER/denote-web.git
+cd denote-web
 make build
-sudo systemctl restart srv
 ```
 
-## Authorization
+### Run
 
-exe.dev provides authorization headers and login/logout links
-that this template uses.
+```bash
+./denote-srv -notes /path/to/your/notes -listen :8000
+```
 
-When proxied through exed, requests will include `X-ExeDev-UserID` and
-`X-ExeDev-Email` if the user is authenticated via exe.dev.
+Flags:
+- `-notes` - Path to your Denote notes directory (default: `$HOME/org/notes`)
+- `-listen` - Address to listen on (default: `:8000`)
 
-## Database
+### Run as a systemd service
 
-This template uses sqlite (`db.sqlite3`). SQL queries are managed with sqlc.
+1. Edit `denote-web.service` with your paths
+2. Install:
 
-## Code layout
+```bash
+sudo cp denote-web.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable denote-web
+sudo systemctl start denote-web
+```
 
-- `cmd/srv`: main package (binary entrypoint)
-- `srv`: HTTP server logic (handlers)
-- `srv/templates`: Go HTML templates
-- `db`: SQLite open + migrations (001-base.sql)
+## Usage
+
+Open `http://localhost:8000` in your browser.
+
+- **Home** - List all notes, search, filter by tag
+- **View** - Read a note with rendered org-mode
+- **Edit** - Edit title, tags, date, and body
+- **Journal** (`/journal`) - Quick daily journal entry
+- **Capture** (`/capture`) - Quick note capture
+
+### PWA Installation
+
+On mobile, use "Add to Home Screen" to install as an app.
+
+## Architecture
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for detailed documentation of features, endpoints, and design decisions.
+
+## License
+
+MIT - see [LICENSE](LICENSE)

@@ -21,7 +21,7 @@ import (
 	"strings"
 	"time"
 
-	"srv.exe.dev/srv/org"
+	"github.com/minikomi/denote-web/srv/org"
 
 	_ "image/gif"
 	_ "golang.org/x/image/webp"
