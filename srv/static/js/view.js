@@ -1,5 +1,76 @@
 (function() {
-    // Heading fold cycling
+    // ===================
+    // Image Modal & Grid
+    // ===================
+    
+    const modal = document.getElementById('image-modal');
+    const modalImg = document.getElementById('image-modal-img');
+    const modalClose = document.getElementById('image-modal-close');
+    
+    // Group consecutive images into grids
+    function groupConsecutiveImages(container) {
+        if (!container) return;
+        
+        const children = Array.from(container.children);
+        
+        for (const child of children) {
+            // Recurse into details/fold elements
+            if (child.tagName === 'DETAILS') {
+                groupConsecutiveImages(child);
+                continue;
+            }
+            
+            // Check if this paragraph contains multiple images (separated by BR)
+            if (child.tagName === 'P') {
+                const images = Array.from(child.querySelectorAll('img.org-image'));
+                
+                if (images.length >= 2) {
+                    // Create grid and move images into it
+                    const grid = document.createElement('div');
+                    grid.className = 'org-image-grid';
+                    
+                    images.forEach(img => {
+                        grid.appendChild(img);
+                    });
+                    
+                    // Replace paragraph content with grid
+                    child.innerHTML = '';
+                    child.appendChild(grid);
+                }
+            }
+        }
+    }
+    
+    groupConsecutiveImages(document.querySelector('.zen-view-body'));
+    
+    // Handle image clicks - open modal
+    document.querySelectorAll('.zen-view-body img.org-image').forEach(img => {
+        img.addEventListener('click', () => {
+            modalImg.src = img.src;
+            modal.classList.add('open');
+        });
+    });
+    
+    // Close modal
+    function closeModal() {
+        modal.classList.remove('open');
+        modalImg.src = '';
+    }
+    
+    modalClose.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && modal.classList.contains('open')) {
+            closeModal();
+        }
+    });
+    
+    // ===================
+    // Heading Fold Cycling
+    // ===================
+    
     const cycleBtn = document.getElementById('cycle-btn');
     const folds = document.querySelectorAll('.org-fold');
     
