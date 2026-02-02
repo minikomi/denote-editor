@@ -293,6 +293,15 @@ The editor toolbar is fixed at the bottom of the screen for easier thumb access 
 | Swipe right from left edge | Go back to note list |
 | Swipe left/right on header | Dedent/indent header |
 
+### Virtual Keyboard Handling
+
+**Problem:** On mobile, the virtual keyboard can cover the bottom toolbar.
+
+**Solution:**
+1. Viewport meta includes `interactive-widget=resizes-content` - tells Android/Chrome to resize the viewport when keyboard opens
+2. CSS uses `100dvh` (dynamic viewport height) which adjusts for keyboard
+3. JavaScript fallback using `visualViewport` API for older browsers that don't support the above
+
 ### Keyboard Shortcuts
 
 | Shortcut | Action |

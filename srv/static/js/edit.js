@@ -3272,4 +3272,31 @@
         
         swipeLine = null;
     }, { passive: true });
+    
+    // ===================
+    // Virtual Keyboard Handling (fallback for older browsers)
+    // ===================
+    
+    // Use visualViewport API to adjust toolbar when keyboard shows
+    if (window.visualViewport) {
+        const bottomToolbar = document.getElementById('bottom-toolbar');
+        
+        function adjustForKeyboard() {
+            if (!bottomToolbar) return;
+            
+            // Calculate the offset: difference between layout viewport and visual viewport
+            const offsetBottom = window.innerHeight - visualViewport.height - visualViewport.offsetTop;
+            
+            if (offsetBottom > 50) {
+                // Keyboard is likely open
+                bottomToolbar.style.bottom = offsetBottom + 'px';
+            } else {
+                // Keyboard closed
+                bottomToolbar.style.bottom = '0';
+            }
+        }
+        
+        visualViewport.addEventListener('resize', adjustForKeyboard);
+        visualViewport.addEventListener('scroll', adjustForKeyboard);
+    }
 })();
