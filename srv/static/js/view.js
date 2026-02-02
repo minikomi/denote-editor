@@ -4,7 +4,7 @@
     const folds = document.querySelectorAll('.org-fold');
     
     // States: 0 = all closed, 1 = level 2 open, 2 = all open
-    let foldState = 0;
+    let foldState = 1; // Start with level 2 open, level 3+ folded
     
     function updateFoldState() {
         folds.forEach(fold => {
