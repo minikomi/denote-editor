@@ -1,3 +1,73 @@
+# Next Tasks: Swipe Gestures
+
+## Swipe on Note List (Index Page)
+
+### Goal
+Add swipe gestures on note items in the list for quick actions.
+
+### Swipe Right → Edit
+- Swipe right on a note item to go directly to edit mode
+- Show visual indicator (slide reveal or highlight)
+- Threshold: 80px swipe distance
+
+### Swipe Left → Quick Actions
+- Swipe left to reveal action buttons:
+  - Delete (with confirmation)
+  - Quick tag toggle (e.g., toggle "refile" tag)
+- Buttons slide in from the right
+- Tap elsewhere to cancel
+
+### Implementation Notes
+- Add touch event handlers to `.note-item` elements
+- Track `touchstart`, `touchmove`, `touchend`
+- Use CSS `transform: translateX()` for smooth animation
+- Prevent vertical scroll while swiping horizontally
+- Consider haptic feedback on action trigger
+
+### Files to Modify
+- `srv/static/js/index.js` - Add swipe handlers
+- `srv/static/css/index.css` - Swipe animations and action buttons
+- `srv/templates/index.html` - Add action button markup if needed
+
+---
+
+## Swipe on Edit Page
+
+### Current Swipe Gestures (Already Implemented)
+- Swipe right from left edge (30px) → Go back to list
+- Swipe left/right on headers → Indent/dedent
+
+### New: Swipe on List Items
+- Swipe left/right on list items (`- item`) to indent/dedent
+- Same behavior as headers
+- Threshold: 50px swipe distance
+
+### New: Swipe Between Notes (Optional)
+- Swipe left/right from edge to navigate to previous/next note
+- Based on current sort order (modification time)
+- Show peek preview of next note title
+
+### Implementation Notes
+- Extend existing swipe detection in `edit.js`
+- Check for `.line` elements with list markers
+- For note navigation, need to track current note's position in list
+
+### Files to Modify
+- `srv/static/js/edit.js` - Extend swipe handlers
+- `srv/static/css/edit.css` - Transition animations
+- `srv/server.go` - Add API for prev/next note IDs (if needed)
+
+---
+
+## Priority
+
+1. **High**: Swipe right to edit on index (most useful)
+2. **Medium**: Swipe on list items in editor (consistency with headers)
+3. **Low**: Swipe left for quick actions on index (nice to have)
+4. **Low**: Swipe between notes in editor (nice to have)
+
+---
+
 # Denote-Web Tasks
 
 ## Table Editing & Rendering Improvements
