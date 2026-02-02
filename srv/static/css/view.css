@@ -591,6 +591,11 @@ html, body {
         height: auto !important;
         min-height: 300px;
     }
+    
+    /* Single images smaller on mobile */
+    .zen-view-body img.org-image {
+        max-width: 60%;
+    }
 }
 
 /* Backlinks */
