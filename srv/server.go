@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -118,17 +119,32 @@ func (s *Server) HandleList(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// findBacklinks returns all notes that link to the given identifier
+// findBacklinks returns all notes that link to the given identifier using rg
 func (s *Server) findBacklinks(targetID string) []*org.Note {
-	var backlinks []*org.Note
-	pattern := "[[denote:" + targetID + "]"
+	pattern := `\[\[denote:` + targetID + `\]`
 	
-	for _, note := range s.notes {
-		if note.Identifier == targetID {
-			continue // Skip self
-		}
-		if strings.Contains(note.RawContent, pattern) {
-			backlinks = append(backlinks, note)
+	cmd := exec.Command("rg", "-l", pattern, s.NotesDir)
+	out, err := cmd.Output()
+	if err != nil {
+		// rg returns exit code 1 if no matches, which is fine
+		return nil
+	}
+	
+	// Parse filenames from rg output
+	files := strings.Split(strings.TrimSpace(string(out)), "\n")
+	if len(files) == 1 && files[0] == "" {
+		return nil
+	}
+	
+	// Map filenames to notes
+	var backlinks []*org.Note
+	for _, file := range files {
+		basename := filepath.Base(file)
+		for _, note := range s.notes {
+			if note.Filename == basename && note.Identifier != targetID {
+				backlinks = append(backlinks, note)
+				break
+			}
 		}
 	}
 	return backlinks
