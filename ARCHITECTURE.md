@@ -258,21 +258,40 @@ Where `XX` is the first 2 characters of the org ID.
 
 ## Editor Features
 
-### Toolbar Actions
+### Bottom Toolbar (Mobile-First)
 
-| Button | Action | Implementation |
-|--------|--------|---------------|
-| ↩ | Undo | `document.execCommand('undo')` |
-| ↪ | Redo | `document.execCommand('redo')` |
-| ← | Dedent | Remove `*` or 2 spaces |
-| → | Indent | Add `*` or 2 spaces |
-| H | Heading | Convert line to `*` heading |
-| • | List | Convert line to `- ` list |
-| 🔗 | Link | Insert `[[url][label]]` |
-| 🖼 | Image | Upload and insert |
-| ⋯ | Fold | Cycle fold state |
-| ⚙ | Properties | Edit note metadata |
-| ▲/▼ | Move | Move block up/down |
+The editor toolbar is fixed at the bottom of the screen for easier thumb access on mobile devices.
+
+**Main toolbar buttons:**
+| Button | Action |
+|--------|--------|
+| H | Heading - convert line to `*` heading |
+| • | List - convert line to `- ` list |
+| 🔗 | Link - insert org link |
+| 🖼 | Image - upload and insert |
+| ← | Dedent - remove indentation |
+| → | Indent - add indentation |
+| ↩ | Undo |
+| ▼ | Cycle fold state |
+| ⋯ | More - show overflow menu |
+
+**Overflow menu (tap ⋯):**
+| Button | Action |
+|--------|--------|
+| ↪ Redo | Redo last undo |
+| ⊞ Table | Insert table |
+| ▲ Move up | Move block up |
+| ▼ Move down | Move block down |
+| ⚙ Properties | Edit note metadata |
+| 🖼 Images | Toggle image previews |
+| 🕒 History | Version history |
+
+### Swipe Gestures
+
+| Gesture | Action |
+|---------|--------|
+| Swipe right from left edge | Go back to note list |
+| Swipe left/right on header | Dedent/indent header |
 
 ### Keyboard Shortcuts
 

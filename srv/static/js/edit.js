@@ -1451,18 +1451,8 @@
     }
     
     // Toolbar actions - use mousedown/touchstart to prevent focus loss on mobile
-    const toolbar = document.querySelector('.editor-toolbar');
-    const toolbarWrapper = document.querySelector('.toolbar-wrapper');
-    
-    // Update scroll indicator
-    function updateToolbarScroll() {
-        if (!toolbarWrapper) return;
-        const canScrollRight = toolbar.scrollWidth > toolbar.clientWidth + toolbar.scrollLeft + 5;
-        toolbarWrapper.classList.toggle('can-scroll-right', canScrollRight);
-    }
-    toolbar.addEventListener('scroll', updateToolbarScroll);
-    window.addEventListener('resize', updateToolbarScroll);
-    updateToolbarScroll();
+    const toolbar = document.querySelector('.toolbar-main');
+    const bottomToolbar = document.getElementById('bottom-toolbar');
     
     // Overflow menu
     const overflowMenu = document.getElementById('toolbar-overflow');
@@ -1518,15 +1508,6 @@
         if (!btn) return;
         handleToolbarAction(btn);
     });
-    
-    // Fold button is outside toolbar, needs its own listener
-    const foldBtn = document.querySelector('.toolbar-fold');
-    if (foldBtn) {
-        foldBtn.addEventListener('click', (e) => {
-            e.preventDefault();
-            handleToolbarAction(foldBtn);
-        });
-    }
     
     function handleToolbarAction(btn) {
         
@@ -3199,4 +3180,96 @@
     
     // Expose for toolbar
     window.openVersionsModal = openVersionsModal;
+    
+    // ===================
+    // Swipe Gestures
+    // ===================
+    
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let touchStartTime = 0;
+    let swipeLine = null;
+    
+    // Swipe back from left edge
+    document.addEventListener('touchstart', (e) => {
+        const touch = e.touches[0];
+        touchStartX = touch.clientX;
+        touchStartY = touch.clientY;
+        touchStartTime = Date.now();
+        
+        // Check if starting from left edge (within 30px)
+        if (touchStartX < 30) {
+            swipeLine = 'edge';
+        } else {
+            // Check if on a header line for swipe indent/dedent
+            const target = document.elementFromPoint(touch.clientX, touch.clientY);
+            const line = target?.closest('.line.header');
+            if (line) {
+                swipeLine = line;
+            } else {
+                swipeLine = null;
+            }
+        }
+    }, { passive: true });
+    
+    document.addEventListener('touchmove', (e) => {
+        if (!swipeLine) return;
+        
+        const touch = e.touches[0];
+        const deltaX = touch.clientX - touchStartX;
+        const deltaY = touch.clientY - touchStartY;
+        
+        // If vertical movement is greater, cancel swipe
+        if (Math.abs(deltaY) > Math.abs(deltaX) + 10) {
+            swipeLine = null;
+            return;
+        }
+    }, { passive: true });
+    
+    document.addEventListener('touchend', (e) => {
+        if (!swipeLine) return;
+        
+        const touch = e.changedTouches[0];
+        const deltaX = touch.clientX - touchStartX;
+        const deltaY = touch.clientY - touchStartY;
+        const deltaTime = Date.now() - touchStartTime;
+        
+        // Need minimum horizontal swipe (50px) and reasonable speed (< 500ms)
+        // and horizontal > vertical
+        if (Math.abs(deltaX) < 50 || deltaTime > 500 || Math.abs(deltaY) > Math.abs(deltaX)) {
+            swipeLine = null;
+            return;
+        }
+        
+        if (swipeLine === 'edge' && deltaX > 80) {
+            // Swipe right from left edge - go back
+            window.location.href = '/';
+        } else if (swipeLine instanceof HTMLElement) {
+            // Swipe on header - indent/dedent
+            saveUndoState();
+            const text = getPlainText();
+            const lines = text.split('\n');
+            const lineIndex = parseInt(swipeLine.dataset.lineIndex);
+            const lineText = lines[lineIndex];
+            
+            if (deltaX > 50) {
+                // Swipe right - indent (add *)
+                const match = lineText.match(/^(\*+)(\s.*)/);
+                if (match) {
+                    lines[lineIndex] = '*' + match[1] + match[2];
+                }
+            } else if (deltaX < -50) {
+                // Swipe left - dedent (remove *)
+                const match = lineText.match(/^(\*+)(\s.*)/);
+                if (match && match[1].length > 1) {
+                    lines[lineIndex] = match[1].slice(1) + match[2];
+                }
+            }
+            
+            renderContent(lines.join('\n'));
+            scheduleSave();
+        }
+        
+        swipeLine = null;
+    }, { passive: true });
 })();

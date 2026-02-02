@@ -19,30 +19,6 @@
 <div class="editor-container">
     <header class="editor-header">
         <a href="/" class="editor-back">✕</a>
-        <div class="toolbar-wrapper">
-            <div class="editor-toolbar">
-                <button type="button" data-action="undo" title="Undo">↩</button>
-                <button type="button" data-action="redo" title="Redo">↪</button>
-                <span class="toolbar-sep"></span>
-                <button type="button" data-action="heading" title="Heading">H</button>
-                <button type="button" data-action="list" title="List">•</button>
-                <button type="button" data-action="image" title="Image">🖼</button>
-                <button type="button" data-action="link" title="Link">🔗</button>
-                <span class="toolbar-sep"></span>
-                <button type="button" data-action="dedent" title="Dedent">←</button>
-                <button type="button" data-action="indent" title="Indent">→</button>
-                <button type="button" class="toolbar-more" data-action="more" title="More">…</button>
-            </div>
-            <button type="button" class="toolbar-fold" data-action="cycle-fold" title="Cycle fold">▼</button>
-            <div class="toolbar-overflow" id="toolbar-overflow">
-                <button type="button" data-action="table" title="Insert Table">⊞ Table</button>
-                <button type="button" data-action="move-up" title="Move block up">▲ Move up</button>
-                <button type="button" data-action="move-down" title="Move block down">▼ Move down</button>
-                <button type="button" data-action="properties" title="Properties">⚙ Properties</button>
-                <button type="button" data-action="toggle-images" id="toggle-images-btn" title="Toggle image previews">🖼 Images</button>
-                <button type="button" data-action="versions" title="Version History">🕒 History</button>
-            </div>
-        </div>
         <span class="editor-status" id="status"></span>
     </header>
 
@@ -58,6 +34,32 @@
     <div class="editor-wrapper">
         <div id="gutter" class="editor-gutter"></div>
         <div id="editor" class="editor-content" contenteditable="true" spellcheck="false"></div>
+    </div>
+
+    <!-- Bottom Toolbar -->
+    <div class="bottom-toolbar" id="bottom-toolbar">
+        <div class="toolbar-main">
+            <button type="button" data-action="heading" title="Heading">H</button>
+            <button type="button" data-action="list" title="List">•</button>
+            <button type="button" data-action="link" title="Link">🔗</button>
+            <button type="button" data-action="image" title="Image">🖼</button>
+            <span class="toolbar-sep"></span>
+            <button type="button" data-action="dedent" title="Dedent">←</button>
+            <button type="button" data-action="indent" title="Indent">→</button>
+            <span class="toolbar-sep"></span>
+            <button type="button" data-action="undo" title="Undo">↩</button>
+            <button type="button" data-action="cycle-fold" title="Fold">▼</button>
+            <button type="button" class="toolbar-more" data-action="more" title="More">⋯</button>
+        </div>
+        <div class="toolbar-overflow" id="toolbar-overflow">
+            <button type="button" data-action="redo" title="Redo">↪ Redo</button>
+            <button type="button" data-action="table" title="Insert Table">⊞ Table</button>
+            <button type="button" data-action="move-up" title="Move block up">▲ Move up</button>
+            <button type="button" data-action="move-down" title="Move block down">▼ Move down</button>
+            <button type="button" data-action="properties" title="Properties">⚙ Properties</button>
+            <button type="button" data-action="toggle-images" id="toggle-images-btn" title="Toggle image previews">🖼 Images</button>
+            <button type="button" data-action="versions" title="Version History">🕒 History</button>
+        </div>
     </div>
 </div>
 
