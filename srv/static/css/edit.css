@@ -404,26 +404,7 @@ html, body {
 }
 
 .image-delete {
-    position: absolute;
-    top: 4px;
-    right: 4px;
-    width: 24px;
-    height: 24px;
-    border: none;
-    background: rgba(0,0,0,0.7);
-    color: white;
-    border-radius: 50%;
-    cursor: pointer;
-    font-size: 14px;
-    line-height: 1;
-    display: none;
-    z-index: 10;
-}
-
-.show-images .image-preview-container:hover .image-delete {
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    display: none !important;
 }
 
 /* Table line styles - plain text editing */
