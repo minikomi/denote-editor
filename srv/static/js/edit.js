@@ -1895,9 +1895,9 @@
         }
     });
     
-    // Shortcut handling for ,h, ,l, and ,t
+    // Shortcut handling for ,h, ,l, ,t, and ,d
     editor.addEventListener('keydown', (e) => {
-        if (e.key === 'h' || e.key === 'l' || e.key === 't') {
+        if (e.key === 'h' || e.key === 'l' || e.key === 't' || e.key === 'd') {
             const sel = window.getSelection();
             if (sel.rangeCount === 0) return;
             
@@ -2049,6 +2049,11 @@
                     updateGutter();
                     updateTableControls();
                     scheduleSave();
+                } else if (e.key === 'd') {
+                    // Open link modal for denote links
+                    // Get selected text if any
+                    const selectedText = (before + after).trim() ? '' : '';
+                    openLinkModal('', '', null);
                 }
             }
         }

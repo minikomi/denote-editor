@@ -280,6 +280,8 @@ Where `XX` is the first 2 characters of the org ID.
 |----------|--------|
 | `,h` | Insert header (matches nearest level) |
 | `,l` | Insert list item (matches indent) |
+| `,t` | Insert table (uses words on line as headers) |
+| `,d` | Open link modal (denote/internal links) |
 | `Tab` | Indent line |
 | `Shift+Tab` | Dedent line |
 | `Enter` | Smart newline (continues lists) |
