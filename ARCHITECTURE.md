@@ -393,6 +393,27 @@ cmd := exec.Command("rg", "-l", pattern, s.NotesDir)
 
 ---
 
+## Note List Behavior
+
+### Default Sort Order
+
+Notes are sorted by **file modification time** (most recently updated first), not by creation date.
+
+**Rationale:** Users typically want to see notes they've been working on recently, not necessarily the newest notes.
+
+### Search & Filter
+
+When searching or filtering by tag:
+- Results maintain the modification time order
+- All search terms must match (AND logic)
+- Searches title, content, and tags
+
+### Tag Filter
+
+Clicking a tag badge filters to notes with that tag. The `?tag=` parameter can be combined with `?q=` for search within a tag.
+
+---
+
 ## File Conventions
 
 ### Denote Filename Format

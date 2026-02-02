@@ -20,6 +20,7 @@ type Note struct {
 	Title      string
 	Date       time.Time
 	DateStr    string
+	ModTime    time.Time // File modification time
 	Tags       []string
 	Identifier string
 	Content    string
@@ -137,16 +138,23 @@ func LoadNotesDir(dir string) ([]*Note, error) {
 			continue
 		}
 
-		note, err := ParseFile(filepath.Join(dir, entry.Name()))
+		filePath := filepath.Join(dir, entry.Name())
+		note, err := ParseFile(filePath)
 		if err != nil {
 			continue // skip unreadable files
 		}
+		
+		// Get file modification time
+		if info, err := entry.Info(); err == nil {
+			note.ModTime = info.ModTime()
+		}
+		
 		notes = append(notes, note)
 	}
 
-	// Sort by date descending
+	// Sort by modification time descending (recently updated first)
 	sort.Slice(notes, func(i, j int) bool {
-		return notes[i].Date.After(notes[j].Date)
+		return notes[i].ModTime.After(notes[j].ModTime)
 	})
 
 	return notes, nil
