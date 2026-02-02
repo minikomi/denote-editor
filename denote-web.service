@@ -7,7 +7,7 @@ Type=simple
 User=exedev
 Group=exedev
 WorkingDirectory=/home/exedev/denote-web
-ExecStart=/home/exedev/denote-web/denote-web -listen :8000 -notes /home/exedev/org/notes
+ExecStart=/home/exedev/denote-web/denote-srv -listen :8000 -notes /home/exedev/org/notes
 Restart=on-failure
 RestartSec=5
 
