@@ -1,0 +1,545 @@
+# Denote Web Architecture & Decisions
+
+This document details all features, architectural decisions, and implementation details for the Denote Web application - a mobile-friendly web interface for Denote org-mode notes.
+
+## Table of Contents
+
+1. [Overview](#overview)
+2. [Technology Stack](#technology-stack)
+3. [Architecture Decisions](#architecture-decisions)
+4. [Server Components](#server-components)
+5. [Org-Mode Parser](#org-mode-parser)
+6. [Editor Features](#editor-features)
+7. [View Mode Features](#view-mode-features)
+8. [API Endpoints](#api-endpoints)
+9. [File Conventions](#file-conventions)
+10. [PWA Features](#pwa-features)
+11. [Versioning & Backup](#versioning--backup)
+
+---
+
+## Overview
+
+Denote Web provides a web interface for viewing and editing [Denote](https://protesilaos.com/emacs/denote) formatted org-mode notes. It's designed primarily for mobile use, with touch-friendly controls and a responsive layout.
+
+**Key principles:**
+- Filesystem is the source of truth (no database)
+- Denote naming conventions preserved
+- Mobile-first design
+- Vanilla JavaScript (no framework dependencies)
+- Single binary deployment
+
+---
+
+## Technology Stack
+
+| Component | Technology | Rationale |
+|-----------|------------|----------|
+| Backend | Go | Single binary, fast, good stdlib |
+| Frontend | Vanilla JS/CSS | No build step, fast loading, simple |
+| Storage | Filesystem (.org files) | Syncthing-compatible, Emacs-compatible |
+| Templates | Go html/template | Built-in, secure by default |
+| Images | Go image package | Automatic resizing, no external deps |
+
+---
+
+## Architecture Decisions
+
+### AD-1: No Database
+
+**Decision:** Store notes as plain `.org` files on the filesystem.
+
+**Rationale:**
+- Notes can be synced with Syncthing to other devices
+- Compatible with Emacs/Denote for desktop editing
+- Simple backup (just copy files)
+- Git-friendly
+
+**Trade-offs:**
+- Must reload all notes into memory on startup
+- Search is in-memory (fine for hundreds of notes)
+- No full-text indexing
+
+### AD-2: Mobile-First Touch Handling
+
+**Decision:** Custom touch event handling to prevent keyboard dismissal.
+
+**Rationale:** When tapping toolbar buttons, mobile browsers dismiss the keyboard. We prevent this with:
+
+```javascript
+toolbar.addEventListener('touchstart', (e) => {
+    if (btn) {
+        e.preventDefault(); // Prevents focus change
+        touchedBtn = btn;
+    }
+}, { passive: false });
+```
+
+**Trade-offs:**
+- More complex event handling
+- Must manually trigger click actions on touchend
+
+### AD-3: Inline Editor (No contenteditable)
+
+**Decision:** Use a textarea with custom rendering overlay, not contenteditable.
+
+**Rationale:**
+- contenteditable has inconsistent behavior across browsers
+- Easier to manage undo/redo
+- Predictable cursor positioning
+- Simpler org-mode syntax preservation
+
+**Trade-offs:**
+- Must manually sync textarea with rendered preview
+- Custom line number calculation
+
+### AD-4: Self-Contained Templates
+
+**Decision:** Each page template includes its own CSS/JS (externalized to files).
+
+**Rationale:**
+- Pages can be cached independently
+- No global CSS conflicts
+- Easier to modify individual pages
+
+**Trade-offs:**
+- Some CSS duplication across pages
+- Larger individual page sizes
+
+### AD-5: Image Resizing Server-Side
+
+**Decision:** Resize images to max 600px on serving, 1200px on upload.
+
+**Rationale:**
+- Faster page loads on mobile
+- Reduced bandwidth usage
+- Original preserved for desktop/Emacs
+
+**Implementation:**
+- Upload: Resize to max 1200px, convert to JPEG (85% quality)
+- Serve: Resize to max 600px, cache in `/tmp/denote-image-cache/`
+- Cache key = hash(path + modtime)
+
+### AD-6: Local Versioning
+
+**Decision:** Copy note to `.stversions/` before each save.
+
+**Rationale:**
+- Compatible with Syncthing versioning
+- Easy recovery from accidents
+- No external version control needed
+
+**Implementation:**
+- On save, copy current file to `.stversions/notes/filename~YYYYMMDD-HHMMSS.org`
+- API to list/view/restore versions
+
+---
+
+## Server Components
+
+### Directory Structure
+
+```
+denote-web/
+├── cmd/srv/main.go          # Entry point, flags
+├── srv/
+│   ├── server.go            # HTTP handlers, routing
+│   ├── server_test.go       # Tests
+│   ├── org/
+│   │   └── parser.go        # Org-mode parser
+│   ├── templates/           # Go templates
+│   │   ├── app.html         # Base layout
+│   │   ├── index.html       # Note list
+│   │   ├── view.html        # View note
+│   │   ├── edit.html        # Edit note
+│   │   ├── new.html         # Create note
+│   │   ├── capture.html     # Quick capture
+│   │   ├── share.html       # Web Share Target
+│   │   └── journal.html     # Journal (unused)
+│   └── static/
+│       ├── css/             # Page-specific styles
+│       ├── js/              # Page-specific scripts
+│       ├── icons/           # PWA icons
+│       ├── manifest.json    # PWA manifest
+│       └── sw.js            # Service worker
+└── denote-srv               # Built binary
+```
+
+### Server Struct
+
+```go
+type Server struct {
+    NotesDir     string    // Path to notes directory
+    TemplatesDir string    // Path to templates
+    StaticDir    string    // Path to static files
+    notes        []*org.Note // In-memory note cache
+}
+```
+
+**Note caching:** All notes are loaded into memory on startup and after each modification. This enables fast search without a database.
+
+### Template Functions
+
+| Function | Purpose |
+|----------|--------|
+| `safeHTML` | Render HTML without escaping |
+| `join` | Join slice with separator |
+| `toJSON`, `json` | Marshal to JSON |
+| `lower` | Lowercase string |
+
+---
+
+## Org-Mode Parser
+
+Location: `srv/org/parser.go`
+
+### Supported Syntax
+
+| Syntax | Example | HTML Output |
+|--------|---------|-------------|
+| Headings | `* H1`, `** H2` | `<details><summary><h1>` (folding) |
+| Unordered lists | `- item`, `+ item` | `<ul><li>` with nesting |
+| Ordered lists | `1. item` | `<ol><li>` |
+| Bold | `*text*` | `<strong>` |
+| Italic | `/text/` | `<em>` |
+| Code | `~text~`, `=text=` | `<code>` |
+| Links | `[[url][label]]` | `<a href>` |
+| Internal links | `[[denote:ID]]` | `<a href="/note/ID">` |
+| Images | `[[file:images/x.jpg]]` | `<img>` |
+| Attachments | `attachment:file.pdf` | Various media tags |
+| Code blocks | `#+begin_src`...`#+end_src` | `<pre><code>` |
+| Tables | `\| col1 \| col2 \|` | `<table>` with headers |
+| Properties | `:PROPERTIES:` drawer | Collapsible badges |
+| HTML export | `#+begin_export html` | Raw HTML passthrough |
+
+### Heading Folding
+
+**Decision:** Render headings as `<details>` elements for native folding.
+
+**Implementation:**
+```html
+<details class="org-fold org-fold-2" open>
+  <summary class="org-fold-summary"><h2>Heading</h2></summary>
+  <!-- content -->
+</details>
+```
+
+### Nested Lists
+
+**Implementation:** Track list indentation with a stack.
+
+```go
+var listStack []int // stack of indent levels
+
+// When indent increases: open new <ul> inside current <li>
+// When indent decreases: close lists back to appropriate level
+// Same indent: close </li>, open new <li>
+```
+
+### Table Header Detection
+
+**Rule:** First row before `|---+---|` separator is treated as `<th>` header row.
+
+### Property Drawer Rendering
+
+**Display:** Properties shown as collapsible badges after heading.
+- Internal properties (`ID`, `CUSTOM_ID`) are hidden
+- Other properties shown as `KEY: value` badges
+
+### Attachment Resolution
+
+**Org-mode stores attachments in:** `.attach/XX/UUID-without-XX/filename`
+
+Where `XX` is the first 2 characters of the org ID.
+
+**Implementation:** Track `currentOrgID` while parsing, use it to resolve `attachment:` links to full paths.
+
+---
+
+## Editor Features
+
+### Toolbar Actions
+
+| Button | Action | Implementation |
+|--------|--------|---------------|
+| ↩ | Undo | `document.execCommand('undo')` |
+| ↪ | Redo | `document.execCommand('redo')` |
+| ← | Dedent | Remove `*` or 2 spaces |
+| → | Indent | Add `*` or 2 spaces |
+| H | Heading | Convert line to `*` heading |
+| • | List | Convert line to `- ` list |
+| 🔗 | Link | Insert `[[url][label]]` |
+| 🖼 | Image | Upload and insert |
+| ⋯ | Fold | Cycle fold state |
+| ⚙ | Properties | Edit note metadata |
+| ▲/▼ | Move | Move block up/down |
+
+### Keyboard Shortcuts
+
+| Shortcut | Action |
+|----------|--------|
+| `,h` | Insert header (matches nearest level) |
+| `,l` | Insert list item (matches indent) |
+| `Tab` | Indent line |
+| `Shift+Tab` | Dedent line |
+| `Enter` | Smart newline (continues lists) |
+
+### Header Folding (Editor)
+
+**Three-state cycle:**
+1. All top-level headers folded
+2. Top-level open, second-level folded
+3. All open
+
+**State preservation:** When re-rendering (e.g., after indent), fold state is saved by header text content and restored.
+
+### Block Moving
+
+**Headers:** Move header + all content until next same-or-higher level.
+
+**Lists:** Move item + all deeper-indented children.
+
+### Auto-Save
+
+- Debounced 1-second delay after changes
+- Status indicator: 🟢 saved, 🟡 saving
+
+### Visual Table Editor
+
+**Features:**
+- Tables render as interactive HTML tables
+- Cells are `contenteditable`
+- Add/remove row/column buttons
+- Auto-align columns with spaces
+- Syncs back to org text on blur
+
+---
+
+## View Mode Features
+
+### Heading Folding
+
+Native `<details>` folding with open-by-default.
+
+### Backlinks
+
+Uses `rg` (ripgrep) to find notes linking to the current note:
+```go
+pattern := `\[\[denote:` + targetID + `\]`
+cmd := exec.Command("rg", "-l", pattern, s.NotesDir)
+```
+
+### Image Display
+
+- Served resized (max 600px) for fast mobile loading
+- Cached in `/tmp/denote-image-cache/`
+- Original preserved in notes directory
+
+### Maps Embedding
+
+**Google Maps short links** (`maps.app.goo.gl`) are detected and rendered as:
+- Clickable link to open in Google Maps
+- Loading placeholder for potential embed
+
+---
+
+## API Endpoints
+
+### Page Routes
+
+| Method | Path | Handler | Description |
+|--------|------|---------|-------------|
+| GET | `/` | HandleList | Note list with search/filter |
+| GET | `/note/{id}` | HandleView | View rendered note |
+| GET | `/note/{id}/edit` | HandleEdit | Edit note |
+| GET | `/new` | HandleNew | Create note form |
+| GET | `/journal` | HandleJournal | Auto-create/open today's journal |
+| GET | `/capture` | HandleCapturePage | Quick capture form |
+| GET | `/share` | HandleShare | Web Share Target |
+
+### Data Routes
+
+| Method | Path | Handler | Description |
+|--------|------|---------|-------------|
+| POST | `/note/{id}/save` | HandleSave | Save note changes |
+| POST | `/new` | HandleCreateNote | Create new note |
+| POST | `/quick-journal` | HandleQuickJournal | Create/update journal |
+| POST | `/quick-capture` | HandleQuickCapture | Quick capture note |
+| POST | `/reload` | HandleReload | Reload notes cache |
+
+### API Routes
+
+| Method | Path | Handler | Description |
+|--------|------|---------|-------------|
+| GET | `/api/search` | HandleAPISearch | Search notes (JSON) |
+| GET | `/api/tags` | HandleAPITags | Get all tags (JSON) |
+| GET | `/api/note/{id}/versions` | HandleListVersions | List note versions |
+| GET | `/api/note/{id}/version/{ts}` | HandleGetVersion | Get version content |
+| POST | `/api/note/{id}/restore/{ts}` | HandleRestoreVersion | Restore version |
+| POST | `/api/upload-image` | HandleUploadImage | Upload image |
+| GET | `/api/maps-embed` | HandleMapsEmbed | Resolve maps URL |
+
+### Static Routes
+
+| Path | Description |
+|------|-------------|
+| `/static/*` | CSS, JS assets |
+| `/images/*` | Note images (auto-resized) |
+| `/.attach/*` | Org attachments (auto-resized) |
+| `/sw.js` | Service worker |
+| `/manifest.json` | PWA manifest |
+
+---
+
+## File Conventions
+
+### Denote Filename Format
+
+```
+YYYYMMDDTHHMMSS--slug-title__tag1_tag2.org
+```
+
+**Example:** `20250115T190342--camping-packing__camping_kit_packing.org`
+
+**Components:**
+- `YYYYMMDDTHHMMSS` - Identifier (creation timestamp)
+- `--` - Separator
+- `slug-title` - Slugified title
+- `__` - Tags separator
+- `tag1_tag2` - Underscore-separated tags
+
+### Frontmatter Format
+
+```org
+#+title:      Note Title
+#+date:       [2025-01-15 Wed 19:03]
+#+filetags:   :tag1:tag2:
+#+identifier: 20250115T190342
+```
+
+### Storage Locations
+
+| Content | Location |
+|---------|----------|
+| Notes | `~/org/notes/*.org` |
+| Images | `~/org/notes/images/` |
+| Attachments | `~/org/.attach/XX/UUID/` |
+| Versions | `~/org/.stversions/notes/` |
+| Image cache | `/tmp/denote-image-cache/` |
+
+---
+
+## PWA Features
+
+### Manifest
+
+```json
+{
+  "name": "Denote Web",
+  "short_name": "Denote",
+  "start_url": "/",
+  "display": "standalone",
+  "share_target": {
+    "action": "/share",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url",
+      "files": [{ "name": "images", "accept": ["image/*"] }]
+    }
+  }
+}
+```
+
+### Web Share Target
+
+The app can receive shared content from other apps:
+- Text/URLs → Pre-filled capture form
+- Images → Uploaded and attached to new note
+
+### Service Worker
+
+Minimal service worker for PWA install prompt. Does not cache (relies on server).
+
+---
+
+## Versioning & Backup
+
+### Automatic Versioning
+
+On each save, the previous version is copied to:
+```
+~/org/.stversions/notes/{filename}~YYYYMMDD-HHMMSS.org
+```
+
+### Version API
+
+**List versions:** `GET /api/note/{id}/versions`
+```json
+[{"timestamp": "20250130-154523", "date": "Jan 30, 2025 3:45 PM"}]
+```
+
+**Get version:** `GET /api/note/{id}/version/{timestamp}`
+```json
+{"content": "body content without frontmatter"}
+```
+
+**Restore:** `POST /api/note/{id}/restore/{timestamp}`
+
+---
+
+## Running the Server
+
+### Build
+
+```bash
+cd /home/exedev/denote-web
+make build
+```
+
+### Run
+
+```bash
+./denote-srv                           # Uses ~/org/notes
+./denote-srv -notes /path/to/notes     # Custom path
+./denote-srv -listen :8080             # Custom port
+```
+
+### Systemd Service
+
+```bash
+sudo cp denote-web.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable denote-web
+sudo systemctl start denote-web
+```
+
+---
+
+## Maintenance Notes
+
+### Adding New Org Syntax
+
+1. Add regex to `srv/org/parser.go`
+2. Handle in `renderOrgToHTML()` or `formatInline()`
+3. Add CSS in `srv/static/css/view.css`
+4. If editable, update editor in `srv/static/js/edit.js`
+
+### Adding New Endpoints
+
+1. Add handler method to `Server` in `srv/server.go`
+2. Register route in `Serve()` method
+3. Add template in `srv/templates/` if needed
+4. Add CSS/JS in `srv/static/css/` and `srv/static/js/`
+
+### Testing
+
+```bash
+go test ./srv/...
+```
+
+---
+
+*Last updated: February 2025*
