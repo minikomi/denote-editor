@@ -698,6 +698,18 @@ html, body {
     letter-spacing: 0.03em;
     vertical-align: middle;
     margin-right: 4px;
+    border: none;
+    cursor: pointer;
+    transition: transform 0.1s, opacity 0.15s;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.org-todo:hover, .org-done:hover, .org-waiting:hover, .org-next:hover {
+    opacity: 0.85;
+}
+
+.org-todo:active, .org-done:active, .org-waiting:active, .org-next:active {
+    transform: scale(0.95);
 }
 
 .org-todo {
@@ -769,9 +781,26 @@ html, body {
 }
 
 .org-checkbox {
-    font-size: 16px;
+    font-size: 18px;
     color: #8b7355;
     user-select: none;
+    background: none;
+    border: none;
+    padding: 2px 6px;
+    margin: -2px 2px -2px -6px;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: background 0.15s, transform 0.1s;
+    -webkit-tap-highlight-color: transparent;
+    vertical-align: middle;
+}
+
+.org-checkbox:hover {
+    background: rgba(139, 115, 85, 0.1);
+}
+
+.org-checkbox:active {
+    transform: scale(0.9);
 }
 
 .org-checkbox-checked {

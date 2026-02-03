@@ -121,7 +121,9 @@ func ParseFile(path string) (*Note, error) {
 
 	note.RawContent = strings.Join(contentLines, "\n")
 	note.BodyOnly = strings.Join(bodyLines, "\n")
-	note.Content = renderOrgToHTML(bodyLines)
+	// Calculate frontmatter line count for line number tracking
+	frontmatterLines := len(contentLines) - len(bodyLines)
+	note.Content = renderOrgToHTML(bodyLines, frontmatterLines, note.Identifier)
 
 	return note, scanner.Err()
 }
@@ -399,7 +401,7 @@ type PropertyKV struct {
 	Value string
 }
 
-func renderOrgToHTML(lines []string) string {
+func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 	var sb strings.Builder
 	var inCodeBlock bool
 	// var inTable bool  // unused - tables are now processed in one pass
@@ -667,6 +669,9 @@ func renderOrgToHTML(lines []string) string {
 			}
 			
 			// Build heading content with TODO badge and priority
+			// Calculate actual line number (1-indexed, including frontmatter)
+			actualLine := i + 1 + lineOffset
+			
 			var headingContent strings.Builder
 			if todoState != "" {
 				todoClass := "org-todo"
@@ -677,7 +682,7 @@ func renderOrgToHTML(lines []string) string {
 				} else if todoState == "NEXT" || todoState == "STARTED" {
 					todoClass = "org-next"
 				}
-				headingContent.WriteString(fmt.Sprintf(`<span class="%s">%s</span> `, todoClass, todoState))
+				headingContent.WriteString(fmt.Sprintf(`<button type="button" class="%s" data-line="%d" data-note="%s" title="Toggle state">%s</button> `, todoClass, actualLine, noteID, todoState))
 			}
 			if priority != "" {
 				headingContent.WriteString(fmt.Sprintf(`<span class="org-priority org-priority-%s">[#%s]</span> `, strings.ToLower(priority), priority))
@@ -711,13 +716,16 @@ func renderOrgToHTML(lines []string) string {
 			isChecked := checkState == "X" || checkState == "x"
 			isPartial := checkState == "-"
 			
+			// Calculate actual line number (1-indexed, including frontmatter)
+			actualLine := i + 1 + lineOffset
+			
 			var checkboxHTML string
 			if isChecked {
-				checkboxHTML = `<span class="org-checkbox org-checkbox-checked">☑</span> `
+				checkboxHTML = fmt.Sprintf(`<button type="button" class="org-checkbox org-checkbox-checked" data-line="%d" data-note="%s" title="Toggle checkbox">☑</button>`, actualLine, noteID)
 			} else if isPartial {
-				checkboxHTML = `<span class="org-checkbox org-checkbox-partial">◐</span> `
+				checkboxHTML = fmt.Sprintf(`<button type="button" class="org-checkbox org-checkbox-partial" data-line="%d" data-note="%s" title="Toggle checkbox">◐</button>`, actualLine, noteID)
 			} else {
-				checkboxHTML = `<span class="org-checkbox">☐</span> `
+				checkboxHTML = fmt.Sprintf(`<button type="button" class="org-checkbox" data-line="%d" data-note="%s" title="Toggle checkbox">☐</button>`, actualLine, noteID)
 			}
 			
 			liClass := "org-checkbox-item"
