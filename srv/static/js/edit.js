@@ -1002,7 +1002,7 @@
         renderContent(lines.join('\n'));
         scheduleSave();
         
-        // Focus the moved line at end of text
+        // Focus the moved line at end of text and center it vertically
         setTimeout(() => {
             const movedLine = editor.querySelector(`[data-line-index="${newIndex}"]`);
             if (movedLine) {
@@ -1017,6 +1017,8 @@
                     sel.removeAllRanges();
                     sel.addRange(range);
                 }
+                // Center the moved line vertically in the editor
+                movedLine.scrollIntoView({ block: 'center', behavior: 'smooth' });
             }
         }, 0);
     }
@@ -1484,32 +1486,71 @@
         }
     });
     
-    // Track touch for manual click handling
+    // Track touch for manual click handling with long press support
     let touchedBtn = null;
+    let longPressTimer = null;
+    let isLongPress = false;
+    const LONG_PRESS_DURATION = 500; // ms
+    
+    function startLongPressTimer(btn) {
+        isLongPress = false;
+        longPressTimer = setTimeout(() => {
+            isLongPress = true;
+            // Visual feedback
+            btn.classList.add('long-pressed');
+            // Vibrate if supported
+            if (navigator.vibrate) navigator.vibrate(50);
+        }, LONG_PRESS_DURATION);
+    }
+    
+    function clearLongPressTimer() {
+        if (longPressTimer) {
+            clearTimeout(longPressTimer);
+            longPressTimer = null;
+        }
+    }
+    
     toolbar.addEventListener('touchstart', (e) => {
         const btn = e.target.closest('button');
         if (btn) {
             e.preventDefault();
             touchedBtn = btn;
+            // Start long press timer for heading/list buttons
+            const action = btn.dataset.action;
+            if (action === 'heading' || action === 'list') {
+                startLongPressTimer(btn);
+            }
         }
     }, { passive: false });
     
     toolbar.addEventListener('touchend', (e) => {
         if (touchedBtn) {
             e.preventDefault();
-            // Trigger the action
-            handleToolbarAction(touchedBtn);
+            clearLongPressTimer();
+            touchedBtn.classList.remove('long-pressed');
+            // Trigger the action (with long press flag)
+            handleToolbarAction(touchedBtn, isLongPress);
+            touchedBtn = null;
+            isLongPress = false;
+        }
+    }, { passive: false });
+    
+    toolbar.addEventListener('touchcancel', (e) => {
+        clearLongPressTimer();
+        if (touchedBtn) {
+            touchedBtn.classList.remove('long-pressed');
             touchedBtn = null;
         }
+        isLongPress = false;
     }, { passive: false });
     
     toolbar.addEventListener('click', (e) => {
         const btn = e.target.closest('button');
         if (!btn) return;
-        handleToolbarAction(btn);
+        handleToolbarAction(btn, false);
     });
     
-    function handleToolbarAction(btn) {
+    function handleToolbarAction(btn, longPress = false) {
         
         const action = btn.dataset.action;
         
@@ -1578,19 +1619,25 @@
                             break;
                         }
                     }
-                    lines[lineIndex] = '*'.repeat(level) + ' ' + lineText;
-                    cursorAdjustment = level + 1; // stars + space
+                    // Long press = TODO heading
+                    const prefix = longPress ? '*'.repeat(level) + ' TODO ' : '*'.repeat(level) + ' ';
+                    lines[lineIndex] = prefix + lineText;
+                    cursorAdjustment = prefix.length;
                 }
                 break;
             }
             case 'list': {
                 const headerMatch = lineText.match(/^(\*+)\s+(.*)/);
                 if (headerMatch) {
-                    lines[lineIndex] = '- ' + headerMatch[2];
-                    cursorAdjustment = 2 - (headerMatch[1].length + 1); // '- ' minus the stars and space
+                    // Long press = checkbox, normal = list
+                    const prefix = longPress ? '- [ ] ' : '- ';
+                    lines[lineIndex] = prefix + headerMatch[2];
+                    cursorAdjustment = prefix.length - (headerMatch[1].length + 1);
                 } else if (!lineText.match(/^\s*[-+]\s/)) {
-                    lines[lineIndex] = '- ' + lineText;
-                    cursorAdjustment = 2;
+                    // Long press = checkbox, normal = list
+                    const prefix = longPress ? '- [ ] ' : '- ';
+                    lines[lineIndex] = prefix + lineText;
+                    cursorAdjustment = prefix.length;
                 }
                 break;
             }

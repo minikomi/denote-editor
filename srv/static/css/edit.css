@@ -1074,6 +1074,12 @@ html, body {
     background: #e0dcd0;
 }
 
+.toolbar-main button.long-pressed {
+    background: #d4c8b8;
+    transform: scale(1.1);
+    transition: transform 0.15s, background 0.15s;
+}
+
 .toolbar-main .toolbar-sep {
     width: 1px;
     height: 24px;
