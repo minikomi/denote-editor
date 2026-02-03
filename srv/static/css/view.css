@@ -161,7 +161,7 @@ html, body {
 .zen-view-body h4 { font-size: 1em; font-weight: 600; margin: 1em 0 0.4em; }
 
 .zen-view-body p { margin-bottom: 1em; line-height: 1.6; }
-.zen-view-body ul, .zen-view-body ol { margin: 0 0 1em; padding-left: 1.5em; }
+.zen-view-body ul, .zen-view-body ol { margin: 0 0 1em; padding-left: 1.25em; }
 .zen-view-body li { margin-bottom: 0.4em; line-height: 1.5; }
 .zen-view-body li::marker { color: #8b7355; }
 
@@ -276,8 +276,8 @@ html, body {
     color: #2a2520;
 }
 
-/* Flat structure - no content indentation */
-.org-fold[open] > :not(summary) {
+/* Flat structure - no content indentation (except lists which need padding for markers) */
+.org-fold[open] > :not(summary):not(ul):not(ol) {
     padding-left: 0;
 }
 
@@ -293,7 +293,7 @@ html, body {
     padding-left: 0;
 }
 
-.org-fold .org-fold[open] > :not(summary):not(.org-fold) {
+.org-fold .org-fold[open] > :not(summary):not(.org-fold):not(ul):not(ol) {
     padding-left: 0;
     margin-left: 0;
 }
