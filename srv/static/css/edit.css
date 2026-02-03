@@ -292,6 +292,8 @@ html, body {
 
 .editor-wrapper {
     display: flex;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
 }
 
 .editor-gutter {
@@ -343,6 +345,8 @@ html, body {
     word-wrap: break-word;
     background: #f5f3e8 !important;
     color: #222 !important;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
 }
 
 .editor-content:empty:before {
@@ -408,12 +412,15 @@ html, body {
 }
 
 /* Table line styles - plain text editing */
-.line.table-row {
+.editor-content .line.table-row {
     font-family: 'Iosevka SS14 Web', 'SF Mono', monospace;
     background: #fffef8;
     border-left: 3px solid #d4cfc0;
     padding-left: 8px;
     margin-left: -11px;
+    white-space: pre !important;
+    word-wrap: normal !important;
+    overflow-wrap: normal !important;
 }
 
 .line.table-row.table-separator {

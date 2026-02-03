@@ -427,7 +427,8 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 	var collectingHeadingProps bool // True if we just saw a heading and are collecting its props
 	
 	// Track list state with a stack of indent levels
-	var listStack []int // stack of indent levels
+	var listStack []int // stack of indent levels for unordered lists
+	var inOrderedList bool // track if we're in an ordered list
 	
 	// Track heading levels for folding with <details>
 	var headingStack []int // stack of heading levels (1-6)
@@ -439,11 +440,19 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 		}
 	}
 
+	closeOrderedList := func() {
+		if inOrderedList {
+			sb.WriteString("</li></ol>\n")
+			inOrderedList = false
+		}
+	}
+
 	closeAllLists := func() {
 		for len(listStack) > 0 {
 			sb.WriteString("</li></ul>\n")
 			listStack = listStack[:len(listStack)-1]
 		}
+		closeOrderedList()
 	}
 
 	renderProperties := func(props []PropertyKV) string {
@@ -818,9 +827,18 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 
 		// Handle numbered lists (simplified - no nesting for now)
 		if m := orderedListItemRe.FindStringSubmatch(line); m != nil {
-			closeAllLists()
+			// Close unordered lists but keep ordered list open
+			for len(listStack) > 0 {
+				sb.WriteString("</li></ul>\n")
+				listStack = listStack[:len(listStack)-1]
+			}
 			content := m[2]
-			sb.WriteString("<ol>\n<li>" + formatInline(content) + "</li>\n</ol>\n")
+			if inOrderedList {
+				sb.WriteString("</li>\n<li>" + formatInline(content))
+			} else {
+				sb.WriteString("<ol>\n<li>" + formatInline(content))
+				inOrderedList = true
+			}
 			continue
 		}
 

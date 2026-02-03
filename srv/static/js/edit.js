@@ -1560,8 +1560,7 @@
             return;
         }
         
-        // Close overflow menu when any action is taken
-        closeOverflow();
+        // Don't close overflow menu - let user tap multiple times or use multiple tools
         
         const line = getCurrentLine();
         if (!line && !['undo', 'redo', 'cycle-fold', 'properties', 'table', 'toggle-images', 'versions'].includes(action)) return;
@@ -1677,6 +1676,76 @@
                     cursorAdjustment = 2;
                 }
                 break;
+            }
+            case 'todo-cycle': {
+                // Cycle TODO state on current line
+                // For headings: (none) -> TODO -> DOING -> DONE -> (none)
+                // For list items: - item -> - [ ] item -> - [X] item -> - item
+                const headerMatch = lineText.match(/^(\*+)\s+(TODO\s+|DOING\s+|DONE\s+)?(.*)/)
+                const checkboxMatch = lineText.match(/^(\s*)([-+])\s+\[([ Xx])\]\s*(.*)/);
+                const listMatch = lineText.match(/^(\s*)([-+])\s+(.*)/);
+                
+                if (headerMatch) {
+                    const stars = headerMatch[1];
+                    const keyword = headerMatch[2] ? headerMatch[2].trim() : '';
+                    const content = headerMatch[3];
+                    
+                    if (keyword === '') {
+                        // No keyword -> TODO
+                        lines[lineIndex] = stars + ' TODO ' + content;
+                        cursorAdjustment = 5;
+                    } else if (keyword === 'TODO') {
+                        // TODO -> DOING
+                        lines[lineIndex] = stars + ' DOING ' + content;
+                        cursorAdjustment = 1;
+                    } else if (keyword === 'DOING') {
+                        // DOING -> DONE
+                        lines[lineIndex] = stars + ' DONE ' + content;
+                        cursorAdjustment = -1;
+                    } else if (keyword === 'DONE') {
+                        // DONE -> no keyword
+                        lines[lineIndex] = stars + ' ' + content;
+                        cursorAdjustment = -5;
+                    }
+                } else if (checkboxMatch) {
+                    // Checkbox item: cycle [ ] -> [X] -> plain list
+                    const indent = checkboxMatch[1];
+                    const bullet = checkboxMatch[2];
+                    const state = checkboxMatch[3];
+                    const content = checkboxMatch[4];
+                    
+                    if (state === ' ') {
+                        // [ ] -> [X]
+                        lines[lineIndex] = indent + bullet + ' [X] ' + content;
+                        cursorAdjustment = 0;
+                    } else {
+                        // [X] or [x] -> plain list
+                        lines[lineIndex] = indent + bullet + ' ' + content;
+                        cursorAdjustment = -4;
+                    }
+                } else if (listMatch) {
+                    // Plain list item -> checkbox
+                    const indent = listMatch[1];
+                    const bullet = listMatch[2];
+                    const content = listMatch[3];
+                    lines[lineIndex] = indent + bullet + ' [ ] ' + content;
+                    cursorAdjustment = 4;
+                }
+                // Render and restore cursor to same line
+                saveUndoState();
+                renderContent(lines.join('\n'));
+                scheduleSave();
+                // Focus the same line index
+                const newLine = editor.querySelector(`.line[data-line-index="${lineIndex}"]`);
+                if (newLine) {
+                    const r = document.createRange();
+                    r.selectNodeContents(newLine);
+                    r.collapse(false);
+                    const s = window.getSelection();
+                    s.removeAllRanges();
+                    s.addRange(r);
+                }
+                return;
             }
             case 'link': {
                 const sel = window.getSelection();
@@ -2321,10 +2390,27 @@
             }
             // Headers don't auto-continue - go to plain text
             
-            // Check if line is empty (just prefix) - don't continue
+            // Check if line is empty (just prefix) - exit list mode
             const content = lineText.replace(/^(\s*[-+]\s*\[[ Xx]\]\s*|\s*[-+]\s*|\s*\d+\.\s*|\*+\s*)/, '');
             if (prefix && content.trim() === '') {
-                prefix = '';
+                // Remove the empty list marker and don't continue the list
+                saveUndoState();
+                currentLine.textContent = '';
+                // Re-render to update line styling
+                const text = getPlainText();
+                renderContent(text);
+                scheduleSave();
+                // Focus the now-empty line
+                const lineIndex = parseInt(currentLine.dataset.lineIndex);
+                const emptyLine = editor.querySelector(`.line[data-line-index="${lineIndex}"]`);
+                if (emptyLine) {
+                    const r = document.createRange();
+                    r.selectNodeContents(emptyLine);
+                    r.collapse(true);
+                    sel.removeAllRanges();
+                    sel.addRange(r);
+                }
+                return;
             }
             
             // Get text before and after cursor

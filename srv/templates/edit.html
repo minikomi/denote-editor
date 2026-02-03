@@ -12,7 +12,7 @@
     src: url('https://iosevka-webfonts.github.io/iosevka/WOFF2/Iosevka-Heavy.woff2') format('woff2');
 }
 </style>
-<link rel="stylesheet" href="/static/css/edit.css?v=3">
+<link rel="stylesheet" href="/static/css/edit.css?v=5">
 {{end}}
 
 {{define "body"}}
@@ -52,6 +52,7 @@
             <button type="button" class="toolbar-more" data-action="more" title="More">⋯</button>
         </div>
         <div class="toolbar-overflow" id="toolbar-overflow">
+            <button type="button" data-action="todo-cycle" title="Cycle TODO state">☐ TODO</button>
             <button type="button" data-action="redo" title="Redo">↪ Redo</button>
             <button type="button" data-action="table" title="Insert Table">⊞ Table</button>
             <button type="button" data-action="move-up" title="Move block up">▲ Move up</button>
