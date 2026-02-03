@@ -694,4 +694,61 @@ go test ./srv/...
 
 ---
 
+## Static Site Publisher
+
+### Overview
+
+The `cmd/publish` tool exports selected notes as a static HTML site suitable for hosting on any static file server.
+
+### Tags
+
+| Tag | Behavior |
+|-----|----------|
+| `publish` | Note is exported and listed in the index |
+| `prepublish` | Note is exported but NOT listed in the index |
+
+### Link Filtering
+
+- `[[denote:ID]]` links to published/prepublish notes become working links
+- `[[denote:ID]]` links to unpublished notes become plain text
+- Backlinks only show connections to other published/prepublish notes
+
+### Usage
+
+```bash
+# Build the publisher
+make publish
+
+# Generate static site
+./publish-notes -out /path/to/output
+
+# Or use the convenience script
+./republish.sh
+```
+
+### Output Structure
+
+```
+published/
+├── index.html           # Article listing
+├── note/
+│   └── {identifier}/
+│       └── index.html   # Individual articles
+├── images/              # Referenced images
+├── static/
+│   └── css/
+│       └── style.css    # All styles
+└── Caddyfile            # Static server config
+```
+
+### Serving
+
+A Caddy service is configured to serve the published site on port 6767:
+
+```bash
+sudo systemctl start publish-articles
+```
+
+---
+
 *Last updated: February 2025*
