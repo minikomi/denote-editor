@@ -263,7 +263,15 @@ func generateCSS(outDir string) error {
 	}
 
 	// Write main stylesheet
-	return os.WriteFile(filepath.Join(outDir, "static", "css", "style.css"), []byte(styleCSS), 0644)
+	if err := os.WriteFile(filepath.Join(outDir, "static", "css", "style.css"), []byte(styleCSS), 0644); err != nil {
+		return err
+	}
+
+	// Write JavaScript
+	if err := os.MkdirAll(filepath.Join(outDir, "static", "js"), 0755); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(outDir, "static", "js", "view.js"), []byte(viewJS), 0644)
 }
 
 const indexTemplate = `<!DOCTYPE html>
@@ -318,6 +326,7 @@ const noteTemplate = `<!DOCTYPE html>
                 </svg>
                 Articles
             </a>
+            <button type="button" class="cycle-btn" id="cycle-btn" title="Cycle heading visibility">▾</button>
         </header>
 
         <main class="article-main">
@@ -345,6 +354,14 @@ const noteTemplate = `<!DOCTYPE html>
             </article>
         </main>
     </div>
+
+    <!-- Image Modal -->
+    <div class="image-modal" id="image-modal">
+        <button class="image-modal-close" id="image-modal-close">✕</button>
+        <img id="image-modal-img" src="" alt="">
+    </div>
+
+    <script src="/static/js/view.js"></script>
 </body>
 </html>
 `
@@ -449,7 +466,32 @@ html, body {
 
 /* Article Page */
 .article-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
     margin-bottom: 32px;
+}
+
+.article-header .back-link {
+    flex: 1;
+}
+
+.cycle-btn {
+    font-family: 'Iosevka SS14 Web', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    padding: 8px 12px;
+    background: transparent;
+    color: #8b7355;
+    border: 1px solid #d8d4c8;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+}
+
+.cycle-btn:hover {
+    background: #eceadf;
+    border-color: #c8c4b8;
 }
 
 .back-link {
@@ -679,6 +721,74 @@ html, body {
     height: 18px;
 }
 
+/* Image Modal */
+.image-modal {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.9);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+}
+
+.image-modal.open {
+    display: flex;
+}
+
+.image-modal-close {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    background: rgba(255, 255, 255, 0.2);
+    border: none;
+    color: white;
+    font-size: 24px;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    cursor: pointer;
+    z-index: 1001;
+}
+
+.image-modal-close:hover {
+    background: rgba(255, 255, 255, 0.3);
+}
+
+#image-modal-img {
+    max-width: 90%;
+    max-height: 90%;
+    object-fit: contain;
+}
+
+/* Image Grid */
+.org-image-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 8px;
+    margin: 1em 0;
+}
+
+.org-image-grid img {
+    width: 100%;
+    height: 200px;
+    object-fit: cover;
+    cursor: pointer;
+    border-radius: 6px;
+}
+
+.article-body img.org-image {
+    cursor: pointer;
+    transition: opacity 0.15s;
+}
+
+.article-body img.org-image:hover {
+    opacity: 0.9;
+}
+
 /* Responsive */
 @media (max-width: 600px) {
     .site {
@@ -696,5 +806,139 @@ html, body {
     .article-body {
         font-size: 17px;
     }
+    
+    .org-image-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    
+    .org-image-grid img {
+        height: 150px;
+    }
 }
+`
+
+const viewJS = `(function() {
+    // ===================
+    // Image Modal & Grid
+    // ===================
+    
+    const modal = document.getElementById('image-modal');
+    const modalImg = document.getElementById('image-modal-img');
+    const modalClose = document.getElementById('image-modal-close');
+    
+    if (!modal) return;
+    
+    // Group consecutive images into grids
+    function groupConsecutiveImages(container) {
+        if (!container) return;
+        
+        const children = Array.from(container.children);
+        
+        for (const child of children) {
+            // Recurse into details/fold elements
+            if (child.tagName === 'DETAILS') {
+                groupConsecutiveImages(child);
+                continue;
+            }
+            
+            // Check if this paragraph contains multiple images (separated by BR)
+            if (child.tagName === 'P') {
+                const images = Array.from(child.querySelectorAll('img.org-image'));
+                
+                if (images.length >= 2) {
+                    // Create grid and move images into it
+                    const grid = document.createElement('div');
+                    grid.className = 'org-image-grid';
+                    
+                    images.forEach(img => {
+                        grid.appendChild(img);
+                    });
+                    
+                    // Replace paragraph content with grid
+                    child.innerHTML = '';
+                    child.appendChild(grid);
+                }
+            }
+        }
+    }
+    
+    groupConsecutiveImages(document.querySelector('.article-body'));
+    
+    // Handle image clicks - open modal
+    document.querySelectorAll('.article-body img.org-image').forEach(img => {
+        img.addEventListener('click', () => {
+            modalImg.src = img.src;
+            modal.classList.add('open');
+        });
+    });
+    
+    // Close modal
+    function closeModal() {
+        modal.classList.remove('open');
+        modalImg.src = '';
+    }
+    
+    if (modalClose) {
+        modalClose.addEventListener('click', closeModal);
+    }
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && modal.classList.contains('open')) {
+            closeModal();
+        }
+    });
+    
+    // ===================
+    // Heading Fold Cycling
+    // ===================
+    
+    const cycleBtn = document.getElementById('cycle-btn');
+    const folds = document.querySelectorAll('.org-fold');
+    
+    if (!cycleBtn || folds.length === 0) return;
+    
+    // States: 0 = all closed, 1 = level 1 open only, 2 = all open
+    let foldState = 2; // Start with all expanded
+    
+    function updateFoldState() {
+        folds.forEach(fold => {
+            const level = parseInt(fold.className.match(/org-fold-(\d)/)?.[1] || '1');
+            if (foldState === 0) {
+                // All closed
+                fold.removeAttribute('open');
+            } else if (foldState === 1) {
+                // Only top-level (level 1) open
+                if (level === 1) {
+                    fold.setAttribute('open', '');
+                } else {
+                    fold.removeAttribute('open');
+                }
+            } else {
+                // All open
+                fold.setAttribute('open', '');
+            }
+        });
+        
+        // Update button icon
+        const icons = ['\u25b8', '\u25be', '\u25be'];
+        cycleBtn.textContent = icons[foldState];
+        cycleBtn.title = ['All collapsed', 'Top-level open', 'All expanded'][foldState];
+    }
+    
+    updateFoldState();
+    
+    cycleBtn.addEventListener('click', () => {
+        foldState = (foldState + 1) % 3;
+        updateFoldState();
+    });
+
+    // Reset to "all closed" when user manually toggles a fold
+    folds.forEach(fold => {
+        fold.addEventListener('toggle', () => {
+            foldState = 0;
+        });
+    });
+})();
 `
