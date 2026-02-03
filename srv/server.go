@@ -814,6 +814,104 @@ func (s *Server) HandleAPITodos(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(todos)
 }
 
+// HandleToggleTodo toggles a TODO state or checkbox
+func (s *Server) HandleToggleTodo(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	
+	// Parse request
+	var req struct {
+		Line     int    `json:"line"`
+		Checkbox bool   `json:"checkbox"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid JSON", 400)
+		return
+	}
+	
+	// Find the note
+	var note *org.Note
+	for _, n := range s.notes {
+		if n.Identifier == id {
+			note = n
+			break
+		}
+	}
+	if note == nil {
+		http.NotFound(w, r)
+		return
+	}
+	
+	// Read file content
+	content, err := os.ReadFile(note.Path)
+	if err != nil {
+		http.Error(w, "Cannot read file", 500)
+		return
+	}
+	
+	lines := strings.Split(string(content), "\n")
+	if req.Line < 1 || req.Line > len(lines) {
+		http.Error(w, "Invalid line number", 400)
+		return
+	}
+	
+	lineIdx := req.Line - 1
+	line := lines[lineIdx]
+	var newLine string
+	var newState string
+	
+	if req.Checkbox {
+		// Toggle checkbox: [ ] <-> [X]
+		if strings.Contains(line, "[ ]") {
+			newLine = strings.Replace(line, "[ ]", "[X]", 1)
+			newState = "checked"
+		} else if strings.Contains(line, "[X]") || strings.Contains(line, "[x]") {
+			newLine = strings.Replace(line, "[X]", "[ ]", 1)
+			newLine = strings.Replace(newLine, "[x]", "[ ]", 1)
+			newState = "unchecked"
+		} else {
+			http.Error(w, "No checkbox found on line", 400)
+			return
+		}
+	} else {
+		// Toggle TODO state: TODO <-> DONE
+		if strings.Contains(line, "TODO ") {
+			newLine = strings.Replace(line, "TODO ", "DONE ", 1)
+			newState = "DONE"
+		} else if strings.Contains(line, "DONE ") {
+			newLine = strings.Replace(line, "DONE ", "TODO ", 1)
+			newState = "TODO"
+		} else if strings.Contains(line, "WAITING ") {
+			newLine = strings.Replace(line, "WAITING ", "DONE ", 1)
+			newState = "DONE"
+		} else if strings.Contains(line, "NEXT ") {
+			newLine = strings.Replace(line, "NEXT ", "DONE ", 1)
+			newState = "DONE"
+		} else if strings.Contains(line, "STARTED ") {
+			newLine = strings.Replace(line, "STARTED ", "DONE ", 1)
+			newState = "DONE"
+		} else {
+			http.Error(w, "No TODO keyword found on line", 400)
+			return
+		}
+	}
+	
+	lines[lineIdx] = newLine
+	
+	// Write back
+	if err := os.WriteFile(note.Path, []byte(strings.Join(lines, "\n")), 0644); err != nil {
+		http.Error(w, "Cannot write file", 500)
+		return
+	}
+	
+	slog.Info("toggled todo", "note", id, "line", req.Line, "newState", newState)
+	
+	// Reload notes
+	s.reloadNotes()
+	
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]string{"state": newState})
+}
+
 // HandleShare handles the Web Share Target API
 func (s *Server) HandleShare(w http.ResponseWriter, r *http.Request) {
 	if r.Method == "GET" {
@@ -1679,6 +1777,7 @@ func (s *Server) Serve(addr string) error {
 	mux.HandleFunc("GET /api/search", s.HandleAPISearch)
 	mux.HandleFunc("GET /api/tags", s.HandleAPITags)
 	mux.HandleFunc("GET /api/todos", s.HandleAPITodos)
+	mux.HandleFunc("POST /api/note/{id}/toggle-todo", s.HandleToggleTodo)
 	mux.HandleFunc("GET /api/maps-embed", s.HandleMapsEmbed)
 	mux.HandleFunc("POST /api/upload-image", s.HandleUploadImage)
 	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir(s.StaticDir))))

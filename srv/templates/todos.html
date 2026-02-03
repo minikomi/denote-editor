@@ -5,7 +5,7 @@
 {{end}}
 
 {{define "body"}}
-<div class="todos-page">
+<div class="todos-page" id="todos-page">
     <header class="todos-header">
         <a href="/" class="todos-back" title="Back to notes">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -42,18 +42,18 @@
             </a>
             <div class="todo-group-items">
                 {{range .Items}}
-                <div class="todo-item{{if or (eq .State "DONE") (eq .State "CANCELLED") .IsChecked}} todo-item-done{{end}}">
+                <div class="todo-item{{if or (eq .State "DONE") (eq .State "CANCELLED") .IsChecked}} todo-item-done{{end}}" data-note="{{.NoteID}}" data-line="{{.LineNumber}}" data-checkbox="{{.IsCheckbox}}">
                     {{if .IsCheckbox}}
-                    <span class="todo-checkbox{{if .IsChecked}} todo-checkbox-checked{{end}}">
+                    <button type="button" class="todo-toggle todo-checkbox{{if .IsChecked}} todo-checkbox-checked{{end}}" title="Toggle checkbox">
                         {{if .IsChecked}}☑{{else}}☐{{end}}
-                    </span>
+                    </button>
                     {{else if .State}}
-                    <span class="todo-state todo-state-{{.State | lower}}">{{.State}}</span>
+                    <button type="button" class="todo-toggle todo-state todo-state-{{.State | lower}}" title="Toggle state">{{.State}}</button>
                     {{end}}
                     {{if .Priority}}
                     <span class="todo-priority todo-priority-{{.Priority | lower}}">[#{{.Priority}}]</span>
                     {{end}}
-                    <span class="todo-text">{{.Text}}</span>
+                    <a href="/note/{{.NoteID}}" class="todo-text">{{.Text}}</a>
                 </div>
                 {{end}}
             </div>
@@ -62,4 +62,62 @@
         {{end}}
     </div>
 </div>
+<script>
+(function() {
+    const page = document.getElementById('todos-page');
+    
+    page.addEventListener('click', async (e) => {
+        const toggle = e.target.closest('.todo-toggle');
+        if (!toggle) return;
+        
+        e.preventDefault();
+        
+        const item = toggle.closest('.todo-item');
+        const noteId = item.dataset.note;
+        const line = parseInt(item.dataset.line, 10);
+        const isCheckbox = item.dataset.checkbox === 'true';
+        
+        // Optimistic UI update
+        toggle.classList.add('todo-toggle-loading');
+        
+        try {
+            const resp = await fetch(`/api/note/${noteId}/toggle-todo`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({line, checkbox: isCheckbox})
+            });
+            
+            if (!resp.ok) throw new Error('Toggle failed');
+            
+            const result = await resp.json();
+            
+            // Update UI based on new state
+            if (isCheckbox) {
+                if (result.state === 'checked') {
+                    toggle.textContent = '☑';
+                    toggle.classList.add('todo-checkbox-checked');
+                    item.classList.add('todo-item-done');
+                } else {
+                    toggle.textContent = '☐';
+                    toggle.classList.remove('todo-checkbox-checked');
+                    item.classList.remove('todo-item-done');
+                }
+            } else {
+                toggle.textContent = result.state;
+                toggle.className = 'todo-toggle todo-state todo-state-' + result.state.toLowerCase();
+                if (result.state === 'DONE') {
+                    item.classList.add('todo-item-done');
+                } else {
+                    item.classList.remove('todo-item-done');
+                }
+            }
+        } catch (err) {
+            console.error('Toggle error:', err);
+            // Could show a toast here
+        } finally {
+            toggle.classList.remove('todo-toggle-loading');
+        }
+    });
+})();
+</script>
 {{end}}
