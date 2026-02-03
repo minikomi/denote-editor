@@ -37,6 +37,24 @@ html, body {
     font-size: 13px;
     color: #888;
     font-family: 'SF Mono', 'Menlo', monospace;
+    flex: 1;
+}
+
+.header-todos-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    color: #8b7355;
+    text-decoration: none;
+    transition: background 0.15s, color 0.15s;
+}
+
+.header-todos-btn:hover {
+    background: #eceadf;
+    color: #6b5a42;
 }
 
 /* Search */

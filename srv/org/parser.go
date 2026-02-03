@@ -46,6 +46,11 @@ var (
 	attachmentRe   = regexp.MustCompile(`attachment:([^\s]+)`)
 	headingTagsRe  = regexp.MustCompile(`\s+:(\w+:)+$`)
 	mapsUrlRe      = regexp.MustCompile(`^https://maps\.app\.goo\.gl/[A-Za-z0-9]+$`)
+	
+	// TODO states and checkboxes
+	todoKeywordRe  = regexp.MustCompile(`^(TODO|DONE|WAITING|CANCELLED|NEXT|STARTED)\s+`)
+	priorityRe     = regexp.MustCompile(`^\[#([A-C])\]\s+`)
+	checkboxRe     = regexp.MustCompile(`^(\s*)([-+])\s+\[([ Xx-])\]\s+(.*)$`)
 )
 
 // ParseFile parses a single org file
@@ -194,6 +199,18 @@ type TagCount struct {
 	Count int    `json:"count"`
 }
 
+// TodoItem represents a TODO item from a note
+type TodoItem struct {
+	NoteID       string `json:"noteId"`
+	NoteTitle    string `json:"noteTitle"`
+	State        string `json:"state"`       // TODO, DONE, WAITING, etc.
+	Priority     string `json:"priority"`    // A, B, C or empty
+	Text         string `json:"text"`        // The heading/item text
+	LineNumber   int    `json:"lineNumber"`  // For linking/editing
+	IsCheckbox   bool   `json:"isCheckbox"`  // True if checkbox item vs heading
+	IsChecked    bool   `json:"isChecked"`   // For checkboxes: [X] vs [ ]
+}
+
 // GetAllTags returns all unique tags from notes
 func GetAllTags(notes []*Note) []string {
 	tagSet := make(map[string]bool)
@@ -234,6 +251,102 @@ func GetTagCounts(notes []*Note) []TagCount {
 	})
 
 	return result
+}
+
+// ExtractTodos extracts all TODO items from a note's raw content
+func ExtractTodos(note *Note) []TodoItem {
+	var todos []TodoItem
+	lines := strings.Split(note.RawContent, "\n")
+
+	for lineNum, line := range lines {
+		trimmed := strings.TrimSpace(line)
+
+		// Check for heading TODOs: * TODO Something or ** DONE Something
+		if m := headingRe.FindStringSubmatch(line); m != nil {
+			headingText := m[2]
+			
+			// Check for TODO keyword
+			if km := todoKeywordRe.FindStringSubmatch(headingText); km != nil {
+				state := km[1]
+				rest := strings.TrimPrefix(headingText, km[0])
+				
+				// Check for priority
+				var priority string
+				if pm := priorityRe.FindStringSubmatch(rest); pm != nil {
+					priority = pm[1]
+					rest = strings.TrimPrefix(rest, pm[0])
+				}
+				
+				// Strip org tags from end
+				rest = headingTagsRe.ReplaceAllString(rest, "")
+				
+				todos = append(todos, TodoItem{
+					NoteID:     note.Identifier,
+					NoteTitle:  note.Title,
+					State:      state,
+					Priority:   priority,
+					Text:       strings.TrimSpace(rest),
+					LineNumber: lineNum + 1,
+					IsCheckbox: false,
+				})
+			}
+			continue
+		}
+
+		// Check for checkbox items: - [ ] Something or - [X] Something
+		if m := checkboxRe.FindStringSubmatch(trimmed); m != nil {
+			checkState := m[3]
+			text := m[4]
+			isChecked := checkState == "X" || checkState == "x"
+			
+			todos = append(todos, TodoItem{
+				NoteID:     note.Identifier,
+				NoteTitle:  note.Title,
+				State:      "",
+				Text:       strings.TrimSpace(text),
+				LineNumber: lineNum + 1,
+				IsCheckbox: true,
+				IsChecked:  isChecked,
+			})
+		}
+	}
+
+	return todos
+}
+
+// GetAllTodos returns all TODO items from all notes
+func GetAllTodos(notes []*Note, includeCompleted bool) []TodoItem {
+	var todos []TodoItem
+	for _, note := range notes {
+		noteTodos := ExtractTodos(note)
+		for _, todo := range noteTodos {
+			// Filter out completed items if requested
+			if !includeCompleted {
+				if todo.State == "DONE" || todo.State == "CANCELLED" || todo.IsChecked {
+					continue
+				}
+			}
+			todos = append(todos, todo)
+		}
+	}
+	
+	// Sort by priority (A > B > C > none), then by note modification time
+	sort.Slice(todos, func(i, j int) bool {
+		// Priority sorting: A < B < C < empty (so A comes first)
+		pi, pj := todos[i].Priority, todos[j].Priority
+		if pi != pj {
+			if pi == "" {
+				return false
+			}
+			if pj == "" {
+				return true
+			}
+			return pi < pj
+		}
+		return false // maintain original order otherwise
+	})
+	
+	return todos
 }
 
 // Slugify converts a title to a denote-compatible slug
@@ -534,21 +647,109 @@ func renderOrgToHTML(lines []string) string {
 			// Strip org-mode tags like :ATTACH: from heading
 			headingText := headingTagsRe.ReplaceAllString(m[2], "")
 			
+			// Check for TODO keyword
+			var todoState, priority string
+			if km := todoKeywordRe.FindStringSubmatch(headingText); km != nil {
+				todoState = km[1]
+				headingText = strings.TrimPrefix(headingText, km[0])
+			}
+			
+			// Check for priority [#A], [#B], [#C]
+			if pm := priorityRe.FindStringSubmatch(headingText); pm != nil {
+				priority = pm[1]
+				headingText = strings.TrimPrefix(headingText, pm[0])
+			}
+			
 			// Close any open details at same or deeper level
 			for len(headingStack) > 0 && headingStack[len(headingStack)-1] >= level {
 				sb.WriteString("</details>\n")
 				headingStack = headingStack[:len(headingStack)-1]
 			}
 			
+			// Build heading content with TODO badge and priority
+			var headingContent strings.Builder
+			if todoState != "" {
+				todoClass := "org-todo"
+				if todoState == "DONE" || todoState == "CANCELLED" {
+					todoClass = "org-done"
+				} else if todoState == "WAITING" {
+					todoClass = "org-waiting"
+				} else if todoState == "NEXT" || todoState == "STARTED" {
+					todoClass = "org-next"
+				}
+				headingContent.WriteString(fmt.Sprintf(`<span class="%s">%s</span> `, todoClass, todoState))
+			}
+			if priority != "" {
+				headingContent.WriteString(fmt.Sprintf(`<span class="org-priority org-priority-%s">[#%s]</span> `, strings.ToLower(priority), priority))
+			}
+			headingContent.WriteString(formatInline(headingText))
+			
+			// Add done class to fold if completed
+			foldClass := fmt.Sprintf("org-fold org-fold-%d", level)
+			if todoState == "DONE" || todoState == "CANCELLED" {
+				foldClass += " org-fold-done"
+			}
+			
 			// Open new details for this heading
-			sb.WriteString(fmt.Sprintf(`<details class="org-fold org-fold-%d" open>`, level))
-			sb.WriteString(fmt.Sprintf(`<summary class="org-fold-summary"><h%d>%s</h%d></summary>`, level, formatInline(headingText), level))
+			sb.WriteString(fmt.Sprintf(`<details class="%s" open>`, foldClass))
+			sb.WriteString(fmt.Sprintf(`<summary class="org-fold-summary"><h%d>%s</h%d></summary>`, level, headingContent.String(), level))
 			sb.WriteString("\n")
 			headingStack = append(headingStack, level)
 			
 			// Mark that we should collect properties for this heading
 			collectingHeadingProps = true
 			pendingProperties = nil
+			continue
+		}
+
+		// Handle checkbox list items: - [ ] or - [X]
+		if m := checkboxRe.FindStringSubmatch(line); m != nil {
+			indent := len(m[1])
+			checkState := m[3]
+			content := m[4]
+			
+			isChecked := checkState == "X" || checkState == "x"
+			isPartial := checkState == "-"
+			
+			var checkboxHTML string
+			if isChecked {
+				checkboxHTML = `<span class="org-checkbox org-checkbox-checked">☑</span> `
+			} else if isPartial {
+				checkboxHTML = `<span class="org-checkbox org-checkbox-partial">◐</span> `
+			} else {
+				checkboxHTML = `<span class="org-checkbox">☐</span> `
+			}
+			
+			liClass := "org-checkbox-item"
+			if isChecked {
+				liClass += " org-checkbox-item-done"
+			}
+			
+			formattedContent := checkboxHTML + formatInline(content)
+			
+			if len(listStack) == 0 {
+				sb.WriteString(fmt.Sprintf(`<ul class="org-checklist">%s<li class="%s">%s`, "\n", liClass, formattedContent))
+				listStack = append(listStack, indent)
+			} else {
+				lastIndent := listStack[len(listStack)-1]
+				if indent > lastIndent {
+					sb.WriteString(fmt.Sprintf(`%s<ul class="org-checklist">%s<li class="%s">%s`, "\n", "\n", liClass, formattedContent))
+					listStack = append(listStack, indent)
+				} else if indent < lastIndent {
+					closeListsToLevel(indent + 1)
+					if len(listStack) == 0 {
+						sb.WriteString(fmt.Sprintf(`<ul class="org-checklist">%s<li class="%s">%s`, "\n", liClass, formattedContent))
+						listStack = append(listStack, indent)
+					} else if listStack[len(listStack)-1] == indent {
+						sb.WriteString(fmt.Sprintf(`</li>%s<li class="%s">%s`, "\n", liClass, formattedContent))
+					} else {
+						sb.WriteString(fmt.Sprintf(`<ul class="org-checklist">%s<li class="%s">%s`, "\n", liClass, formattedContent))
+						listStack = append(listStack, indent)
+					}
+				} else {
+					sb.WriteString(fmt.Sprintf(`</li>%s<li class="%s">%s`, "\n", liClass, formattedContent))
+				}
+			}
 			continue
 		}
 

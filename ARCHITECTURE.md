@@ -198,6 +198,10 @@ Location: `srv/org/parser.go`
 | Syntax | Example | HTML Output |
 |--------|---------|-------------|
 | Headings | `* H1`, `** H2` | `<details><summary><h1>` (folding) |
+| TODO headings | `* TODO Task` | `<span class="org-todo">TODO</span>` badge |
+| DONE headings | `* DONE Task` | `<span class="org-done">DONE</span>` + strikethrough |
+| Priority | `* TODO [#A] Task` | `<span class="org-priority-a">[#A]</span>` badge |
+| Checkboxes | `- [ ] item`, `- [X] done` | `<span class="org-checkbox">☐/☑</span>` |
 | Unordered lists | `- item`, `+ item` | `<ul><li>` with nesting |
 | Ordered lists | `1. item` | `<ol><li>` |
 | Bold | `*text*` | `<strong>` |
@@ -373,6 +377,59 @@ cmd := exec.Command("rg", "-l", pattern, s.NotesDir)
 
 ---
 
+## TODO Tracking
+
+### Supported TODO Keywords
+
+| Keyword | Rendering | Description |
+|---------|-----------|-------------|
+| `TODO` | Red badge | Open task |
+| `DONE` | Green badge + strikethrough | Completed task |
+| `WAITING` | Yellow badge | Blocked/waiting |
+| `NEXT` | Blue badge | Next action |
+| `STARTED` | Blue badge | In progress |
+| `CANCELLED` | Gray badge + strikethrough | Cancelled task |
+
+### Priority Cookies
+
+Priorities `[#A]`, `[#B]`, `[#C]` are displayed as colored badges:
+- `[#A]` - Red (high priority)
+- `[#B]` - Yellow (medium priority)
+- `[#C]` - Green (low priority)
+
+### Checkbox Lists
+
+Org-mode checkboxes are rendered with Unicode symbols:
+- `- [ ]` → ☐ (unchecked)
+- `- [X]` → ☑ (checked, with strikethrough)
+- `- [-]` → ◐ (partial, for parent items)
+
+### Todos Page (`/todos`)
+
+Aggregated view of all TODOs across all notes:
+- Shows heading TODOs and checkbox items
+- Filter: Open only (default) or All
+- Sorted by priority (A > B > C > none)
+- Click to navigate to source note
+- Counts: open vs completed
+
+### Data Structures
+
+```go
+type TodoItem struct {
+    NoteID     string // Source note identifier
+    NoteTitle  string // Source note title
+    State      string // TODO, DONE, WAITING, etc.
+    Priority   string // A, B, C or empty
+    Text       string // The heading/item text
+    LineNumber int    // For linking/editing
+    IsCheckbox bool   // True if checkbox vs heading
+    IsChecked  bool   // For checkboxes: [X] vs [ ]
+}
+```
+
+---
+
 ## API Endpoints
 
 ### Page Routes
@@ -385,6 +442,7 @@ cmd := exec.Command("rg", "-l", pattern, s.NotesDir)
 | GET | `/new` | HandleNew | Create note form |
 | GET | `/journal` | HandleJournal | Auto-create/open today's journal |
 | GET | `/capture` | HandleCapturePage | Quick capture form |
+| GET | `/todos` | HandleTodos | Aggregated TODO list view |
 | GET | `/share` | HandleShare | Web Share Target |
 
 ### Data Routes
@@ -403,6 +461,7 @@ cmd := exec.Command("rg", "-l", pattern, s.NotesDir)
 |--------|------|---------|-------------|
 | GET | `/api/search` | HandleAPISearch | Search notes (JSON) |
 | GET | `/api/tags` | HandleAPITags | Get all tags (JSON) |
+| GET | `/api/todos` | HandleAPITodos | Get all TODOs (JSON) |
 | GET | `/api/note/{id}/versions` | HandleListVersions | List note versions |
 | GET | `/api/note/{id}/version/{ts}` | HandleGetVersion | Get version content |
 | POST | `/api/note/{id}/restore/{ts}` | HandleRestoreVersion | Restore version |

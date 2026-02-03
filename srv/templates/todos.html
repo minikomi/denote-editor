@@ -1,0 +1,60 @@
+{{define "title"}}Todos - Denote{{end}}
+
+{{define "head"}}
+<link rel="stylesheet" href="/static/css/todos.css">
+{{end}}
+
+{{define "body"}}
+<div class="todos-page">
+    <header class="todos-header">
+        <a href="/" class="todos-back" title="Back to notes">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M19 12H5M12 19l-7-7 7-7"/>
+            </svg>
+        </a>
+        <h1 class="todos-title">Todos</h1>
+        <div class="todos-counts">
+            <span class="todos-count-open">{{.TotalOpen}} open</span>
+            <span class="todos-count-done">{{.TotalDone}} done</span>
+        </div>
+    </header>
+
+    <div class="todos-filters">
+        <a href="/todos" class="todos-filter{{if not .ShowCompleted}} active{{end}}">Open</a>
+        <a href="/todos?completed=1" class="todos-filter{{if .ShowCompleted}} active{{end}}">All</a>
+    </div>
+
+    <div class="todos-list">
+        {{if eq (len .Todos) 0}}
+        <div class="todos-empty">
+            {{if .ShowCompleted}}
+            No todos found in any notes.
+            {{else}}
+            All done! 🎉
+            {{end}}
+        </div>
+        {{else}}
+        {{range .Todos}}
+        <a href="/note/{{.NoteID}}" class="todo-item{{if or (eq .State "DONE") (eq .State "CANCELLED") .IsChecked}} todo-item-done{{end}}">
+            <div class="todo-item-main">
+                {{if .IsCheckbox}}
+                <span class="todo-checkbox{{if .IsChecked}} todo-checkbox-checked{{end}}">
+                    {{if .IsChecked}}☑{{else}}☐{{end}}
+                </span>
+                {{else if .State}}
+                <span class="todo-state todo-state-{{.State | lower}}">{{.State}}</span>
+                {{end}}
+                {{if .Priority}}
+                <span class="todo-priority todo-priority-{{.Priority | lower}}">[#{{.Priority}}]</span>
+                {{end}}
+                <span class="todo-text">{{.Text}}</span>
+            </div>
+            <div class="todo-item-meta">
+                <span class="todo-note-title">{{.NoteTitle}}</span>
+            </div>
+        </a>
+        {{end}}
+        {{end}}
+    </div>
+</div>
+{{end}}

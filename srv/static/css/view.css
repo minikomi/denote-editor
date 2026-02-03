@@ -685,3 +685,113 @@ html, body {
     color: #4a3a2a;
     border-bottom-style: solid;
 }
+
+/* TODO states and priorities */
+.org-todo, .org-done, .org-waiting, .org-next {
+    display: inline-block;
+    font-family: 'Iosevka SS14 Web', monospace;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 3px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    vertical-align: middle;
+    margin-right: 4px;
+}
+
+.org-todo {
+    background: #dc3545;
+    color: #fff;
+}
+
+.org-done {
+    background: #28a745;
+    color: #fff;
+}
+
+.org-waiting {
+    background: #ffc107;
+    color: #333;
+}
+
+.org-next {
+    background: #17a2b8;
+    color: #fff;
+}
+
+.org-priority {
+    display: inline-block;
+    font-family: 'Iosevka SS14 Web', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 5px;
+    border-radius: 3px;
+    margin-right: 4px;
+    vertical-align: middle;
+}
+
+.org-priority-a {
+    background: #ff6b6b;
+    color: #fff;
+}
+
+.org-priority-b {
+    background: #ffd93d;
+    color: #333;
+}
+
+.org-priority-c {
+    background: #6bcb77;
+    color: #fff;
+}
+
+/* Completed headings get muted styling */
+.org-fold-done > .org-fold-summary h1,
+.org-fold-done > .org-fold-summary h2,
+.org-fold-done > .org-fold-summary h3,
+.org-fold-done > .org-fold-summary h4,
+.org-fold-done > .org-fold-summary h5,
+.org-fold-done > .org-fold-summary h6 {
+    text-decoration: line-through;
+    color: #888;
+}
+
+/* Checkbox lists */
+.org-checklist {
+    list-style: none;
+    padding-left: 0;
+    margin-left: 0;
+}
+
+.org-checklist .org-checklist {
+    margin-left: 24px;
+}
+
+.org-checkbox {
+    font-size: 16px;
+    color: #8b7355;
+    user-select: none;
+}
+
+.org-checkbox-checked {
+    color: #28a745;
+}
+
+.org-checkbox-partial {
+    color: #ffc107;
+}
+
+.org-checkbox-item {
+    padding: 4px 0;
+    line-height: 1.5;
+}
+
+.org-checkbox-item-done {
+    color: #888;
+    text-decoration: line-through;
+}
+
+.org-checkbox-item-done .org-checkbox {
+    color: #28a745;
+}

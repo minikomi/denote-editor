@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/minikomi/denote-web/srv/org"
+	"github.com/rwcarlsen/goexif/exif"
 
 	_ "image/gif"
 	_ "golang.org/x/image/webp"
@@ -739,6 +740,52 @@ func (s *Server) HandleAPITags(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(tags)
 }
 
+// HandleTodos displays the aggregated TODO list view
+func (s *Server) HandleTodos(w http.ResponseWriter, r *http.Request) {
+	// Always reload to get fresh data
+	if err := s.reloadNotes(); err != nil {
+		http.Error(w, "Failed to load notes", http.StatusInternalServerError)
+		return
+	}
+
+	showCompleted := r.URL.Query().Get("completed") == "1"
+	todos := org.GetAllTodos(s.notes, showCompleted)
+
+	data := struct {
+		Todos         []org.TodoItem
+		ShowCompleted bool
+		TotalOpen     int
+		TotalDone     int
+	}{
+		Todos:         todos,
+		ShowCompleted: showCompleted,
+	}
+
+	// Count open vs done
+	allTodos := org.GetAllTodos(s.notes, true)
+	for _, t := range allTodos {
+		if t.State == "DONE" || t.State == "CANCELLED" || t.IsChecked {
+			data.TotalDone++
+		} else {
+			data.TotalOpen++
+		}
+	}
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if err := s.renderTemplate(w, "todos.html", data); err != nil {
+		slog.Warn("render template", "error", err)
+		http.Error(w, "Internal error", 500)
+	}
+}
+
+// HandleAPITodos returns todos as JSON
+func (s *Server) HandleAPITodos(w http.ResponseWriter, r *http.Request) {
+	showCompleted := r.URL.Query().Get("completed") == "1"
+	todos := org.GetAllTodos(s.notes, showCompleted)
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(todos)
+}
+
 // HandleShare handles the Web Share Target API
 func (s *Server) HandleShare(w http.ResponseWriter, r *http.Request) {
 	if r.Method == "GET" {
@@ -828,34 +875,69 @@ func (s *Server) HandleShare(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 
+		// Read EXIF orientation before decoding (only for JPEG)
+		var orientation int = 1
+		if contentType == "image/jpeg" {
+			exifData, err := exif.Decode(file)
+			if err == nil {
+				if orientTag, err := exifData.Get(exif.Orientation); err == nil {
+					if o, err := orientTag.Int(0); err == nil {
+						orientation = o
+					}
+				}
+			}
+			file.Seek(0, io.SeekStart)
+		}
+
 		// Create images directory
 		imagesDir := filepath.Join(s.NotesDir, "images")
 		if err := os.MkdirAll(imagesDir, 0755); err != nil {
 			continue
 		}
 
-		// Generate unique filename
+		// Generate unique filename - convert to JPEG if rotation needed
 		randomBytes := make([]byte, 8)
 		rand.Read(randomBytes)
+		if orientation != 1 && ext != ".gif" {
+			ext = ".jpg" // Will re-encode as JPEG after rotation
+		}
 		filename := fmt.Sprintf("%s-%s%s",
 			time.Now().Format("20060102-150405"),
 			hex.EncodeToString(randomBytes),
 			ext)
-
-		// Save file
 		dstPath := filepath.Join(imagesDir, filename)
-		dst, err := os.Create(dstPath)
-		if err != nil {
-			continue
-		}
 
-		if _, err := io.Copy(dst, file); err != nil {
+		// If rotation needed, decode, rotate, and re-encode
+		if orientation != 1 && ext != ".gif" {
+			img, _, err := image.Decode(file)
+			if err != nil {
+				continue
+			}
+			img = applyExifOrientation(img, orientation)
+			dst, err := os.Create(dstPath)
+			if err != nil {
+				continue
+			}
+			if err := jpeg.Encode(dst, img, &jpeg.Options{Quality: 85}); err != nil {
+				dst.Close()
+				continue
+			}
 			dst.Close()
-			continue
+			slog.Info("saved shared image with EXIF rotation", "filename", filename, "orientation", orientation)
+		} else {
+			// No rotation needed, just copy the file
+			dst, err := os.Create(dstPath)
+			if err != nil {
+				continue
+			}
+			if _, err := io.Copy(dst, file); err != nil {
+				dst.Close()
+				continue
+			}
+			dst.Close()
+			slog.Info("saved shared image", "filename", filename)
 		}
-		dst.Close()
 
-		slog.Info("saved shared image", "filename", filename)
 		imagePaths = append(imagePaths, "images/"+filename)
 		imageURLs = append(imageURLs, "/images/"+filename)
 	}
@@ -907,11 +989,37 @@ func (s *Server) HandleUploadImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Read EXIF orientation before decoding (only for JPEG)
+	var orientation int = 1 // Default: normal orientation
+	if contentType == "image/jpeg" {
+		exifData, err := exif.Decode(file)
+		if err == nil {
+			if orientTag, err := exifData.Get(exif.Orientation); err == nil {
+				if o, err := orientTag.Int(0); err == nil {
+					orientation = o
+					if orientation != 1 {
+						slog.Info("detected EXIF orientation", "orientation", orientation)
+					}
+				}
+			}
+		}
+		// Seek back to start for image decoding
+		if seeker, ok := file.(io.Seeker); ok {
+			seeker.Seek(0, io.SeekStart)
+		}
+	}
+
 	// Decode the image
 	img, _, err := image.Decode(file)
 	if err != nil {
 		http.Error(w, "Failed to decode image", 400)
 		return
+	}
+
+	// Apply EXIF orientation correction
+	if orientation != 1 {
+		img = applyExifOrientation(img, orientation)
+		slog.Info("applied EXIF orientation correction")
 	}
 
 	// Resize if larger than 1200px on longest side
@@ -990,6 +1098,110 @@ func (s *Server) HandleUploadImage(w http.ResponseWriter, r *http.Request) {
 func resizeImage(img image.Image, width, height int) image.Image {
 	dst := image.NewRGBA(image.Rect(0, 0, width, height))
 	xdraw.CatmullRom.Scale(dst, dst.Bounds(), img, img.Bounds(), xdraw.Over, nil)
+	return dst
+}
+
+// applyExifOrientation applies EXIF orientation rotation/flip to an image.
+// Orientation values:
+// 1 = Normal (no transformation needed)
+// 2 = Flip horizontal
+// 3 = Rotate 180°
+// 4 = Flip vertical
+// 5 = Transpose (rotate 90° CW + flip horizontal)
+// 6 = Rotate 90° CW
+// 7 = Transverse (rotate 90° CCW + flip horizontal)
+// 8 = Rotate 90° CCW
+func applyExifOrientation(img image.Image, orientation int) image.Image {
+	bounds := img.Bounds()
+	width := bounds.Dx()
+	height := bounds.Dy()
+
+	switch orientation {
+	case 1:
+		// Normal - no transformation
+		return img
+	case 2:
+		// Flip horizontal
+		return flipHorizontal(img)
+	case 3:
+		// Rotate 180
+		return rotate180(img)
+	case 4:
+		// Flip vertical
+		return flipVertical(img)
+	case 5:
+		// Transpose: rotate 90 CW then flip horizontal
+		return flipHorizontal(rotate90CW(img, width, height))
+	case 6:
+		// Rotate 90 CW
+		return rotate90CW(img, width, height)
+	case 7:
+		// Transverse: rotate 90 CCW then flip horizontal
+		return flipHorizontal(rotate90CCW(img, width, height))
+	case 8:
+		// Rotate 90 CCW
+		return rotate90CCW(img, width, height)
+	default:
+		return img
+	}
+}
+
+func rotate90CW(img image.Image, width, height int) image.Image {
+	dst := image.NewRGBA(image.Rect(0, 0, height, width))
+	for y := 0; y < height; y++ {
+		for x := 0; x < width; x++ {
+			dst.Set(height-1-y, x, img.At(x, y))
+		}
+	}
+	return dst
+}
+
+func rotate90CCW(img image.Image, width, height int) image.Image {
+	dst := image.NewRGBA(image.Rect(0, 0, height, width))
+	for y := 0; y < height; y++ {
+		for x := 0; x < width; x++ {
+			dst.Set(y, width-1-x, img.At(x, y))
+		}
+	}
+	return dst
+}
+
+func rotate180(img image.Image) image.Image {
+	bounds := img.Bounds()
+	width := bounds.Dx()
+	height := bounds.Dy()
+	dst := image.NewRGBA(image.Rect(0, 0, width, height))
+	for y := 0; y < height; y++ {
+		for x := 0; x < width; x++ {
+			dst.Set(width-1-x, height-1-y, img.At(x, y))
+		}
+	}
+	return dst
+}
+
+func flipHorizontal(img image.Image) image.Image {
+	bounds := img.Bounds()
+	width := bounds.Dx()
+	height := bounds.Dy()
+	dst := image.NewRGBA(image.Rect(0, 0, width, height))
+	for y := 0; y < height; y++ {
+		for x := 0; x < width; x++ {
+			dst.Set(width-1-x, y, img.At(x, y))
+		}
+	}
+	return dst
+}
+
+func flipVertical(img image.Image) image.Image {
+	bounds := img.Bounds()
+	width := bounds.Dx()
+	height := bounds.Dy()
+	dst := image.NewRGBA(image.Rect(0, 0, width, height))
+	for y := 0; y < height; y++ {
+		for x := 0; x < width; x++ {
+			dst.Set(x, height-1-y, img.At(x, y))
+		}
+	}
 	return dst
 }
 
@@ -1426,6 +1638,7 @@ func (s *Server) Serve(addr string) error {
 	mux.HandleFunc("GET /journal", s.HandleJournal)
 	mux.HandleFunc("POST /quick-capture", s.HandleQuickCapture)
 	mux.HandleFunc("GET /capture", s.HandleCapturePage)
+	mux.HandleFunc("GET /todos", s.HandleTodos)
 	mux.HandleFunc("GET /share", s.HandleShare)
 	mux.HandleFunc("POST /share", s.HandleShare)
 	mux.HandleFunc("GET /note/{id}", s.HandleView)
@@ -1437,6 +1650,7 @@ func (s *Server) Serve(addr string) error {
 	mux.HandleFunc("POST /reload", s.HandleReload)
 	mux.HandleFunc("GET /api/search", s.HandleAPISearch)
 	mux.HandleFunc("GET /api/tags", s.HandleAPITags)
+	mux.HandleFunc("GET /api/todos", s.HandleAPITodos)
 	mux.HandleFunc("GET /api/maps-embed", s.HandleMapsEmbed)
 	mux.HandleFunc("POST /api/upload-image", s.HandleUploadImage)
 	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir(s.StaticDir))))
