@@ -161,7 +161,8 @@ html, body {
 .zen-view-body h4 { font-size: 1em; font-weight: 600; margin: 1em 0 0.4em; }
 
 .zen-view-body p { margin-bottom: 1em; line-height: 1.6; }
-.zen-view-body ul, .zen-view-body ol { margin: 0 0 1em; padding-left: 1.25em; }
+.zen-view-body ul, .zen-view-body ol,
+.org-fold > ul, .org-fold > ol { margin: 0 0 1em; padding-left: 1.25em; }
 .zen-view-body li { margin-bottom: 0.4em; line-height: 1.5; }
 .zen-view-body li::marker { color: #8b7355; }
 
