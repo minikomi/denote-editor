@@ -35,10 +35,18 @@ var (
 	identifierRe   = regexp.MustCompile(`^#\+identifier:\s*(.+)$`)
 	headingRe      = regexp.MustCompile(`^(\*+)\s+(.+)$`)
 	linkRe         = regexp.MustCompile(`\[\[([^\]]+)\](?:\[([^\]]+)\])?\]`)
-	boldRe         = regexp.MustCompile(`\*([^*]+)\*`)
-	italicRe       = regexp.MustCompile(`/([^/]+)/`)
-	codeRe         = regexp.MustCompile(`~([^~]+)~`)
-	verbatimRe     = regexp.MustCompile(`=([^=]+)=`)
+	// Org-mode emphasis patterns with proper boundary detection
+	// Pre-boundary: start of string, whitespace, or -({'"{
+	// Post-boundary: end of string, whitespace, or -.,:!?;'")}
+	// Content: non-whitespace at borders, marker char not allowed inside
+	emphasisPre    = `(^|[\s\-\(\'\"\{])`
+	emphasisPost   = `($|[\s\-\.\,\:\!\?\;\'\"\)\}\]\[])`
+	boldRe         = regexp.MustCompile(emphasisPre + `(\*([^\s*](?:[^*]*[^\s*])?)\*)` + emphasisPost)
+	italicRe       = regexp.MustCompile(emphasisPre + `(/([^\s/](?:[^/]*[^\s/])?)/)` + emphasisPost)
+	underlineRe    = regexp.MustCompile(emphasisPre + `(_([^\s_](?:[^_]*[^\s_])?)_)` + emphasisPost)
+	strikeRe       = regexp.MustCompile(emphasisPre + `(\+([^\s+](?:[^+]*[^\s+])?)\+)` + emphasisPost)
+	codeRe         = regexp.MustCompile(emphasisPre + `(~([^\s~](?:[^~]*[^\s~])?)~)` + emphasisPost)
+	verbatimRe     = regexp.MustCompile(emphasisPre + `(=([^\s=](?:[^=]*[^\s=])?)=)` + emphasisPost)
 	denoteFileRe   = regexp.MustCompile(`^(\d{8}T\d{6})--(.+?)(__(.+))?\.org$`)
 	tableRowRe     = regexp.MustCompile(`^\s*\|(.+)\|\s*$`)
 	tableSepRe     = regexp.MustCompile(`^\s*\|[-+]+\|\s*$`)
@@ -48,7 +56,7 @@ var (
 	mapsUrlRe      = regexp.MustCompile(`^https://maps\.app\.goo\.gl/[A-Za-z0-9]+$`)
 	
 	// TODO states and checkboxes
-	todoKeywordRe  = regexp.MustCompile(`^(TODO|DONE|WAITING|CANCELLED|NEXT|STARTED)\s+`)
+	todoKeywordRe  = regexp.MustCompile(`^(TODO|DOING|DONE|WAITING|CANCELLED|NEXT|STARTED)\s+`)
 	priorityRe     = regexp.MustCompile(`^\[#([A-C])\]\s+`)
 	checkboxRe     = regexp.MustCompile(`^(\s*)([-+])\s+\[([ Xx-])\]\s+(.*)$`)
 )
@@ -332,8 +340,15 @@ func GetAllTodos(notes []*Note, includeCompleted bool) []TodoItem {
 		}
 	}
 	
-	// Sort by priority (A > B > C > none), then by note modification time
+	// Sort by: DOING first, then priority (A > B > C > none)
 	sort.Slice(todos, func(i, j int) bool {
+		// DOING items always come first
+		if todos[i].State == "DOING" && todos[j].State != "DOING" {
+			return true
+		}
+		if todos[j].State == "DOING" && todos[i].State != "DOING" {
+			return false
+		}
 		// Priority sorting: A < B < C < empty (so A comes first)
 		pi, pj := todos[i].Priority, todos[j].Priority
 		if pi != pj {
@@ -679,9 +694,11 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 					todoClass = "org-done"
 				} else if todoState == "WAITING" {
 					todoClass = "org-waiting"
-				} else if todoState == "NEXT" || todoState == "STARTED" {
-					todoClass = "org-next"
-				}
+                } else if todoState == "NEXT" || todoState == "STARTED" {
+                    todoClass = "org-next"
+                } else if todoState == "DOING" {
+                    todoClass = "org-doing"
+                }
 				headingContent.WriteString(fmt.Sprintf(`<button type="button" class="%s" data-line="%d" data-note="%s" title="Toggle state">%s</button> `, todoClass, actualLine, noteID, todoState))
 			}
 			if priority != "" {
@@ -1073,21 +1090,111 @@ func formatInline(text string) string {
 		return placeholder
 	})
 	
-	// Escape HTML
-	text = html.EscapeString(text)
+	// Apply emphasis formatting BEFORE HTML escaping
+	// Org-mode emphasis uses boundary detection: markers must be at word boundaries
+	// Capture groups: $1=pre-boundary, $2=full markup, $3=content, $4=post-boundary
+	// Process code/verbatim FIRST to protect their content from other formatting
 	
-	// Apply formatting (bold, italic, code) BEFORE restoring links
-	// Bold: *text*
-	text = boldRe.ReplaceAllString(text, "<strong>$1</strong>")
+	// Code: ~text~ - content not processed for other markup, escape content
+	var codeBlocks []string
+	text = codeRe.ReplaceAllStringFunc(text, func(m string) string {
+		matches := codeRe.FindStringSubmatch(m)
+		if len(matches) < 5 {
+			return m
+		}
+		placeholder := fmt.Sprintf("\x00CODE%d\x00", len(codeBlocks))
+		codeBlocks = append(codeBlocks, html.EscapeString(matches[1])+"<code>"+html.EscapeString(matches[3])+"</code>"+html.EscapeString(matches[4]))
+		return placeholder
+	})
+	
+	// Verbatim: =text= - content not processed for other markup, escape content
+	var verbatimBlocks []string
+	text = verbatimRe.ReplaceAllStringFunc(text, func(m string) string {
+		matches := verbatimRe.FindStringSubmatch(m)
+		if len(matches) < 5 {
+			return m
+		}
+		placeholder := fmt.Sprintf("\x00VERB%d\x00", len(verbatimBlocks))
+		verbatimBlocks = append(verbatimBlocks, html.EscapeString(matches[1])+"<code>"+html.EscapeString(matches[3])+"</code>"+html.EscapeString(matches[4]))
+		return placeholder
+	})
 
-	// Italic: /text/
-	text = italicRe.ReplaceAllString(text, "<em>$1</em>")
+	// Bold: *text* - escape content
+	var boldBlocks []string
+	text = boldRe.ReplaceAllStringFunc(text, func(m string) string {
+		matches := boldRe.FindStringSubmatch(m)
+		if len(matches) < 5 {
+			return m
+		}
+		placeholder := fmt.Sprintf("\x00BOLD%d\x00", len(boldBlocks))
+		boldBlocks = append(boldBlocks, html.EscapeString(matches[1])+"<strong>"+html.EscapeString(matches[3])+"</strong>"+html.EscapeString(matches[4]))
+		return placeholder
+	})
 
-	// Code: ~text~
-	text = codeRe.ReplaceAllString(text, "<code>$1</code>")
+	// Italic: /text/ - escape content
+	var italicBlocks []string
+	text = italicRe.ReplaceAllStringFunc(text, func(m string) string {
+		matches := italicRe.FindStringSubmatch(m)
+		if len(matches) < 5 {
+			return m
+		}
+		placeholder := fmt.Sprintf("\x00ITAL%d\x00", len(italicBlocks))
+		italicBlocks = append(italicBlocks, html.EscapeString(matches[1])+"<em>"+html.EscapeString(matches[3])+"</em>"+html.EscapeString(matches[4]))
+		return placeholder
+	})
 
-	// Verbatim: =text=
-	text = verbatimRe.ReplaceAllString(text, "<code>$1</code>")
+	// Underline: _text_ - escape content
+	var underlineBlocks []string
+	text = underlineRe.ReplaceAllStringFunc(text, func(m string) string {
+		matches := underlineRe.FindStringSubmatch(m)
+		if len(matches) < 5 {
+			return m
+		}
+		placeholder := fmt.Sprintf("\x00UNDR%d\x00", len(underlineBlocks))
+		underlineBlocks = append(underlineBlocks, html.EscapeString(matches[1])+"<u>"+html.EscapeString(matches[3])+"</u>"+html.EscapeString(matches[4]))
+		return placeholder
+	})
+
+	// Strikethrough: +text+ - escape content
+	var strikeBlocks []string
+	text = strikeRe.ReplaceAllStringFunc(text, func(m string) string {
+		matches := strikeRe.FindStringSubmatch(m)
+		if len(matches) < 5 {
+			return m
+		}
+		placeholder := fmt.Sprintf("\x00STRK%d\x00", len(strikeBlocks))
+		strikeBlocks = append(strikeBlocks, html.EscapeString(matches[1])+"<s>"+html.EscapeString(matches[3])+"</s>"+html.EscapeString(matches[4]))
+		return placeholder
+	})
+
+	// Now escape the remaining text (not in emphasis blocks)
+	text = html.EscapeString(text)
+
+	// Restore all emphasis blocks
+	for i, block := range codeBlocks {
+		placeholder := fmt.Sprintf("\x00CODE%d\x00", i)
+		text = strings.Replace(text, html.EscapeString(placeholder), block, 1)
+	}
+	for i, block := range verbatimBlocks {
+		placeholder := fmt.Sprintf("\x00VERB%d\x00", i)
+		text = strings.Replace(text, html.EscapeString(placeholder), block, 1)
+	}
+	for i, block := range boldBlocks {
+		placeholder := fmt.Sprintf("\x00BOLD%d\x00", i)
+		text = strings.Replace(text, html.EscapeString(placeholder), block, 1)
+	}
+	for i, block := range italicBlocks {
+		placeholder := fmt.Sprintf("\x00ITAL%d\x00", i)
+		text = strings.Replace(text, html.EscapeString(placeholder), block, 1)
+	}
+	for i, block := range underlineBlocks {
+		placeholder := fmt.Sprintf("\x00UNDR%d\x00", i)
+		text = strings.Replace(text, html.EscapeString(placeholder), block, 1)
+	}
+	for i, block := range strikeBlocks {
+		placeholder := fmt.Sprintf("\x00STRK%d\x00", i)
+		text = strings.Replace(text, html.EscapeString(placeholder), block, 1)
+	}
 
 	// Restore links from placeholders (after formatting to avoid mangling HTML)
 	for i, link := range links {

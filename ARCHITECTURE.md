@@ -206,7 +206,10 @@ Location: `srv/org/parser.go`
 | Ordered lists | `1. item` | `<ol><li>` |
 | Bold | `*text*` | `<strong>` |
 | Italic | `/text/` | `<em>` |
-| Code | `~text~`, `=text=` | `<code>` |
+| Underline | `_text_` | `<u>` |
+| Strikethrough | `+text+` | `<s>` |
+| Code | `~text~` | `<code>` (verbatim) |
+| Verbatim | `=text=` | `<code>` (verbatim) |
 | Links | `[[url][label]]` | `<a href>` |
 | Internal links | `[[denote:ID]]` | `<a href="/note/ID">` |
 | Images | `[[file:images/x.jpg]]` | `<img>` |
@@ -215,6 +218,22 @@ Location: `srv/org/parser.go`
 | Tables | `\| col1 \| col2 \|` | `<table>` with headers |
 | Properties | `:PROPERTIES:` drawer | Collapsible badges |
 | HTML export | `#+begin_export html` | Raw HTML passthrough |
+
+### Emphasis Boundary Rules
+
+Follows the Org mode spec (12.2 Emphasis and Monospace):
+
+**Boundary requirements:**
+- Opening marker must be preceded by: start of line, whitespace, or `-({'"\{`
+- Closing marker must be followed by: end of line, whitespace, or `-.,:!?;'")\}\]`
+- Content cannot start or end with whitespace
+
+**Examples:**
+- `*bold*` → **bold** (standard case)
+- `path/to/file` → no italic (no boundary)
+- `snake_case` → no underline (no boundary)
+- `2*3*4` → no bold (no boundary)
+- `~user/variable~` → code with slash preserved (code/verbatim is not processed for other markup)
 
 ### Heading Folding
 
@@ -243,6 +262,8 @@ var listStack []int // stack of indent levels
 ### Table Header Detection
 
 **Rule:** First row before `|---+---|` separator is treated as `<th>` header row.
+
+**Mobile:** Tables are horizontally scrollable to prevent text wrapping in cells.
 
 ### Property Drawer Rendering
 
@@ -282,6 +303,7 @@ The editor toolbar is fixed at the bottom of the screen for easier thumb access 
 **Overflow menu (tap ⋯):**
 | Button | Action |
 |--------|--------|
+| ☐ TODO | Cycle TODO state (see below) |
 | ↪ Redo | Redo last undo |
 | ⊞ Table | Insert table |
 | ▲ Move up | Move block up |
@@ -289,6 +311,25 @@ The editor toolbar is fixed at the bottom of the screen for easier thumb access 
 | ⚙ Properties | Edit note metadata |
 | 🖼 Images | Toggle image previews |
 | 🕒 History | Version history |
+
+### TODO Cycle Button
+
+The ☐ TODO button in the overflow menu cycles through TODO states on the current line:
+
+**For headings:**
+```
+* Heading → * TODO Heading → * DOING Heading → * DONE Heading → * Heading
+```
+
+**For list items:**
+```
+- item → - [ ] item → - [X] item → - item
+```
+
+**Design notes:**
+- Menu stays open after pressing, allowing rapid cycling
+- Cursor stays on the same line after each cycle
+- Works on both headings and list items
 
 ### Swipe Gestures
 
@@ -316,7 +357,7 @@ The editor toolbar is fixed at the bottom of the screen for easier thumb access 
 | `,d` | Open link modal (denote/internal links) |
 | `Tab` | Indent line |
 | `Shift+Tab` | Dedent line |
-| `Enter` | Smart newline (continues lists) |
+| `Enter` | Smart newline (continues lists, exits on empty) |
 
 ### Header Folding (Editor)
 
@@ -384,6 +425,7 @@ cmd := exec.Command("rg", "-l", pattern, s.NotesDir)
 | Keyword | Rendering | Description |
 |---------|-----------|-------------|
 | `TODO` | Red badge | Open task |
+| `DOING` | Orange badge | In progress (sorted first on /todos) |
 | `DONE` | Green badge + strikethrough | Completed task |
 | `WAITING` | Yellow badge | Blocked/waiting |
 | `NEXT` | Blue badge | Next action |
@@ -409,7 +451,7 @@ Org-mode checkboxes are rendered with Unicode symbols:
 Aggregated view of all TODOs across all notes:
 - Shows heading TODOs and checkbox items
 - Filter: Open only (default) or All
-- Sorted by priority (A > B > C > none)
+- **DOING items always appear first**, then sorted by priority (A > B > C > none)
 - Click to navigate to source note
 - Counts: open vs completed
 

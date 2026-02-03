@@ -155,13 +155,14 @@ html, body {
     font-weight: 500;
 }
 
-.zen-view-body h1 { font-size: 24px; }
-.zen-view-body h2 { font-size: 20px; color: #4a4035; }
-.zen-view-body h3 { font-size: 17px; color: #4a4035; }
+.zen-view-body h1 { font-size: 1.5em; font-weight: 700; margin: 1.5em 0 0.5em; }
+.zen-view-body h2 { font-size: 1.25em; font-weight: 600; margin: 1.25em 0 0.5em; }
+.zen-view-body h3 { font-size: 1.1em; font-weight: 600; margin: 1em 0 0.4em; }
+.zen-view-body h4 { font-size: 1em; font-weight: 600; margin: 1em 0 0.4em; }
 
-.zen-view-body p { margin-bottom: 16px; }
-.zen-view-body ul, .zen-view-body ol { margin-left: 24px; margin-bottom: 16px; }
-.zen-view-body li { margin-bottom: 6px; }
+.zen-view-body p { margin-bottom: 1em; line-height: 1.6; }
+.zen-view-body ul, .zen-view-body ol { margin: 0 0 1em; padding-left: 1.5em; }
+.zen-view-body li { margin-bottom: 0.4em; line-height: 1.5; }
 .zen-view-body li::marker { color: #8b7355; }
 
 .zen-view-body pre {
@@ -210,38 +211,34 @@ html, body {
     border: none;
 }
 
-/* Add spacing between sibling folds */
 .org-fold + .org-fold {
-    margin-top: 8px;
+    margin-top: 0.5em;
 }
 
 .org-fold-summary {
     cursor: pointer;
     list-style: none;
     display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 4px 0;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 0.25em 0;
 }
 
 .org-fold-summary::-webkit-details-marker {
     display: none;
 }
 
-.org-fold-summary::before {
+.org-fold-summary::after {
     content: '▾';
-    font-size: 12px;
-    color: #8b7355;
-    width: 16px;
+    font-size: 0.75em;
+    color: #9a8a7a;
     flex-shrink: 0;
     transition: transform 0.15s ease;
-    display: inline-block;
-    text-align: center;
+    margin-left: 0.5em;
 }
 
-.org-fold:not([open]) > .org-fold-summary::before {
+.org-fold:not([open]) > .org-fold-summary::after {
     transform: rotate(-90deg);
-    transform-origin: center center;
 }
 
 .org-fold-summary h1,
@@ -252,37 +249,52 @@ html, body {
 .org-fold-summary h6 {
     margin: 0;
     display: inline;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+}
+
+/* Level 1 headings */
+.org-fold-summary h2 {
+    font-size: 1.25em;
+    color: #3a3530;
+}
+
+/* Level 2+ headings */
+.org-fold-summary h3 {
+    font-size: 1.1em;
+    color: #4a4540;
+}
+
+.org-fold-summary h4,
+.org-fold-summary h5,
+.org-fold-summary h6 {
+    font-size: 1em;
+    color: #5a5550;
 }
 
 .org-fold-summary:hover {
-    background: rgba(139, 115, 85, 0.05);
-    border-radius: 4px;
+    color: #2a2520;
 }
 
-/* Content inside open folds gets padding to align with heading text */
+/* Flat structure - no content indentation */
 .org-fold[open] > :not(summary) {
-    padding-left: 24px;
+    padding-left: 0;
 }
 
-/* But nested folds don't get double padding */
 .org-fold[open] > .org-fold {
     padding-left: 0;
 }
 
-/* Visual nesting indicator for nested folds */
 .org-fold .org-fold {
-    margin-left: 24px;
-    border-left: 2px solid #e6e6e0;
+    margin-left: 0;
 }
 
-/* Nested fold summary and content both get same padding from border */
 .org-fold .org-fold > .org-fold-summary {
-    padding-left: 14px;
+    padding-left: 0;
 }
 
-/* Content in nested folds aligns with heading text (after arrow) */
 .org-fold .org-fold[open] > :not(summary):not(.org-fold) {
-    padding-left: 38px;  /* 14px base + 16px arrow + 8px gap */
+    padding-left: 0;
     margin-left: 0;
 }
 
@@ -395,10 +407,11 @@ html, body {
     overflow-x: auto;
     margin: 16px 0;
     border-radius: 6px;
+    -webkit-overflow-scrolling: touch;
 }
 
 .org-table {
-    width: 100%;
+    min-width: max-content;
     border-collapse: collapse;
     font-family: 'Iosevka SS14 Web', 'SF Mono', monospace;
     font-size: 14px;
@@ -687,7 +700,7 @@ html, body {
 }
 
 /* TODO states and priorities */
-.org-todo, .org-done, .org-waiting, .org-next {
+.org-todo, .org-doing, .org-done, .org-waiting, .org-next {
     display: inline-block;
     font-family: 'Iosevka SS14 Web', monospace;
     font-size: 11px;
@@ -704,11 +717,11 @@ html, body {
     -webkit-tap-highlight-color: transparent;
 }
 
-.org-todo:hover, .org-done:hover, .org-waiting:hover, .org-next:hover {
+.org-todo:hover, .org-doing:hover, .org-done:hover, .org-waiting:hover, .org-next:hover {
     opacity: 0.85;
 }
 
-.org-todo:active, .org-done:active, .org-waiting:active, .org-next:active {
+.org-todo:active, .org-doing:active, .org-done:active, .org-waiting:active, .org-next:active {
     transform: scale(0.95);
 }
 
@@ -729,6 +742,11 @@ html, body {
 
 .org-next {
     background: #17a2b8;
+    color: #fff;
+}
+
+.org-doing {
+    background: #fd7e14;
     color: #fff;
 }
 
