@@ -740,6 +740,13 @@ func (s *Server) HandleAPITags(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(tags)
 }
 
+// TodoGroup represents todos grouped by note
+type TodoGroup struct {
+	NoteID    string
+	NoteTitle string
+	Items     []org.TodoItem
+}
+
 // HandleTodos displays the aggregated TODO list view
 func (s *Server) HandleTodos(w http.ResponseWriter, r *http.Request) {
 	// Always reload to get fresh data
@@ -751,13 +758,34 @@ func (s *Server) HandleTodos(w http.ResponseWriter, r *http.Request) {
 	showCompleted := r.URL.Query().Get("completed") == "1"
 	todos := org.GetAllTodos(s.notes, showCompleted)
 
+	// Group todos by note
+	groupMap := make(map[string]*TodoGroup)
+	var groupOrder []string
+	for _, todo := range todos {
+		if _, exists := groupMap[todo.NoteID]; !exists {
+			groupMap[todo.NoteID] = &TodoGroup{
+				NoteID:    todo.NoteID,
+				NoteTitle: todo.NoteTitle,
+				Items:     []org.TodoItem{},
+			}
+			groupOrder = append(groupOrder, todo.NoteID)
+		}
+		groupMap[todo.NoteID].Items = append(groupMap[todo.NoteID].Items, todo)
+	}
+
+	// Build ordered groups slice
+	var groups []TodoGroup
+	for _, noteID := range groupOrder {
+		groups = append(groups, *groupMap[noteID])
+	}
+
 	data := struct {
-		Todos         []org.TodoItem
+		Groups        []TodoGroup
 		ShowCompleted bool
 		TotalOpen     int
 		TotalDone     int
 	}{
-		Todos:         todos,
+		Groups:        groups,
 		ShowCompleted: showCompleted,
 	}
 

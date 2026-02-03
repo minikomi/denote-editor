@@ -25,7 +25,7 @@
     </div>
 
     <div class="todos-list">
-        {{if eq (len .Todos) 0}}
+        {{if eq (len .Groups) 0}}
         <div class="todos-empty">
             {{if .ShowCompleted}}
             No todos found in any notes.
@@ -34,25 +34,30 @@
             {{end}}
         </div>
         {{else}}
-        {{range .Todos}}
-        <a href="/note/{{.NoteID}}" class="todo-item{{if or (eq .State "DONE") (eq .State "CANCELLED") .IsChecked}} todo-item-done{{end}}">
-            <div class="todo-item-main">
-                {{if .IsCheckbox}}
-                <span class="todo-checkbox{{if .IsChecked}} todo-checkbox-checked{{end}}">
-                    {{if .IsChecked}}☑{{else}}☐{{end}}
-                </span>
-                {{else if .State}}
-                <span class="todo-state todo-state-{{.State | lower}}">{{.State}}</span>
+        {{range .Groups}}
+        <div class="todo-group">
+            <a href="/note/{{.NoteID}}" class="todo-group-header">
+                <span class="todo-group-title">{{.NoteTitle}}</span>
+                <span class="todo-group-count">{{len .Items}}</span>
+            </a>
+            <div class="todo-group-items">
+                {{range .Items}}
+                <div class="todo-item{{if or (eq .State "DONE") (eq .State "CANCELLED") .IsChecked}} todo-item-done{{end}}">
+                    {{if .IsCheckbox}}
+                    <span class="todo-checkbox{{if .IsChecked}} todo-checkbox-checked{{end}}">
+                        {{if .IsChecked}}☑{{else}}☐{{end}}
+                    </span>
+                    {{else if .State}}
+                    <span class="todo-state todo-state-{{.State | lower}}">{{.State}}</span>
+                    {{end}}
+                    {{if .Priority}}
+                    <span class="todo-priority todo-priority-{{.Priority | lower}}">[#{{.Priority}}]</span>
+                    {{end}}
+                    <span class="todo-text">{{.Text}}</span>
+                </div>
                 {{end}}
-                {{if .Priority}}
-                <span class="todo-priority todo-priority-{{.Priority | lower}}">[#{{.Priority}}]</span>
-                {{end}}
-                <span class="todo-text">{{.Text}}</span>
             </div>
-            <div class="todo-item-meta">
-                <span class="todo-note-title">{{.NoteTitle}}</span>
-            </div>
-        </a>
+        </div>
         {{end}}
         {{end}}
     </div>
