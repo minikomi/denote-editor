@@ -1608,9 +1608,27 @@
                 break;
             }
             case 'heading': {
-                const headerMatch = lineText.match(/^(\*+)\s/);
-                if (!headerMatch) {
-                    // Find previous header level
+                const headerMatch = lineText.match(/^(\*+)\s+/);
+                if (longPress && headerMatch) {
+                    // Long press on existing heading: toggle TODO state
+                    const stars = headerMatch[1];
+                    const rest = lineText.substring(headerMatch[0].length);
+                    
+                    if (rest.startsWith('TODO ')) {
+                        // TODO -> DONE
+                        lines[lineIndex] = stars + ' DONE ' + rest.substring(5);
+                        cursorAdjustment = 0;
+                    } else if (rest.startsWith('DONE ')) {
+                        // DONE -> remove keyword
+                        lines[lineIndex] = stars + ' ' + rest.substring(5);
+                        cursorAdjustment = -5;
+                    } else {
+                        // No keyword -> add TODO
+                        lines[lineIndex] = stars + ' TODO ' + rest;
+                        cursorAdjustment = 5;
+                    }
+                } else if (!headerMatch) {
+                    // Normal tap on non-heading: convert to heading
                     let level = 1;
                     for (let i = lineIndex - 1; i >= 0; i--) {
                         const m = lines[i].match(/^(\*+)\s/);
@@ -1619,25 +1637,44 @@
                             break;
                         }
                     }
-                    // Long press = TODO heading
-                    const prefix = longPress ? '*'.repeat(level) + ' TODO ' : '*'.repeat(level) + ' ';
-                    lines[lineIndex] = prefix + lineText;
-                    cursorAdjustment = prefix.length;
+                    lines[lineIndex] = '*'.repeat(level) + ' ' + lineText;
+                    cursorAdjustment = level + 1;
                 }
                 break;
             }
             case 'list': {
+                const checkboxMatch = lineText.match(/^(\s*)([-+])\s+\[([ Xx])\]\s*(.*)/);
+                const listMatch = lineText.match(/^(\s*)([-+])\s+(.*)/);
                 const headerMatch = lineText.match(/^(\*+)\s+(.*)/);
-                if (headerMatch) {
-                    // Long press = checkbox, normal = list
-                    const prefix = longPress ? '- [ ] ' : '- ';
-                    lines[lineIndex] = prefix + headerMatch[2];
-                    cursorAdjustment = prefix.length - (headerMatch[1].length + 1);
-                } else if (!lineText.match(/^\s*[-+]\s/)) {
-                    // Long press = checkbox, normal = list
-                    const prefix = longPress ? '- [ ] ' : '- ';
-                    lines[lineIndex] = prefix + lineText;
-                    cursorAdjustment = prefix.length;
+                
+                if (longPress && checkboxMatch) {
+                    // Long press on checkbox: toggle checked state
+                    const indent = checkboxMatch[1];
+                    const bullet = checkboxMatch[2];
+                    const state = checkboxMatch[3];
+                    const content = checkboxMatch[4];
+                    
+                    if (state === ' ') {
+                        lines[lineIndex] = indent + bullet + ' [X] ' + content;
+                    } else {
+                        lines[lineIndex] = indent + bullet + ' [ ] ' + content;
+                    }
+                    cursorAdjustment = 0;
+                } else if (longPress && listMatch && !checkboxMatch) {
+                    // Long press on plain list item: convert to checkbox
+                    const indent = listMatch[1];
+                    const bullet = listMatch[2];
+                    const content = listMatch[3];
+                    lines[lineIndex] = indent + bullet + ' [ ] ' + content;
+                    cursorAdjustment = 4; // added ' [ ]'
+                } else if (headerMatch) {
+                    // Normal tap on heading: convert to list
+                    lines[lineIndex] = '- ' + headerMatch[2];
+                    cursorAdjustment = 2 - (headerMatch[1].length + 1);
+                } else if (!listMatch) {
+                    // Normal tap on plain text: convert to list
+                    lines[lineIndex] = '- ' + lineText;
+                    cursorAdjustment = 2;
                 }
                 break;
             }
@@ -2270,10 +2307,14 @@
             
             // Determine prefix for new line (lists only, not headers)
             let prefix = '';
+            const checkboxMatch = lineText.match(/^(\s*)([-+])\s+\[[ Xx]\]\s/);
             const listMatch = lineText.match(/^(\s*)([-+])\s/);
             const numMatch = lineText.match(/^(\s*)(\d+)\.\s/);
             
-            if (listMatch) {
+            if (checkboxMatch) {
+                // Continue checkbox items with unchecked checkbox
+                prefix = checkboxMatch[1] + checkboxMatch[2] + ' [ ] ';
+            } else if (listMatch) {
                 prefix = listMatch[1] + listMatch[2] + ' ';
             } else if (numMatch) {
                 prefix = numMatch[1] + (parseInt(numMatch[2]) + 1) + '. ';
@@ -2281,7 +2322,7 @@
             // Headers don't auto-continue - go to plain text
             
             // Check if line is empty (just prefix) - don't continue
-            const content = lineText.replace(/^(\s*[-+]\s*|\s*\d+\.\s*|\*+\s*)/, '');
+            const content = lineText.replace(/^(\s*[-+]\s*\[[ Xx]\]\s*|\s*[-+]\s*|\s*\d+\.\s*|\*+\s*)/, '');
             if (prefix && content.trim() === '') {
                 prefix = '';
             }
