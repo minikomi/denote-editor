@@ -5,10 +5,14 @@ import (
 	"fmt"
 	"html/template"
 	"io"
+	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
+	"time"
 
 	"github.com/minikomi/denote-web/srv/org"
 )
@@ -54,7 +58,12 @@ func run() error {
 		return fmt.Errorf("create output dir: %w", err)
 	}
 
-	// Generate static files
+	// Copy static assets from srv/static
+	if err := copyStaticAssets(*outputDir); err != nil {
+		return fmt.Errorf("copy static assets: %w", err)
+	}
+
+	// Generate index
 	if err := generateIndex(published, *outputDir); err != nil {
 		return fmt.Errorf("generate index: %w", err)
 	}
@@ -70,11 +79,6 @@ func run() error {
 	// Copy images
 	if err := copyImages(*notesDir, *outputDir, allPublishable); err != nil {
 		return fmt.Errorf("copy images: %w", err)
-	}
-
-	// Generate CSS
-	if err := generateCSS(*outputDir); err != nil {
-		return fmt.Errorf("generate CSS: %w", err)
 	}
 
 	fmt.Printf("Published to %s\n", *outputDir)
@@ -114,6 +118,39 @@ func filterPrepublish(notes []*org.Note) []*org.Note {
 	return result
 }
 
+func copyStaticAssets(outDir string) error {
+	// Get path to srv/static relative to this source file
+	_, thisFile, _, _ := runtime.Caller(0)
+	srvDir := filepath.Join(filepath.Dir(thisFile), "..", "..", "srv")
+	staticDir := filepath.Join(srvDir, "static")
+
+	// Create output static directories
+	outStaticDir := filepath.Join(outDir, "static")
+	if err := os.MkdirAll(filepath.Join(outStaticDir, "css"), 0755); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Join(outStaticDir, "js"), 0755); err != nil {
+		return err
+	}
+
+	// Copy view.css (used for article pages)
+	if err := copyFile(filepath.Join(staticDir, "css", "view.css"), filepath.Join(outStaticDir, "css", "view.css")); err != nil {
+		return fmt.Errorf("copy view.css: %w", err)
+	}
+
+	// Copy index.css (used for index page)
+	if err := copyFile(filepath.Join(staticDir, "css", "index.css"), filepath.Join(outStaticDir, "css", "index.css")); err != nil {
+		return fmt.Errorf("copy index.css: %w", err)
+	}
+
+	// Write static-friendly view.js (without API calls)
+	if err := os.WriteFile(filepath.Join(outStaticDir, "js", "view.js"), []byte(staticViewJS), 0644); err != nil {
+		return fmt.Errorf("write view.js: %w", err)
+	}
+
+	return nil
+}
+
 func generateIndex(notes []*org.Note, outDir string) error {
 	tmpl := template.Must(template.New("index").Parse(indexTemplate))
 
@@ -147,8 +184,9 @@ func generateIndex(notes []*org.Note, outDir string) error {
 }
 
 func generateNotePage(note *org.Note, allNotes []*org.Note, publishableIDs map[string]bool, outDir string) error {
-	// Re-render content with filtered links
+	// Re-render content with filtered links and resolved maps
 	filteredContent := filterDenoteLinks(note.Content, publishableIDs)
+	filteredContent = resolveMapsEmbeds(filteredContent)
 
 	// Find backlinks (only from publishable notes)
 	var backlinks []*org.Note
@@ -193,11 +231,11 @@ func generateNotePage(note *org.Note, allNotes []*org.Note, publishableIDs map[s
 	})
 }
 
-var denoteLinksRe = regexp.MustCompile(`<a href="/note/(\d{8}T\d{6})"[^>]*>([^<]+)</a>`)
+var denoteLinkRe = regexp.MustCompile(`<a href="/note/(\d{8}T\d{6})"[^>]*>([^<]+)</a>`)
 
 func filterDenoteLinks(content string, publishableIDs map[string]bool) string {
-	return denoteLinksRe.ReplaceAllStringFunc(content, func(match string) string {
-		submatches := denoteLinksRe.FindStringSubmatch(match)
+	return denoteLinkRe.ReplaceAllStringFunc(content, func(match string) string {
+		submatches := denoteLinkRe.FindStringSubmatch(match)
 		if len(submatches) < 3 {
 			return match
 		}
@@ -209,6 +247,75 @@ func filterDenoteLinks(content string, publishableIDs map[string]bool) string {
 		}
 		return text // Just the text, no link
 	})
+}
+
+// Match the entire maps-embed div including all nested content
+var mapsEmbedRe = regexp.MustCompile(`<div class="maps-embed" data-maps-url="([^"]+)"><div class="maps-iframe-container"><div class="maps-loading">Loading map...</div></div><a href="[^"]+" class="maps-link"[^>]*>.*?</a></div>`)
+
+func resolveMapsEmbeds(content string) string {
+	return mapsEmbedRe.ReplaceAllStringFunc(content, func(match string) string {
+		submatches := mapsEmbedRe.FindStringSubmatch(match)
+		if len(submatches) < 2 {
+			return match
+		}
+		mapsURL := submatches[1]
+
+		// Resolve the short URL to get embed URL
+		embedURL, err := resolveMapsURL(mapsURL)
+		if err != nil {
+			fmt.Printf("Warning: could not resolve maps URL %s: %v\n", mapsURL, err)
+			// Return a simple link instead
+			return fmt.Sprintf(`<a href="%s" class="maps-link" target="_blank" rel="noopener">Open in Google Maps</a>`, mapsURL)
+		}
+
+		// Return an iframe using the same CSS structure as the main app
+		return fmt.Sprintf(`<div class="maps-embed"><div class="maps-iframe-container"><iframe src="%s" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe></div><a href="%s" class="maps-link" target="_blank" rel="noopener"><svg class="maps-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><span class="maps-text">Open in Google Maps</span><svg class="maps-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17L17 7M17 7H7M17 7v10"/></svg></a></div>`, embedURL, mapsURL)
+	})
+}
+
+func resolveMapsURL(mapsURL string) (string, error) {
+	client := &http.Client{
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+		Timeout: 10 * time.Second,
+	}
+
+	// Follow redirects manually to get the final URL
+	finalURL := mapsURL
+	for i := 0; i < 5; i++ {
+		resp, err := client.Get(finalURL)
+		if err != nil {
+			return "", err
+		}
+		resp.Body.Close()
+
+		if resp.StatusCode >= 300 && resp.StatusCode < 400 {
+			location := resp.Header.Get("Location")
+			if location == "" {
+				break
+			}
+			finalURL = location
+		} else {
+			break
+		}
+	}
+
+	// Extract place name from URL for the embed query
+	if strings.Contains(finalURL, "/maps/place/") {
+		start := strings.Index(finalURL, "/maps/place/") + len("/maps/place/")
+		end := strings.Index(finalURL[start:], "/")
+		if end == -1 {
+			end = strings.Index(finalURL[start:], "?")
+		}
+		if end == -1 {
+			end = len(finalURL) - start
+		}
+		placeName := finalURL[start : start+end]
+		return "https://www.google.com/maps/embed/v1/place?key=AIzaSyBFw0Qbyq9zTFTd-tUY6dZWTgaQzuU17R8&q=" + url.QueryEscape(placeName), nil
+	}
+
+	return "", fmt.Errorf("could not extract place from URL")
 }
 
 func copyImages(notesDir, outDir string, notes []*org.Note) error {
@@ -257,22 +364,7 @@ func copyFile(src, dst string) error {
 	return err
 }
 
-func generateCSS(outDir string) error {
-	if err := os.MkdirAll(filepath.Join(outDir, "static", "css"), 0755); err != nil {
-		return err
-	}
-
-	// Write main stylesheet
-	if err := os.WriteFile(filepath.Join(outDir, "static", "css", "style.css"), []byte(styleCSS), 0644); err != nil {
-		return err
-	}
-
-	// Write JavaScript
-	if err := os.MkdirAll(filepath.Join(outDir, "static", "js"), 0755); err != nil {
-		return err
-	}
-	return os.WriteFile(filepath.Join(outDir, "static", "js", "view.js"), []byte(viewJS), 0644)
-}
+// Templates - reuse the same CSS classes as the main app
 
 const indexTemplate = `<!DOCTYPE html>
 <html lang="en">
@@ -281,28 +373,35 @@ const indexTemplate = `<!DOCTYPE html>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Articles</title>
     <link href="https://iosevka-webfonts.github.io/iosevka-ss14/iosevka-ss14.css" rel="stylesheet">
-    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/index.css">
+    <style>
+        /* Hide interactive elements not needed for static site */
+        .fab-group, .tags-section, .search-bar, #capture-modal { display: none !important; }
+        .header-todos-btn { display: none !important; }
+    </style>
 </head>
 <body>
-    <div class="site">
-        <header class="site-header">
-            <h1 class="site-title">Articles</h1>
-            <span class="site-count">{{.Count}} articles</span>
+    <div class="notes-app">
+        <header class="app-header">
+            <h1 class="app-title">Articles</h1>
+            <span class="app-count">{{.Count}} articles</span>
         </header>
 
-        <main class="articles-list">
+        <div class="notes-list" id="notes-list">
             {{range .Notes}}
-            <a href="/note/{{.Identifier}}/" class="article-card">
-                <h2 class="article-title">{{.Title}}</h2>
-                <div class="article-meta">
-                    <span class="article-date">{{.DateStr}}</span>
-                    {{range .DisplayTags}}
-                    <span class="article-tag">{{.}}</span>
-                    {{end}}
+            <a href="/note/{{.Identifier}}/" class="note-card">
+                <div class="note-content">
+                    <h2 class="note-title">{{.Title}}</h2>
+                    <div class="note-meta">
+                        <span class="note-date">{{.DateStr}}</span>
+                        {{range .DisplayTags}}
+                        <span class="note-tag">{{.}}</span>
+                        {{end}}
+                    </div>
                 </div>
             </a>
             {{end}}
-        </main>
+        </div>
     </div>
 </body>
 </html>
@@ -315,36 +414,41 @@ const noteTemplate = `<!DOCTYPE html>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{.Note.Title}}</title>
     <link href="https://iosevka-webfonts.github.io/iosevka-ss14/iosevka-ss14.css" rel="stylesheet">
-    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/view.css">
+    <style>
+        /* Hide interactive elements not needed for static site */
+        .zen-edit { display: none !important; }
+        .org-todo, .org-done, .org-waiting, .org-next { pointer-events: none; }
+    </style>
 </head>
 <body>
-    <div class="site">
-        <header class="article-header">
-            <a href="/" class="back-link">
+    <div class="zen-view">
+        <header class="zen-header">
+            <a href="/" class="zen-back">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M19 12H5M12 19l-7-7 7-7"/>
                 </svg>
-                Articles
             </a>
-            <button type="button" class="cycle-btn" id="cycle-btn" title="Cycle heading visibility">▾</button>
+            <div class="zen-status"></div>
+            <button type="button" class="zen-cycle-btn" id="cycle-btn" title="Cycle heading visibility">▾</button>
         </header>
 
-        <main class="article-main">
-            <article class="article">
-                <h1 class="article-page-title">{{.Note.Title}}</h1>
-                <div class="article-page-meta">
-                    <span class="article-date">{{.Note.DateStr}}</span>
+        <main class="zen-main">
+            <article class="zen-content zen-article">
+                <h1 class="zen-view-title">{{.Note.Title}}</h1>
+                <div class="zen-view-meta">
+                    <span class="zen-view-date">{{.Note.DateStr}}</span>
                     {{range .DisplayTags}}
-                    <span class="article-tag">{{.}}</span>
+                    <span class="zen-tag">{{.}}</span>
                     {{end}}
                 </div>
-                <div class="article-body">
+                <div class="zen-view-body">
                     {{.Content | safeHTML}}
                 </div>
                 {{if .Backlinks}}
-                <div class="backlinks">
-                    <h2 class="backlinks-title">Related Articles</h2>
-                    <ul class="backlinks-list">
+                <div class="zen-backlinks">
+                    <h2 class="zen-backlinks-title">Linked from</h2>
+                    <ul class="zen-backlinks-list">
                         {{range .Backlinks}}
                         <li><a href="/note/{{.Identifier}}/">{{.Title}}</a></li>
                         {{end}}
@@ -366,458 +470,8 @@ const noteTemplate = `<!DOCTYPE html>
 </html>
 `
 
-const styleCSS = `
-* {
-    box-sizing: border-box;
-}
-
-html, body {
-    margin: 0;
-    padding: 0;
-    min-height: 100%;
-    background: #f5f3e8;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    color: #222;
-}
-
-.site {
-    max-width: 700px;
-    margin: 0 auto;
-    padding: 20px;
-    padding-bottom: 100px;
-}
-
-/* Header */
-.site-header {
-    display: flex;
-    align-items: baseline;
-    gap: 12px;
-    margin-bottom: 32px;
-    padding-bottom: 16px;
-    border-bottom: 1px solid #e6e6e0;
-}
-
-.site-title {
-    font-size: 28px;
-    font-weight: 400;
-    margin: 0;
-    font-family: 'Iosevka SS14 Web', Georgia, serif;
-    letter-spacing: 0.01em;
-}
-
-.site-count {
-    font-size: 13px;
-    color: #888;
-    font-family: 'SF Mono', 'Menlo', monospace;
-}
-
-/* Article List */
-.articles-list {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-}
-
-.article-card {
-    display: block;
-    padding: 16px;
-    background: #fffef8;
-    border: 1px solid #e6e6e0;
-    border-radius: 8px;
-    text-decoration: none;
-    color: inherit;
-    transition: border-color 0.15s, box-shadow 0.15s;
-}
-
-.article-card:hover {
-    border-color: #c8c4b8;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
-}
-
-.article-title {
-    font-family: 'Iosevka SS14 Web', Georgia, serif;
-    font-size: 18px;
-    font-weight: 500;
-    margin: 0 0 8px 0;
-    color: #333;
-}
-
-.article-meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-}
-
-.article-date {
-    font-family: 'SF Mono', 'Menlo', monospace;
-    font-size: 12px;
-    color: #888;
-}
-
-.article-tag {
-    font-family: 'Iosevka SS14 Web', monospace;
-    font-size: 11px;
-    padding: 2px 6px;
-    background: #e8e4d8;
-    border-radius: 3px;
-    color: #6b5a42;
-}
-
-/* Article Page */
-.article-header {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    margin-bottom: 32px;
-}
-
-.article-header .back-link {
-    flex: 1;
-}
-
-.cycle-btn {
-    font-family: 'Iosevka SS14 Web', sans-serif;
-    font-size: 14px;
-    font-weight: 500;
-    padding: 8px 12px;
-    background: transparent;
-    color: #8b7355;
-    border: 1px solid #d8d4c8;
-    border-radius: 6px;
-    cursor: pointer;
-    transition: background 0.15s, border-color 0.15s;
-}
-
-.cycle-btn:hover {
-    background: #eceadf;
-    border-color: #c8c4b8;
-}
-
-.back-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    color: #8b7355;
-    text-decoration: none;
-    font-family: 'Iosevka SS14 Web', sans-serif;
-    font-size: 14px;
-    padding: 8px 0;
-    transition: color 0.15s;
-}
-
-.back-link:hover {
-    color: #6b5a42;
-}
-
-.article-page-title {
-    font-family: 'Iosevka SS14 Web', Georgia, serif;
-    font-size: 32px;
-    font-weight: 400;
-    line-height: 1.2;
-    margin-bottom: 16px;
-    color: #222;
-}
-
-.article-page-meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 32px;
-    padding-bottom: 24px;
-    border-bottom: 1px solid #e6e6e0;
-}
-
-/* Article Body */
-.article-body {
-    font-family: 'Charter', 'Georgia', serif;
-    font-size: 18px;
-    line-height: 1.7;
-    color: #333;
-}
-
-.article-body h1, .article-body h2, .article-body h3 {
-    font-family: 'Iosevka SS14 Web', Georgia, serif;
-    font-weight: 500;
-    margin-top: 2em;
-    margin-bottom: 0.5em;
-    color: #222;
-}
-
-.article-body h1 { font-size: 1.5em; }
-.article-body h2 { font-size: 1.3em; }
-.article-body h3 { font-size: 1.1em; }
-
-.article-body p {
-    margin: 0 0 1.2em 0;
-}
-
-.article-body a {
-    color: #8b7355;
-    text-decoration: underline;
-    text-underline-offset: 2px;
-}
-
-.article-body a:hover {
-    color: #6b5a42;
-}
-
-.article-body img {
-    max-width: 100%;
-    height: auto;
-    border-radius: 6px;
-    margin: 1em 0;
-}
-
-.article-body code {
-    font-family: 'Iosevka SS14 Web', 'SF Mono', monospace;
-    font-size: 0.9em;
-    background: #f0ede4;
-    padding: 2px 5px;
-    border-radius: 3px;
-}
-
-.article-body pre {
-    font-family: 'Iosevka SS14 Web', 'SF Mono', monospace;
-    font-size: 14px;
-    background: #f0ede4;
-    padding: 16px;
-    border-radius: 6px;
-    overflow-x: auto;
-    line-height: 1.5;
-}
-
-.article-body pre code {
-    background: none;
-    padding: 0;
-}
-
-.article-body ul, .article-body ol {
-    margin: 0 0 1.2em 0;
-    padding-left: 1.5em;
-}
-
-.article-body li {
-    margin-bottom: 0.4em;
-}
-
-.article-body blockquote {
-    margin: 1.2em 0;
-    padding: 0.5em 0 0.5em 1em;
-    border-left: 3px solid #d8d4c8;
-    color: #666;
-    font-style: italic;
-}
-
-.article-body table {
-    width: 100%;
-    border-collapse: collapse;
-    margin: 1.2em 0;
-    font-size: 0.95em;
-}
-
-.article-body th, .article-body td {
-    padding: 10px 12px;
-    border: 1px solid #e6e6e0;
-    text-align: left;
-}
-
-.article-body th {
-    background: #f0ede4;
-    font-weight: 600;
-}
-
-/* Folding sections - rendered as plain for static */
-.article-body details {
-    margin: 1em 0;
-}
-
-.article-body summary {
-    cursor: pointer;
-    list-style: none;
-}
-
-.article-body summary::-webkit-details-marker {
-    display: none;
-}
-
-.article-body summary h1,
-.article-body summary h2,
-.article-body summary h3 {
-    display: inline;
-    margin: 0;
-}
-
-/* Backlinks */
-.backlinks {
-    margin-top: 48px;
-    padding-top: 24px;
-    border-top: 1px solid #e6e6e0;
-}
-
-.backlinks-title {
-    font-family: 'Iosevka SS14 Web', Georgia, serif;
-    font-size: 16px;
-    font-weight: 500;
-    color: #666;
-    margin-bottom: 12px;
-}
-
-.backlinks-list {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-}
-
-.backlinks-list li {
-    margin-bottom: 8px;
-}
-
-.backlinks-list a {
-    color: #8b7355;
-    text-decoration: none;
-    font-size: 15px;
-}
-
-.backlinks-list a:hover {
-    text-decoration: underline;
-}
-
-/* Hide TODO machinery */
-.org-todo, .org-done, .org-priority-a, .org-priority-b, .org-priority-c,
-.org-checkbox, .org-checkbox-item {
-    display: none;
-}
-
-/* Maps embed - hide loading, show link */
-.maps-embed {
-    margin: 1em 0;
-}
-
-.maps-loading, .maps-iframe-container {
-    display: none;
-}
-
-.maps-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 10px 16px;
-    background: #f0ede4;
-    border-radius: 6px;
-    color: #8b7355;
-    text-decoration: none;
-    font-size: 14px;
-    transition: background 0.15s;
-}
-
-.maps-link:hover {
-    background: #e8e4d8;
-}
-
-.maps-icon, .maps-arrow {
-    width: 18px;
-    height: 18px;
-}
-
-/* Image Modal */
-.image-modal {
-    display: none;
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background: rgba(0, 0, 0, 0.9);
-    z-index: 1000;
-    align-items: center;
-    justify-content: center;
-}
-
-.image-modal.open {
-    display: flex;
-}
-
-.image-modal-close {
-    position: absolute;
-    top: 20px;
-    right: 20px;
-    background: rgba(255, 255, 255, 0.2);
-    border: none;
-    color: white;
-    font-size: 24px;
-    width: 44px;
-    height: 44px;
-    border-radius: 50%;
-    cursor: pointer;
-    z-index: 1001;
-}
-
-.image-modal-close:hover {
-    background: rgba(255, 255, 255, 0.3);
-}
-
-#image-modal-img {
-    max-width: 90%;
-    max-height: 90%;
-    object-fit: contain;
-}
-
-/* Image Grid */
-.org-image-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 8px;
-    margin: 1em 0;
-}
-
-.org-image-grid img {
-    width: 100%;
-    height: 200px;
-    object-fit: cover;
-    cursor: pointer;
-    border-radius: 6px;
-}
-
-.article-body img.org-image {
-    cursor: pointer;
-    transition: opacity 0.15s;
-}
-
-.article-body img.org-image:hover {
-    opacity: 0.9;
-}
-
-/* Responsive */
-@media (max-width: 600px) {
-    .site {
-        padding: 16px;
-    }
-    
-    .site-title {
-        font-size: 24px;
-    }
-    
-    .article-page-title {
-        font-size: 26px;
-    }
-    
-    .article-body {
-        font-size: 17px;
-    }
-    
-    .org-image-grid {
-        grid-template-columns: repeat(2, 1fr);
-    }
-    
-    .org-image-grid img {
-        height: 150px;
-    }
-}
-`
-
-const viewJS = `(function() {
+// Static-friendly view.js - presentational features only, no API calls
+const staticViewJS = `(function() {
     // ===================
     // Image Modal & Grid
     // ===================
@@ -862,10 +516,10 @@ const viewJS = `(function() {
         }
     }
     
-    groupConsecutiveImages(document.querySelector('.article-body'));
+    groupConsecutiveImages(document.querySelector('.zen-view-body'));
     
     // Handle image clicks - open modal
-    document.querySelectorAll('.article-body img.org-image').forEach(img => {
+    document.querySelectorAll('.zen-view-body img.org-image').forEach(img => {
         img.addEventListener('click', () => {
             modalImg.src = img.src;
             modal.classList.add('open');
@@ -897,7 +551,10 @@ const viewJS = `(function() {
     const cycleBtn = document.getElementById('cycle-btn');
     const folds = document.querySelectorAll('.org-fold');
     
-    if (!cycleBtn || folds.length === 0) return;
+    if (!cycleBtn || folds.length === 0) {
+        if (cycleBtn) cycleBtn.style.display = 'none';
+        return;
+    }
     
     // States: 0 = all closed, 1 = level 1 open only, 2 = all open
     let foldState = 2; // Start with all expanded
@@ -906,23 +563,19 @@ const viewJS = `(function() {
         folds.forEach(fold => {
             const level = parseInt(fold.className.match(/org-fold-(\d)/)?.[1] || '1');
             if (foldState === 0) {
-                // All closed
                 fold.removeAttribute('open');
             } else if (foldState === 1) {
-                // Only top-level (level 1) open
                 if (level === 1) {
                     fold.setAttribute('open', '');
                 } else {
                     fold.removeAttribute('open');
                 }
             } else {
-                // All open
                 fold.setAttribute('open', '');
             }
         });
         
-        // Update button icon
-        const icons = ['\u25b8', '\u25be', '\u25be'];
+        const icons = ['▸', '▾', '▾'];
         cycleBtn.textContent = icons[foldState];
         cycleBtn.title = ['All collapsed', 'Top-level open', 'All expanded'][foldState];
     }
@@ -934,7 +587,6 @@ const viewJS = `(function() {
         updateFoldState();
     });
 
-    // Reset to "all closed" when user manually toggles a fold
     folds.forEach(fold => {
         fold.addEventListener('toggle', () => {
             foldState = 0;
