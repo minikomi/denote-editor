@@ -143,9 +143,9 @@ func copyStaticAssets(outDir string) error {
 		return fmt.Errorf("copy index.css: %w", err)
 	}
 
-	// Write static-friendly view.js (without API calls)
-	if err := os.WriteFile(filepath.Join(outStaticDir, "js", "view.js"), []byte(staticViewJS), 0644); err != nil {
-		return fmt.Errorf("write view.js: %w", err)
+	// Copy view-shared.js (presentational JS, no API calls - same file used by main app)
+	if err := copyFile(filepath.Join(staticDir, "js", "view-shared.js"), filepath.Join(outStaticDir, "js", "view-shared.js")); err != nil {
+		return fmt.Errorf("copy view-shared.js: %w", err)
 	}
 
 	return nil
@@ -465,132 +465,7 @@ const noteTemplate = `<!DOCTYPE html>
         <img id="image-modal-img" src="" alt="">
     </div>
 
-    <script src="/static/js/view.js"></script>
+    <script src="/static/js/view-shared.js"></script>
 </body>
 </html>
-`
-
-// Static-friendly view.js - presentational features only, no API calls
-const staticViewJS = `(function() {
-    // ===================
-    // Image Modal & Grid
-    // ===================
-    
-    const modal = document.getElementById('image-modal');
-    const modalImg = document.getElementById('image-modal-img');
-    const modalClose = document.getElementById('image-modal-close');
-    
-    if (!modal) return;
-    
-    // Group consecutive images into grids
-    function groupConsecutiveImages(container) {
-        if (!container) return;
-        
-        const children = Array.from(container.children);
-        
-        for (const child of children) {
-            // Recurse into details/fold elements
-            if (child.tagName === 'DETAILS') {
-                groupConsecutiveImages(child);
-                continue;
-            }
-            
-            // Check if this paragraph contains multiple images (separated by BR)
-            if (child.tagName === 'P') {
-                const images = Array.from(child.querySelectorAll('img.org-image'));
-                
-                if (images.length >= 2) {
-                    // Create grid and move images into it
-                    const grid = document.createElement('div');
-                    grid.className = 'org-image-grid';
-                    
-                    images.forEach(img => {
-                        grid.appendChild(img);
-                    });
-                    
-                    // Replace paragraph content with grid
-                    child.innerHTML = '';
-                    child.appendChild(grid);
-                }
-            }
-        }
-    }
-    
-    groupConsecutiveImages(document.querySelector('.zen-view-body'));
-    
-    // Handle image clicks - open modal
-    document.querySelectorAll('.zen-view-body img.org-image').forEach(img => {
-        img.addEventListener('click', () => {
-            modalImg.src = img.src;
-            modal.classList.add('open');
-        });
-    });
-    
-    // Close modal
-    function closeModal() {
-        modal.classList.remove('open');
-        modalImg.src = '';
-    }
-    
-    if (modalClose) {
-        modalClose.addEventListener('click', closeModal);
-    }
-    modal.addEventListener('click', (e) => {
-        if (e.target === modal) closeModal();
-    });
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && modal.classList.contains('open')) {
-            closeModal();
-        }
-    });
-    
-    // ===================
-    // Heading Fold Cycling
-    // ===================
-    
-    const cycleBtn = document.getElementById('cycle-btn');
-    const folds = document.querySelectorAll('.org-fold');
-    
-    if (!cycleBtn || folds.length === 0) {
-        if (cycleBtn) cycleBtn.style.display = 'none';
-        return;
-    }
-    
-    // States: 0 = all closed, 1 = level 1 open only, 2 = all open
-    let foldState = 2; // Start with all expanded
-    
-    function updateFoldState() {
-        folds.forEach(fold => {
-            const level = parseInt(fold.className.match(/org-fold-(\d)/)?.[1] || '1');
-            if (foldState === 0) {
-                fold.removeAttribute('open');
-            } else if (foldState === 1) {
-                if (level === 1) {
-                    fold.setAttribute('open', '');
-                } else {
-                    fold.removeAttribute('open');
-                }
-            } else {
-                fold.setAttribute('open', '');
-            }
-        });
-        
-        const icons = ['▸', '▾', '▾'];
-        cycleBtn.textContent = icons[foldState];
-        cycleBtn.title = ['All collapsed', 'Top-level open', 'All expanded'][foldState];
-    }
-    
-    updateFoldState();
-    
-    cycleBtn.addEventListener('click', () => {
-        foldState = (foldState + 1) % 3;
-        updateFoldState();
-    });
-
-    folds.forEach(fold => {
-        fold.addEventListener('toggle', () => {
-            foldState = 0;
-        });
-    });
-})();
 `
