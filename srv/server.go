@@ -18,6 +18,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 	"time"
 
@@ -157,6 +158,10 @@ func (s *Server) findBacklinks(targetID string) []*org.Note {
 			}
 		}
 	}
+	// Sort by date descending
+	sort.Slice(backlinks, func(i, j int) bool {
+		return backlinks[i].Date.After(backlinks[j].Date)
+	})
 	return backlinks
 }
 

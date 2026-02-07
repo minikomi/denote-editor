@@ -1763,33 +1763,60 @@
                 const input = document.createElement('input');
                 input.type = 'file';
                 input.accept = 'image/*';
+                input.multiple = true; // Allow multiple file selection
                 input.onchange = async (e) => {
-                    const file = e.target.files[0];
-                    if (!file) return;
+                    const files = Array.from(e.target.files);
+                    if (files.length === 0) return;
+                    
+                    saveUndoState();
+                    
+                    // Generate unique placeholder IDs and insert placeholders
+                    const placeholders = files.map((file, i) => {
+                        const id = `upload-${Date.now()}-${i}`;
+                        return { file, id, placeholder: `[Uploading ${file.name}...]` };
+                    });
+                    
+                    // Insert all placeholders at cursor position
+                    const placeholderText = placeholders.map(p => p.placeholder).join('\n');
+                    document.execCommand('insertText', false, placeholderText);
                     
                     setStatus('saving');
                     
-                    const formData = new FormData();
-                    formData.append('image', file);
-                    
-                    try {
-                        const resp = await fetch('/api/upload-image', {
-                            method: 'POST',
-                            body: formData
-                        });
+                    // Upload all files in parallel
+                    const uploadPromises = placeholders.map(async ({ file, id, placeholder }) => {
+                        const formData = new FormData();
+                        formData.append('image', file);
                         
-                        if (resp.ok) {
-                            const data = await resp.json();
-                            // Insert org-mode image link
-                            document.execCommand('insertText', false, `[[file:${data.path}]]`);
-                            setStatus('saved');
-                            scheduleSave();
-                        } else {
-                            setStatus('');
+                        try {
+                            const resp = await fetch('/api/upload-image', {
+                                method: 'POST',
+                                body: formData
+                            });
+                            
+                            if (resp.ok) {
+                                const data = await resp.json();
+                                return { placeholder, link: `[[file:${data.path}]]`, success: true };
+                            } else {
+                                return { placeholder, link: `[Upload failed: ${file.name}]`, success: false };
+                            }
+                        } catch (err) {
+                            return { placeholder, link: `[Upload failed: ${file.name}]`, success: false };
                         }
-                    } catch (err) {
-                        setStatus('');
+                    });
+                    
+                    const results = await Promise.all(uploadPromises);
+                    
+                    // Replace placeholders with actual links in the editor content
+                    let text = getPlainText();
+                    for (const { placeholder, link } of results) {
+                        text = text.replace(placeholder, link);
                     }
+                    
+                    renderContent(text);
+                    
+                    const allSucceeded = results.every(r => r.success);
+                    setStatus(allSucceeded ? 'saved' : '');
+                    scheduleSave();
                 };
                 input.click();
                 return;

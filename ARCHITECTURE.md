@@ -293,7 +293,7 @@ The editor toolbar is fixed at the bottom of the screen for easier thumb access 
 | H | Heading - convert line to `*` heading |
 | • | List - convert line to `- ` list |
 | 🔗 | Link - insert org link |
-| 🖼 | Image - upload and insert |
+| 🖼 | Image - upload and insert (supports multiple files, shows placeholder during upload) |
 | ← | Dedent - remove indentation |
 | → | Indent - add indentation |
 | ↩ | Undo |

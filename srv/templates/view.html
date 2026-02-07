@@ -2,7 +2,7 @@
 
 {{define "head"}}
 <link href="https://iosevka-webfonts.github.io/iosevka-ss14/iosevka-ss14.css" rel="stylesheet">
-<link rel="stylesheet" href="/static/css/view.css?v=25">
+<link rel="stylesheet" href="/static/css/view.css?v=26">
 {{if .Publish}}
 <style>
     /* Hide interactive elements for published pages */
@@ -48,7 +48,10 @@
                 <h2 class="zen-backlinks-title">Linked from</h2>
                 <ul class="zen-backlinks-list">
                     {{range .Backlinks}}
-                    <li><a href="/note/{{.Identifier}}{{if $.Publish}}/{{end}}">{{.Title}}</a></li>
+                    <li>
+                        <a href="/note/{{.Identifier}}{{if $.Publish}}/{{end}}">{{.Title}}</a>
+                        <span class="backlink-date">{{.DateStr}}</span>
+                    </li>
                     {{end}}
                 </ul>
             </div>
