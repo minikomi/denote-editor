@@ -2,7 +2,9 @@
 
 {{define "head"}}
 <link href="https://iosevka-webfonts.github.io/iosevka-ss14/iosevka-ss14.css" rel="stylesheet">
-<link rel="stylesheet" href="/static/css/view.css?v=26">
+<link rel="stylesheet" href="/static/css/view.css?v=27">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-light.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
 {{if .Publish}}
 <style>
     /* Hide interactive elements for published pages */
@@ -73,4 +75,5 @@
 {{if not .Publish}}
 <script src="/static/js/view.js?v=5"></script>
 {{end}}
+<script>hljs.highlightAll();</script>
 {{end}}

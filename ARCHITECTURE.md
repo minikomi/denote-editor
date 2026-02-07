@@ -214,7 +214,7 @@ Location: `srv/org/parser.go`
 | Internal links | `[[denote:ID]]` | `<a href="/note/ID">` |
 | Images | `[[file:images/x.jpg]]` | `<img>` |
 | Attachments | `attachment:file.pdf` | Various media tags |
-| Code blocks | `#+begin_src`...`#+end_src` | `<pre><code>` |
+| Code blocks | `#+begin_src lang`...`#+end_src` | `<pre><code class="language-lang">` (with highlight.js) |
 | Tables | `\| col1 \| col2 \|` | `<table>` with headers |
 | Properties | `:PROPERTIES:` drawer | Collapsible badges |
 | HTML export | `#+begin_export html` | Raw HTML passthrough |
@@ -355,6 +355,7 @@ The ☐ TODO button in the overflow menu cycles through TODO states on the curre
 | `,l` | Insert list item (matches indent) |
 | `,t` | Insert table (uses words on line as headers) |
 | `,d` | Open link modal (denote/internal links) |
+| `,s` | Insert source/example block |
 | `Tab` | Indent line |
 | `Shift+Tab` | Dedent line |
 | `Enter` | Smart newline (continues lists, exits on empty) |

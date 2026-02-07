@@ -2061,9 +2061,9 @@
         }
     });
     
-    // Shortcut handling for ,h, ,l, ,t, and ,d
+    // Shortcut handling for ,h, ,l, ,t, ,d, and ,s
     editor.addEventListener('keydown', (e) => {
-        if (e.key === 'h' || e.key === 'l' || e.key === 't' || e.key === 'd') {
+        if (e.key === 'h' || e.key === 'l' || e.key === 't' || e.key === 'd' || e.key === 's') {
             const sel = window.getSelection();
             if (sel.rangeCount === 0) return;
             
@@ -2220,6 +2220,55 @@
                     // Get selected text if any
                     const selectedText = (before + after).trim() ? '' : '';
                     openLinkModal('', '', null);
+                } else if (e.key === 's') {
+                    // Insert source block
+                    saveUndoState();
+                    
+                    // Clear the current line if it only had the comma
+                    if ((before + after).trim() === '') {
+                        textNode.textContent = '';
+                    }
+                    
+                    // Create three lines: #+begin_src, empty, #+end_src
+                    const srcLines = ['#+begin_src ', '', '#+end_src'];
+                    
+                    let insertAfter = currentLine;
+                    let middleLine = null;
+                    srcLines.forEach((srcLine, idx) => {
+                        const newLine = document.createElement('div');
+                        newLine.className = 'line';
+                        newLine.textContent = srcLine;
+                        insertAfter.after(newLine);
+                        insertAfter = newLine;
+                        if (idx === 1) middleLine = newLine;
+                    });
+                    
+                    // Remove current line if it was empty
+                    if (currentLine.textContent.trim() === '') {
+                        currentLine.remove();
+                    }
+                    
+                    // Update line indices
+                    editor.querySelectorAll('.line').forEach((line, i) => {
+                        line.dataset.lineIndex = i;
+                    });
+                    
+                    // Position cursor on the empty middle line
+                    if (middleLine) {
+                        // Ensure there's a text node to position cursor in
+                        if (!middleLine.firstChild) {
+                            middleLine.appendChild(document.createTextNode(''));
+                        }
+                        const newRange = document.createRange();
+                        newRange.setStart(middleLine.firstChild || middleLine, 0);
+                        newRange.collapse(true);
+                        sel.removeAllRanges();
+                        sel.addRange(newRange);
+                        middleLine.focus();
+                    }
+                    
+                    updateGutter();
+                    scheduleSave();
                 }
             }
         }

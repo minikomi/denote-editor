@@ -556,6 +556,7 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 	// var inTable bool  // unused - tables are now processed in one pass
 	var inPropertyDrawer bool
 	var codeBlockContent []string
+	var codeBlockLang string
 	var currentOrgID string // Track org ID for attachment resolution
 	var pendingProperties []PropertyKV // Properties to attach to next heading
 	var collectingHeadingProps bool // True if we just saw a heading and are collecting its props
@@ -650,12 +651,24 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 			collectingHeadingProps = false
 			inCodeBlock = true
 			codeBlockContent = nil
+			// Extract language from #+begin_src LANG
+			codeBlockLang = ""
+			if strings.HasPrefix(strings.ToLower(trimmed), "#+begin_src") {
+				parts := strings.Fields(trimmed)
+				if len(parts) > 1 {
+					codeBlockLang = strings.ToLower(parts[1])
+				}
+			}
 			continue
 		}
 		if strings.HasPrefix(strings.ToLower(trimmed), "#+end_src") ||
 			strings.HasPrefix(strings.ToLower(trimmed), "#+end_example") {
 			inCodeBlock = false
-			sb.WriteString("<pre><code>")
+			if codeBlockLang != "" {
+				sb.WriteString(fmt.Sprintf("<pre><code class=\"language-%s\">", html.EscapeString(codeBlockLang)))
+			} else {
+				sb.WriteString("<pre><code>")
+			}
 			sb.WriteString(html.EscapeString(strings.Join(codeBlockContent, "\n")))
 			sb.WriteString("</code></pre>\n")
 			continue
