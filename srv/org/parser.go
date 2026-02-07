@@ -116,8 +116,13 @@ func ParseFile(path string) (*Note, error) {
 				continue
 			}
 			if strings.HasPrefix(line, "#+") {
-				contentLines = append(contentLines, line)
-				continue
+				// Don't treat #+begin_ blocks as frontmatter
+				if strings.HasPrefix(strings.ToLower(line), "#+begin_") {
+					inFrontmatter = false
+				} else {
+					contentLines = append(contentLines, line)
+					continue
+				}
 			}
 			if strings.TrimSpace(line) == "" {
 				contentLines = append(contentLines, line)
