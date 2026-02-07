@@ -254,78 +254,65 @@ html, body {
 .org-fold-summary h6 {
     margin: 0;
     display: inline;
-    font-weight: 600;
     letter-spacing: -0.01em;
 }
 
-/* Level 1 headings */
+/* Typography hierarchy - no indentation, size/weight conveys depth */
+.org-fold-summary h1 {
+    font-size: 1.4em;
+    font-weight: 700;
+    color: #2a2520;
+}
+
 .org-fold-summary h2 {
-    font-size: 1.25em;
+    font-size: 1.2em;
+    font-weight: 600;
     color: #3a3530;
 }
 
-/* Level 2+ headings */
 .org-fold-summary h3 {
-    font-size: 1.1em;
+    font-size: 1.05em;
+    font-weight: 600;
     color: #4a4540;
 }
 
-.org-fold-summary h4,
+.org-fold-summary h4 {
+    font-size: 1em;
+    font-weight: 500;
+    color: #5a5550;
+}
+
 .org-fold-summary h5,
 .org-fold-summary h6 {
-    font-size: 1em;
-    color: #5a5550;
+    font-size: 0.95em;
+    font-weight: 500;
+    color: #6a6560;
 }
 
 .org-fold-summary:hover {
     color: #2a2520;
 }
 
-/* Flat structure - no content indentation (lists use inside markers) */
-.org-fold[open] > :not(summary):not(ul):not(ol) {
-    padding-left: 0;
-}
-
-.org-fold[open] > .org-fold {
-    padding-left: 0;
-}
-
+/* Flat structure - no indentation, typography conveys hierarchy */
 .org-fold .org-fold {
     margin-left: 0;
-}
-
-.org-fold .org-fold > .org-fold-summary {
     padding-left: 0;
-}
-
-.org-fold .org-fold[open] > :not(summary):not(.org-fold):not(ul):not(ol) {
-    padding-left: 0;
-    margin-left: 0;
-}
-
-/* Deeply nested folds */
-.org-fold .org-fold .org-fold {
-    margin-left: 14px;
-}
-
-.org-fold .org-fold:hover {
-    border-left-color: #c4b8a0;
 }
 
 /* Image grid for consecutive images */
 .org-image-grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
+    display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     margin: 16px 0;
 }
 
 .org-image-grid img.org-image {
     margin: 0;
-    width: 100%;
+    width: calc(50% - 4px);
     height: auto;
-    aspect-ratio: 1;
     object-fit: cover;
+    border-radius: 6px;
 }
 
 /* Single images (not in grid) */
@@ -364,11 +351,37 @@ html, body {
     display: flex;
 }
 
-.image-modal img {
+.image-modal-container {
+    position: relative;
     max-width: 100%;
     max-height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.image-modal-img {
+    max-width: 100%;
+    max-height: 100vh;
     object-fit: contain;
     border-radius: 4px;
+    position: absolute;
+    opacity: 0;
+    transition: opacity 0.15s ease-out, transform 0.15s ease-out;
+}
+
+.image-modal-img.active {
+    opacity: 1;
+    position: relative;
+    transform: translateX(0);
+}
+
+.image-modal-img.slide-left {
+    transform: translateX(-30px);
+}
+
+.image-modal-img.slide-right {
+    transform: translateX(30px);
 }
 
 .image-modal-close {
@@ -386,6 +399,36 @@ html, body {
     display: flex;
     align-items: center;
     justify-content: center;
+}
+
+.image-modal-nav {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 50px;
+    height: 50px;
+    border: none;
+    background: rgba(255,255,255,0.2);
+    color: white;
+    font-size: 32px;
+    border-radius: 50%;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s;
+}
+
+.image-modal-nav:hover {
+    background: rgba(255,255,255,0.4);
+}
+
+.image-modal-prev {
+    left: 16px;
+}
+
+.image-modal-next {
+    right: 16px;
 }
 
 .zen-view-body video.org-video {
@@ -644,23 +687,7 @@ html, body {
         max-width: 60%;
     }
     
-    /* Minimal indentation for nested folds on mobile */
-    .org-fold .org-fold {
-        margin-left: 8px;
-        border-left: 1px solid #e6e6e0;
-    }
-    
-    .org-fold .org-fold > .org-fold-summary {
-        padding-left: 6px;
-    }
-    
-    .org-fold .org-fold[open] > :not(summary):not(.org-fold) {
-        padding-left: 28px;
-    }
-    
-    .org-fold .org-fold .org-fold {
-        margin-left: 4px;
-    }
+
 }
 
 /* Backlinks */

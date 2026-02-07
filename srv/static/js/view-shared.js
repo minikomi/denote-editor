@@ -7,10 +7,16 @@
     // ===================
     
     const modal = document.getElementById('image-modal');
-    const modalImg = document.getElementById('image-modal-img');
+    const modalContainer = document.getElementById('image-modal-container');
+    const modalImgs = modalContainer ? modalContainer.querySelectorAll('.image-modal-img') : [];
     const modalClose = document.getElementById('image-modal-close');
     
-    if (!modal) return;
+    if (!modal || modalImgs.length < 2) return;
+    
+    // Image gallery state
+    let currentImages = [];
+    let currentIndex = 0;
+    let activeImgIndex = 0; // Which of the two img elements is active
     
     // Group consecutive images into grids
     function groupConsecutiveImages(container) {
@@ -48,31 +54,158 @@
     
     groupConsecutiveImages(document.querySelector('.zen-view-body'));
     
+    // Get all images for navigation
+    const allImages = Array.from(document.querySelectorAll('.zen-view-body img.org-image'));
+    
+    // Create nav buttons
+    const prevBtn = document.createElement('button');
+    prevBtn.className = 'image-modal-nav image-modal-prev';
+    prevBtn.innerHTML = '‹';
+    prevBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        showPrev();
+    });
+    
+    const nextBtn = document.createElement('button');
+    nextBtn.className = 'image-modal-nav image-modal-next';
+    nextBtn.innerHTML = '›';
+    nextBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        showNext();
+    });
+    
+    modal.appendChild(prevBtn);
+    modal.appendChild(nextBtn);
+    
+    function updateNav() {
+        prevBtn.style.display = currentImages.length > 1 ? '' : 'none';
+        nextBtn.style.display = currentImages.length > 1 ? '' : 'none';
+    }
+    
+    function showImage(index, direction = 0) {
+        const wasIndex = currentIndex;
+        if (index < 0) index = currentImages.length - 1;
+        if (index >= currentImages.length) index = 0;
+        if (index === wasIndex) return;
+        
+        currentIndex = index;
+        
+        const currentImg = modalImgs[activeImgIndex];
+        const nextImg = modalImgs[1 - activeImgIndex];
+        
+        // Preload next image
+        nextImg.src = currentImages[index];
+        
+        if (direction !== 0) {
+            // Current image slides out in direction of travel
+            currentImg.classList.add(direction > 0 ? 'slide-left' : 'slide-right');
+            currentImg.classList.remove('active');
+            
+            // Next image: disable transition, position off-screen, then animate in
+            nextImg.style.transition = 'none';
+            nextImg.classList.remove('active', 'slide-left', 'slide-right');
+            nextImg.classList.add(direction > 0 ? 'slide-right' : 'slide-left');
+            nextImg.offsetHeight; // Force reflow
+            
+            // Re-enable transition and slide in
+            nextImg.style.transition = '';
+            nextImg.classList.remove('slide-left', 'slide-right');
+            nextImg.classList.add('active');
+            
+            // Swap active
+            activeImgIndex = 1 - activeImgIndex;
+        } else {
+            // Initial load - no animation
+            currentImg.classList.remove('active', 'slide-left', 'slide-right');
+            nextImg.src = currentImages[index];
+            nextImg.classList.remove('slide-left', 'slide-right');
+            nextImg.classList.add('active');
+            activeImgIndex = 1 - activeImgIndex;
+        }
+    }
+    
+    function showPrev() {
+        showImage(currentIndex - 1, -1);
+    }
+    
+    function showNext() {
+        showImage(currentIndex + 1, 1);
+    }
+    
     // Handle image clicks - open modal
-    document.querySelectorAll('.zen-view-body img.org-image').forEach(img => {
+    allImages.forEach((img, idx) => {
         img.addEventListener('click', () => {
-            modalImg.src = img.src;
+            // Find images in the same grid, or just this image if not in grid
+            const grid = img.closest('.org-image-grid');
+            if (grid) {
+                currentImages = Array.from(grid.querySelectorAll('img.org-image')).map(i => i.src);
+                currentIndex = currentImages.indexOf(img.src);
+                if (currentIndex === -1) currentIndex = 0;
+            } else {
+                currentImages = [img.src];
+                currentIndex = 0;
+            }
+            // Reset state
+            modalImgs.forEach(m => m.classList.remove('active', 'slide-left', 'slide-right'));
+            activeImgIndex = 0;
+            modalImgs[0].src = img.src;
+            modalImgs[0].classList.add('active');
             modal.classList.add('open');
+            updateNav();
         });
     });
     
     // Close modal
     function closeModal() {
         modal.classList.remove('open');
-        modalImg.src = '';
+        modalImgs.forEach(m => {
+            m.src = '';
+            m.classList.remove('active', 'slide-left', 'slide-right');
+        });
+        currentImages = [];
+        currentIndex = 0;
     }
     
     if (modalClose) {
         modalClose.addEventListener('click', closeModal);
     }
     modal.addEventListener('click', (e) => {
-        if (e.target === modal) closeModal();
+        if (e.target === modal || e.target === modalImg) closeModal();
     });
+    
+    // Keyboard navigation
     document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && modal.classList.contains('open')) {
+        if (!modal.classList.contains('open')) return;
+        
+        if (e.key === 'Escape') {
             closeModal();
+        } else if (e.key === 'ArrowLeft') {
+            showPrev();
+        } else if (e.key === 'ArrowRight') {
+            showNext();
         }
     });
+    
+    // Swipe support
+    let touchStartX = 0;
+    let touchEndX = 0;
+    
+    modal.addEventListener('touchstart', (e) => {
+        touchStartX = e.changedTouches[0].screenX;
+    }, { passive: true });
+    
+    modal.addEventListener('touchend', (e) => {
+        touchEndX = e.changedTouches[0].screenX;
+        const diff = touchStartX - touchEndX;
+        
+        if (Math.abs(diff) > 50) { // Min swipe distance
+            if (diff > 0) {
+                showNext(); // Swipe left = next
+            } else {
+                showPrev(); // Swipe right = prev
+            }
+        }
+    }, { passive: true });
     
     // ===================
     // Heading Fold Cycling
@@ -83,32 +216,48 @@
     
     if (!cycleBtn) return;
     
-    // States: 0 = all closed, 1 = level 1 open, 2 = all open
-    let foldState = 2; // Start with all expanded
+    // Find all unique header levels in the document
+    const levelSet = new Set();
+    folds.forEach(fold => {
+        const level = parseInt(fold.className.match(/org-fold-(\d)/)?.[1] || '1');
+        levelSet.add(level);
+    });
+    const levels = Array.from(levelSet).sort((a, b) => a - b);
+    
+    // States: 0..n-1 = fold at level[i], n = all open
+    // Start at the "all open" state (last state)
+    let foldState = levels.length;
+    let isProgrammaticChange = false;
     
     function updateFoldState() {
-        folds.forEach(fold => {
-            const level = parseInt(fold.className.match(/org-fold-(\d)/)?.[1] || '1');
-            if (foldState === 0) {
-                // All closed
-                fold.removeAttribute('open');
-            } else if (foldState === 1) {
-                // Only top-level (level 1) open
-                if (level === 1) {
+        isProgrammaticChange = true;
+        
+        if (foldState < levels.length) {
+            // Fold at specific level: open levels above, close this level and below
+            const foldLevel = levels[foldState];
+            folds.forEach(fold => {
+                const level = parseInt(fold.className.match(/org-fold-(\d)/)?.[1] || '1');
+                if (level < foldLevel) {
                     fold.setAttribute('open', '');
                 } else {
                     fold.removeAttribute('open');
                 }
-            } else {
-                // All open
-                fold.setAttribute('open', '');
-            }
-        });
+            });
+        } else {
+            // All open
+            folds.forEach(fold => fold.setAttribute('open', ''));
+        }
         
         // Update button icon
-        const icons = ['▸', '▾', '▾'];
-        cycleBtn.textContent = icons[foldState];
-        cycleBtn.title = ['All collapsed', 'Top-level open', 'All expanded'][foldState];
+        const isAllOpen = foldState === levels.length;
+        cycleBtn.textContent = isAllOpen ? '▾' : '▸';
+        if (foldState < levels.length) {
+            cycleBtn.title = `H${levels[foldState]}+ collapsed`;
+        } else {
+            cycleBtn.title = 'All expanded';
+        }
+        
+        setTimeout(() => { isProgrammaticChange = false; }, 0);
     }
     
     // Start with all expanded
@@ -120,14 +269,16 @@
     }
     
     cycleBtn.addEventListener('click', () => {
-        foldState = (foldState + 1) % 3;
+        foldState = (foldState + 1) % (levels.length + 1);
         updateFoldState();
     });
 
-    // Reset to "all closed" when user manually toggles a fold
+    // Reset to first state when user manually toggles a fold
     folds.forEach(fold => {
         fold.addEventListener('toggle', () => {
-            foldState = 0;
+            if (!isProgrammaticChange) {
+                foldState = 0;
+            }
         });
     });
 })();

@@ -2,7 +2,14 @@
 
 {{define "head"}}
 <link href="https://iosevka-webfonts.github.io/iosevka-ss14/iosevka-ss14.css" rel="stylesheet">
-<link rel="stylesheet" href="/static/css/view.css?v=19">
+<link rel="stylesheet" href="/static/css/view.css?v=25">
+{{if .Publish}}
+<style>
+    /* Hide interactive elements for published pages */
+    .zen-edit { display: none !important; }
+    .org-todo, .org-done, .org-waiting, .org-next { pointer-events: none; }
+</style>
+{{end}}
 {{end}}
 
 {{define "body"}}
@@ -15,7 +22,9 @@
         </a>
         <div class="zen-status"></div>
         <button type="button" class="zen-cycle-btn" id="cycle-btn" title="Cycle heading visibility">▾</button>
+        {{if not .Publish}}
         <a href="/note/{{.Note.Identifier}}/edit" class="zen-edit">Edit</a>
+        {{end}}
     </header>
 
     <main class="zen-main">
@@ -23,19 +32,23 @@
             <h1 class="zen-view-title">{{.Note.Title}}</h1>
             <div class="zen-view-meta">
                 <span class="zen-view-date">{{.Note.DateStr}}</span>
-                {{range .Note.Tags}}
+                {{range .DisplayTags}}
+                {{if $.Publish}}
+                <span class="zen-tag">{{.}}</span>
+                {{else}}
                 <a href="/?tags={{.}}" class="zen-tag">{{.}}</a>
+                {{end}}
                 {{end}}
             </div>
             <div class="zen-view-body">
-                {{.Note.Content | safeHTML}}
+                {{.Content | safeHTML}}
             </div>
             {{if .Backlinks}}
             <div class="zen-backlinks">
                 <h2 class="zen-backlinks-title">Linked from</h2>
                 <ul class="zen-backlinks-list">
                     {{range .Backlinks}}
-                    <li><a href="/note/{{.Identifier}}">{{.Title}}</a></li>
+                    <li><a href="/note/{{.Identifier}}{{if $.Publish}}/{{end}}">{{.Title}}</a></li>
                     {{end}}
                 </ul>
             </div>
@@ -47,9 +60,14 @@
 <!-- Image Modal -->
 <div class="image-modal" id="image-modal">
     <button class="image-modal-close" id="image-modal-close">✕</button>
-    <img id="image-modal-img" src="" alt="">
+    <div class="image-modal-container" id="image-modal-container">
+        <img class="image-modal-img" src="" alt="">
+        <img class="image-modal-img" src="" alt="">
+    </div>
 </div>
 
-<script src="/static/js/view-shared.js?v=1"></script>
+<script src="/static/js/view-shared.js?v=11"></script>
+{{if not .Publish}}
 <script src="/static/js/view.js?v=5"></script>
+{{end}}
 {{end}}

@@ -11,7 +11,14 @@
     <header class="app-header">
         <h1 class="app-title">Notes</h1>
         <span class="app-count" id="notes-count">{{.Count}} notes</span>
-        <a href="/todos" class="header-todos-btn" title="View todos">
+        <a href="/publish" class="header-icon-btn" title="Publish">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>
+                <polyline points="16 6 12 2 8 6"/>
+                <line x1="12" y1="2" x2="12" y2="15"/>
+            </svg>
+        </a>
+        <a href="/todos" class="header-icon-btn" title="View todos">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M9 11l3 3L22 4"/>
                 <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
@@ -62,6 +69,9 @@
                     <span class="note-tag">{{.}}</span>
                     {{end}}
                 </div>
+                {{if .Snippet}}
+                <div class="note-snippet">{{.Snippet}}</div>
+                {{end}}
             </div>
             <span class="note-edit-btn" data-edit="/note/{{.Identifier}}/edit">Edit</span>
         </a>
@@ -102,6 +112,7 @@
             </div>
             <div class="modal-body">
                 <input type="text" id="capture-title" class="modal-input" placeholder="Title" autocomplete="off">
+                <input type="text" id="capture-tags" class="modal-input" placeholder="Tags (comma separated)" autocomplete="off">
                 <textarea id="capture-body" class="modal-textarea" placeholder="Body (optional)" rows="4"></textarea>
             </div>
             <div class="modal-footer">
@@ -112,5 +123,5 @@
     </div>
 </div>
 
-<script src="/static/js/index.js"></script>
+<script src="/static/js/index.js?v=5"></script>
 {{end}}

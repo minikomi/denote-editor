@@ -4,7 +4,9 @@ import (
 	"bufio"
 	"fmt"
 	"html"
+	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -26,6 +28,7 @@ type Note struct {
 	Content    string
 	RawContent string
 	BodyOnly   string // Content without frontmatter
+	Snippet    string `json:",omitempty"` // Search result snippet for body matches
 }
 
 var (
@@ -136,71 +139,202 @@ func ParseFile(path string) (*Note, error) {
 	return note, scanner.Err()
 }
 
-// LoadNotesDir loads all notes from a directory
+// LoadNotesDir loads all notes from a directory recursively
 func LoadNotesDir(dir string) ([]*Note, error) {
-	entries, err := os.ReadDir(dir)
+	// Directories to skip (assets, images, etc.)
+	skipDirs := map[string]bool{
+		"images": true,
+		"assets": true,
+		".attach": true,
+	}
+
+	var notes []*Note
+	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil // skip errors
+		}
+
+		// Skip excluded directories
+		if d.IsDir() {
+			if skipDirs[d.Name()] {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+
+		// Only process .org files
+		if !strings.HasSuffix(d.Name(), ".org") {
+			return nil
+		}
+
+		// Skip temp files
+		if strings.HasPrefix(d.Name(), "#") || strings.HasPrefix(d.Name(), ".") {
+			return nil
+		}
+
+		note, err := ParseFile(path)
+		if err != nil {
+			return nil // skip unreadable files
+		}
+
+		// Get file modification time
+		if info, err := d.Info(); err == nil {
+			note.ModTime = info.ModTime()
+		}
+
+		notes = append(notes, note)
+		return nil
+	})
+
 	if err != nil {
 		return nil, err
 	}
 
-	var notes []*Note
-	for _, entry := range entries {
-		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".org") {
-			continue
-		}
-		// Skip temp files
-		if strings.HasPrefix(entry.Name(), "#") || strings.HasPrefix(entry.Name(), ".") {
-			continue
-		}
-
-		filePath := filepath.Join(dir, entry.Name())
-		note, err := ParseFile(filePath)
-		if err != nil {
-			continue // skip unreadable files
-		}
-		
-		// Get file modification time
-		if info, err := entry.Info(); err == nil {
-			note.ModTime = info.ModTime()
-		}
-		
-		notes = append(notes, note)
-	}
-
-	// Sort by modification time descending (recently updated first)
+	// Sort by identifier (timestamp) descending (newest first)
 	sort.Slice(notes, func(i, j int) bool {
-		return notes[i].ModTime.After(notes[j].ModTime)
+		return notes[i].Identifier > notes[j].Identifier
 	})
 
 	return notes, nil
 }
 
 // SearchNotes searches notes by query
-func SearchNotes(notes []*Note, query string) []*Note {
+// Returns title/tag matches first, then body-only matches
+// SearchNotes searches notes by query
+// Returns title/tag matches first, then body-only matches (using rg)
+func SearchNotes(notes []*Note, query string, notesDir string) []*Note {
 	if query == "" {
 		return notes
 	}
 
-	query = strings.ToLower(query)
-	terms := strings.Fields(query)
+	terms := strings.Fields(strings.ToLower(query))
 
-	var results []*Note
+	// First pass: find title/tag matches in memory
+	var titleTagMatches []*Note
+	titleTagMatchIDs := make(map[string]bool)
+
 	for _, note := range notes {
-		searchText := strings.ToLower(note.Title + " " + note.RawContent + " " + strings.Join(note.Tags, " "))
+		titleTagText := strings.ToLower(note.Title + " " + strings.Join(note.Tags, " "))
 
-		matches := true
+		titleTagMatch := true
 		for _, term := range terms {
-			if !strings.Contains(searchText, term) {
-				matches = false
+			if !strings.Contains(titleTagText, term) {
+				titleTagMatch = false
 				break
 			}
 		}
-		if matches {
-			results = append(results, note)
+
+		if titleTagMatch {
+			titleTagMatches = append(titleTagMatches, note)
+			titleTagMatchIDs[note.Identifier] = true
 		}
 	}
 
-	return results
+	// Second pass: use rg to find body matches
+	// Build pattern: all terms must match (run rg for each term, intersect results)
+	var bodyMatchFiles map[string]bool
+	for i, term := range terms {
+		cmd := exec.Command("rg", "-li", "--glob", "*.org", term, notesDir)
+		out, err := cmd.Output()
+		if err != nil {
+			// No matches for this term, so no body matches overall
+			bodyMatchFiles = nil
+			break
+		}
+
+		files := strings.Split(strings.TrimSpace(string(out)), "\n")
+		if i == 0 {
+			bodyMatchFiles = make(map[string]bool)
+			for _, f := range files {
+				if f != "" {
+					bodyMatchFiles[f] = true
+				}
+			}
+		} else {
+			// Intersect with previous results
+			newSet := make(map[string]bool)
+			for _, f := range files {
+				if f != "" && bodyMatchFiles[f] {
+					newSet[f] = true
+				}
+			}
+			bodyMatchFiles = newSet
+		}
+	}
+
+	// Map body match files to notes (excluding title/tag matches)
+	// Also get snippets for body matches
+	var bodyOnlyMatches []*Note
+	for _, note := range notes {
+		if titleTagMatchIDs[note.Identifier] {
+			continue // Already in title/tag matches
+		}
+		if bodyMatchFiles[note.Path] {
+			// Get snippet using rg with context
+			noteCopy := *note
+			noteCopy.Snippet = getSearchSnippet(note.Path, terms[0])
+			bodyOnlyMatches = append(bodyOnlyMatches, &noteCopy)
+		}
+	}
+
+	// Return title/tag matches first, then body matches
+	return append(titleTagMatches, bodyOnlyMatches...)
+}
+
+// getSearchSnippet returns a snippet of text around the first match
+func getSearchSnippet(filePath string, term string) string {
+	// Use rg to get matching line with context
+	cmd := exec.Command("rg", "-i", "-m", "1", "--no-filename", "--no-line-number", term, filePath)
+	out, err := cmd.Output()
+	if err != nil {
+		return ""
+	}
+
+	line := strings.TrimSpace(string(out))
+	if line == "" {
+		return ""
+	}
+
+	// Skip frontmatter lines
+	if strings.HasPrefix(line, "#") || strings.HasPrefix(line, ":") {
+		return ""
+	}
+
+	// Truncate to reasonable length, centering on the match if possible
+	const maxLen = 150
+	if len(line) <= maxLen {
+		return line
+	}
+
+	// Find the term position and center the snippet
+	lowerLine := strings.ToLower(line)
+	idx := strings.Index(lowerLine, strings.ToLower(term))
+	if idx == -1 {
+		return line[:maxLen] + "..."
+	}
+
+	// Center around the match
+	start := idx - maxLen/2
+	if start < 0 {
+		start = 0
+	}
+	end := start + maxLen
+	if end > len(line) {
+		end = len(line)
+		start = end - maxLen
+		if start < 0 {
+			start = 0
+		}
+	}
+
+	snippet := line[start:end]
+	if start > 0 {
+		snippet = "..." + snippet
+	}
+	if end < len(line) {
+		snippet = snippet + "..."
+	}
+	return snippet
 }
 
 // TagCount represents a tag and its usage count

@@ -700,6 +700,21 @@ go test ./srv/...
 
 The `cmd/publish` tool exports selected notes as a static HTML site suitable for hosting on any static file server.
 
+### Shared Templates
+
+The publisher uses the same `view.html` template as the main application, with conditionals based on a `Publish` flag:
+
+| Element | Normal View | Published View |
+|---------|-------------|----------------|
+| Edit button | Visible | Hidden |
+| Tags | Clickable links (filter) | Plain text spans |
+| view.js | Included | Excluded |
+| Backlink URLs | `/note/ID` | `/note/ID/` (trailing slash) |
+
+Template files:
+- `srv/templates/view.html` - Shared view template with conditionals
+- `srv/templates/publish-base.html` - Minimal base for static output (no PWA/service worker)
+
 ### Tags
 
 | Tag | Behavior |

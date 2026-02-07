@@ -117,6 +117,8 @@
     
     let saveTimeout = null;
     let isDirty = false;
+    let isSaving = false;
+    let savePromise = null;
     
     // Initialize content
     const initialContent = DENOTE_CONFIG.initialContent;
@@ -1090,20 +1092,21 @@
     }
     
     // Cycle fold state: 0 = top level folded, 1 = top open + second level folded, 2 = all open
-    let foldCycleState = 2; // Start with all open
+    let foldCycleState = -1; // Start with all open (last state)
+    let foldLevels = []; // Cached levels for current document
     
     function cycleFoldState() {
-        foldCycleState = (foldCycleState + 1) % 3;
-        
         const headers = editor.querySelectorAll('.line.header');
         if (headers.length === 0) return;
         
-        // Find the minimum and second-minimum header levels in the document
+        // Find all unique header levels in the document
         const levels = new Set();
         headers.forEach(h => levels.add(parseInt(h.dataset.level)));
-        const sortedLevels = Array.from(levels).sort((a, b) => a - b);
-        const topLevel = sortedLevels[0];
-        const secondLevel = sortedLevels[1] || topLevel;
+        foldLevels = Array.from(levels).sort((a, b) => a - b);
+        
+        // Cycle through: fold level 0, fold level 1, ..., all open
+        // Total states = number of levels + 1 (for all open)
+        foldCycleState = (foldCycleState + 1) % (foldLevels.length + 1);
         
         // First unfold everything
         headers.forEach(h => {
@@ -1113,22 +1116,16 @@
             line.style.display = '';
         });
         
-        if (foldCycleState === 0) {
-            // Fold all top-level headers
+        // If not in the "all open" state, fold headers at the current level
+        if (foldCycleState < foldLevels.length) {
+            const foldLevel = foldLevels[foldCycleState];
             headers.forEach(h => {
-                if (parseInt(h.dataset.level) === topLevel) {
-                    foldHeader(h);
-                }
-            });
-        } else if (foldCycleState === 1) {
-            // Fold all second-level headers (top level open)
-            headers.forEach(h => {
-                if (parseInt(h.dataset.level) === secondLevel) {
+                if (parseInt(h.dataset.level) === foldLevel) {
                     foldHeader(h);
                 }
             });
         }
-        // foldCycleState === 2: all open (already done above)
+        // foldCycleState === foldLevels.length: all open (already done above)
         
         updateGutter();
     }
@@ -1210,28 +1207,36 @@
         if (!isDirty) return;
         
         setStatus('saving');
+        isSaving = true;
         
-        try {
-            const resp = await fetch(`/note/${noteId}/save`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    title: titleInput.value,
-                    tags: tagsInput.value,
-                    date: currentDateStr,
-                    body: getPlainText()
-                })
-            });
-            
-            if (resp.ok) {
-                isDirty = false;
-                setStatus('saved');
-            } else {
+        savePromise = (async () => {
+            try {
+                const resp = await fetch(`/note/${noteId}/save`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        title: titleInput.value,
+                        tags: tagsInput.value,
+                        date: currentDateStr,
+                        body: getPlainText()
+                    })
+                });
+                
+                if (resp.ok) {
+                    isDirty = false;
+                    setStatus('saved');
+                } else {
+                    setStatus('');
+                }
+            } catch (e) {
                 setStatus('');
+            } finally {
+                isSaving = false;
+                savePromise = null;
             }
-        } catch (e) {
-            setStatus('');
-        }
+        })();
+        
+        return savePromise;
     }
     
     function scheduleSave() {
@@ -3447,6 +3452,32 @@
         swipeLine = null;
     }, { passive: true });
     
+    // ===================
+    // Back Button - Wait for Save
+    // ===================
+    
+    const backBtn = document.querySelector('.editor-back');
+    if (backBtn) {
+        backBtn.addEventListener('click', async (e) => {
+            // If dirty, trigger save first
+            if (isDirty) {
+                e.preventDefault();
+                if (saveTimeout) clearTimeout(saveTimeout);
+                await save();
+                window.location.href = backBtn.href;
+                return;
+            }
+            // If save in progress, wait for it
+            if (isSaving && savePromise) {
+                e.preventDefault();
+                await savePromise;
+                window.location.href = backBtn.href;
+                return;
+            }
+            // Otherwise, let the link work normally
+        });
+    }
+
     // ===================
     // Virtual Keyboard Handling (fallback for older browsers)
     // ===================

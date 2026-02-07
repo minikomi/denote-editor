@@ -14,17 +14,43 @@
     // State
     let selectedTags = new Set();
     let searchQuery = '';
+    let bodySearchController = null; // For canceling in-flight body searches
 
     // Get all notes and tags
     const noteCards = Array.from(document.querySelectorAll('.note-card'));
     const tagButtons = Array.from(document.querySelectorAll('.tag-btn'));
 
+    // Template for body search result
+    function createBodyResultCard(note) {
+        const card = document.createElement('a');
+        card.href = `/note/${note.Identifier}`;
+        card.className = 'note-card body-search-result';
+        card.dataset.title = note.Title;
+        card.dataset.tags = (note.Tags || []).join(' ');
+        card.innerHTML = `
+            <div class="note-content">
+                <h2 class="note-title">${escapeHtml(note.Title)}</h2>
+                <div class="note-meta">
+                    <span class="note-date">${escapeHtml(note.DateStr)}</span>
+                    ${(note.Tags || []).map(t => `<span class="note-tag">${escapeHtml(t)}</span>`).join('')}
+                </div>
+                ${note.Snippet ? `<div class="note-snippet">${escapeHtml(note.Snippet)}</div>` : ''}
+            </div>
+        `;
+        return card;
+    }
+
+    function escapeHtml(str) {
+        if (!str) return '';
+        return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
     // Initialize from URL
     function initFromURL() {
         const params = new URLSearchParams(window.location.search);
+        const q = params.get('q') || '';
         const tags = params.get('tags');
-        const q = params.get('q');
-        
+
         if (tags) {
             tags.split(',').forEach(t => {
                 if (t.trim()) selectedTags.add(t.trim());
@@ -34,35 +60,48 @@
             searchQuery = q;
             searchInput.value = q;
         }
-        
+
         applyFilters();
     }
 
-    // Update URL
+    // Update URL without navigation
     function updateURL() {
         const params = new URLSearchParams();
-        if (selectedTags.size > 0) {
-            params.set('tags', Array.from(selectedTags).join(','));
-        }
         if (searchQuery) {
             params.set('q', searchQuery);
         }
-        
+        if (selectedTags.size > 0) {
+            params.set('tags', Array.from(selectedTags).join(','));
+        }
         const newURL = params.toString() ? `?${params.toString()}` : window.location.pathname;
         history.replaceState(null, '', newURL);
     }
 
-    // Apply filters
+    // Apply filters (client-side for title/tag, async for body)
     function applyFilters() {
         const query = searchQuery.toLowerCase().trim();
+        const terms = query.split(/\s+/).filter(t => t);
         let visibleCount = 0;
 
-        // Filter notes
+        // Remove any previous body search results
+        notesList.querySelectorAll('.body-search-result').forEach(el => el.remove());
+        notesList.querySelectorAll('.body-search-divider').forEach(el => el.remove());
+
+        // Cancel any in-flight body search
+        if (bodySearchController) {
+            bodySearchController.abort();
+            bodySearchController = null;
+        }
+
+        // Filter notes client-side by title/tags/date
+        const titleTagMatchIds = new Set();
         noteCards.forEach(card => {
             const title = (card.dataset.title || '').toLowerCase();
             const tags = (card.dataset.tags || '').toLowerCase().split(' ').filter(t => t);
-            
-            // Check tag filter (AND logic - must have ALL selected tags)
+            const date = (card.querySelector('.note-date')?.textContent || '').toLowerCase();
+            const searchableText = title + ' ' + tags.join(' ') + ' ' + date;
+
+            // Check tag filter (AND logic)
             let matchesTags = true;
             if (selectedTags.size > 0) {
                 for (const selectedTag of selectedTags) {
@@ -72,42 +111,100 @@
                     }
                 }
             }
-            
-            // Check search query
+
+            // Check search query (all terms must match)
             let matchesSearch = true;
-            if (query) {
-                matchesSearch = title.includes(query) || tags.some(t => t.includes(query));
+            if (terms.length > 0) {
+                for (const term of terms) {
+                    if (!searchableText.includes(term)) {
+                        matchesSearch = false;
+                        break;
+                    }
+                }
             }
-            
+
             const visible = matchesTags && matchesSearch;
             card.classList.toggle('hidden', !visible);
-            if (visible) visibleCount++;
+            if (visible) {
+                visibleCount++;
+                // Track which notes matched title/tag for body search dedup
+                const noteId = card.getAttribute('href')?.split('/').pop();
+                if (noteId) titleTagMatchIds.add(noteId);
+            }
         });
 
-        // Update note count
-        notesCount.textContent = `${visibleCount} note${visibleCount !== 1 ? 's' : ''}`;
-
-        // Show/hide empty state
-        emptyState.style.display = visibleCount === 0 ? 'block' : 'none';
-        notesList.style.display = visibleCount === 0 ? 'none' : 'flex';
-
-        // Update tag buttons
+        // Update counts and UI
+        updateCounts(visibleCount, false);
         updateTagButtons();
-
-        // Update active filters display
         updateActiveFilters();
-
-        // Update clear buttons
-        clearSearchBtn.style.display = searchQuery ? 'flex' : 'none';
-        clearTagsBtn.style.display = selectedTags.size > 0 ? 'block' : 'none';
-
-        // Update URL
         updateURL();
+
+        // If there's a search query, also fetch body matches async
+        if (terms.length > 0) {
+            fetchBodyMatches(searchQuery, titleTagMatchIds);
+        }
+    }
+
+    // Fetch body matches from server
+    async function fetchBodyMatches(query, excludeIds) {
+        bodySearchController = new AbortController();
+
+        try {
+            const resp = await fetch(`/api/search?q=${encodeURIComponent(query)}`, {
+                signal: bodySearchController.signal
+            });
+            if (!resp.ok) return;
+
+            const notes = await resp.json();
+
+            // Filter to only body matches (not already shown) and matching tags
+            const bodyMatches = notes.filter(n => {
+                if (!n.Snippet || excludeIds.has(n.Identifier)) return false;
+                
+                // Apply tag filter
+                if (selectedTags.size > 0) {
+                    const noteTags = (n.Tags || []).map(t => t.toLowerCase());
+                    for (const selectedTag of selectedTags) {
+                        if (!noteTags.includes(selectedTag.toLowerCase())) {
+                            return false;
+                        }
+                    }
+                }
+                return true;
+            });
+
+            if (bodyMatches.length > 0) {
+                // Add divider
+                const divider = document.createElement('div');
+                divider.className = 'body-search-divider';
+                divider.textContent = `${bodyMatches.length} more in body text`;
+                notesList.appendChild(divider);
+
+                // Add body match cards
+                bodyMatches.forEach(note => {
+                    notesList.appendChild(createBodyResultCard(note));
+                });
+
+                // Update count
+                const totalVisible = notesList.querySelectorAll('.note-card:not(.hidden)').length;
+                updateCounts(totalVisible, true);
+            }
+        } catch (err) {
+            if (err.name !== 'AbortError') {
+                console.error('Body search failed:', err);
+            }
+        }
+    }
+
+    function updateCounts(count, includesBody) {
+        notesCount.textContent = `${count} note${count !== 1 ? 's' : ''}`;
+        emptyState.style.display = count === 0 ? 'block' : 'none';
+        notesList.style.display = count === 0 ? 'none' : 'flex';
+        clearSearchBtn.style.display = searchQuery ? 'flex' : 'none';
     }
 
     // Update tag button states based on visible notes
     function updateTagButtons() {
-        // Count tags from visible notes only
         const visibleTagCounts = new Map();
         noteCards.forEach(card => {
             if (!card.classList.contains('hidden')) {
@@ -117,21 +214,18 @@
                 });
             }
         });
-        
+
         tagButtons.forEach(btn => {
             const tag = btn.dataset.tag;
             const isActive = selectedTags.has(tag);
             const count = visibleTagCounts.get(tag) || 0;
-            
-            // Update count display
+
             const countSpan = btn.querySelector('.tag-count');
             if (countSpan) {
                 countSpan.textContent = count;
             }
-            
-            // Show tag if it's active (selected) or has visible notes
+
             const shouldShow = isActive || count > 0;
-            
             btn.classList.toggle('active', isActive);
             btn.classList.toggle('filtered-out', !shouldShow);
         });
@@ -139,16 +233,18 @@
 
     // Update active filters display
     function updateActiveFilters() {
+        clearTagsBtn.style.display = selectedTags.size > 0 ? 'block' : 'none';
+
         if (selectedTags.size === 0) {
             activeFilters.style.display = 'none';
             return;
         }
 
         activeFilters.style.display = 'flex';
-        filterChips.innerHTML = Array.from(selectedTags).map(tag => 
+        filterChips.innerHTML = Array.from(selectedTags).map(tag =>
             `<span class="filter-chip">
-                ${tag}
-                <span class="filter-chip-remove" data-tag="${tag}">✕</span>
+                ${escapeHtml(tag)}
+                <span class="filter-chip-remove" data-tag="${escapeHtml(tag)}">✕</span>
             </span>`
         ).join('');
     }
@@ -159,11 +255,6 @@
             selectedTags.delete(tag);
         } else {
             selectedTags.add(tag);
-        }
-        // Clear search when selecting a tag
-        if (searchQuery) {
-            searchQuery = '';
-            searchInput.value = '';
         }
         applyFilters();
     }
@@ -177,17 +268,28 @@
         };
     }
 
-    // Event listeners
-    const debouncedSearch = debounce(() => {
-        searchQuery = searchInput.value;
+    // Debounced filter
+    const debouncedFilter = debounce(() => {
         applyFilters();
-    }, 200);
+    }, 150);
 
-    searchInput.addEventListener('input', debouncedSearch);
+    // Event listeners
+    searchInput.addEventListener('input', (e) => {
+        searchQuery = e.target.value;
+        clearSearchBtn.style.display = searchQuery ? 'flex' : 'none';
+        debouncedFilter();
+    });
+
+    searchInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            searchInput.blur();
+        }
+    });
 
     clearSearchBtn.addEventListener('click', () => {
         searchQuery = '';
         searchInput.value = '';
+        clearSearchBtn.style.display = 'none';
         applyFilters();
         searchInput.focus();
     });
@@ -221,16 +323,9 @@
 
     // Keyboard shortcuts
     document.addEventListener('keydown', e => {
-        // Focus search on /
         if (e.key === '/' && document.activeElement !== searchInput) {
             e.preventDefault();
             searchInput.focus();
-        }
-        // Clear on Escape
-        if (e.key === 'Escape') {
-            if (document.activeElement === searchInput) {
-                searchInput.blur();
-            }
         }
     });
 
@@ -269,10 +364,12 @@
     const captureCancel = document.getElementById('capture-cancel');
     const captureSave = document.getElementById('capture-save');
     const captureTitle = document.getElementById('capture-title');
+    const captureTags = document.getElementById('capture-tags');
     const captureBody = document.getElementById('capture-body');
 
     function openCaptureModal() {
         captureTitle.value = '';
+        captureTags.value = '';
         captureBody.value = '';
         captureModal.style.display = 'flex';
         captureTitle.focus();
@@ -296,6 +393,7 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     title: title,
+                    tags: captureTags.value,
                     body: captureBody.value
                 })
             });

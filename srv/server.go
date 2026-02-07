@@ -71,8 +71,11 @@ type listData struct {
 }
 
 type noteData struct {
-	Note      *org.Note
-	Backlinks []*org.Note
+	Note        *org.Note
+	Content     string      // rendered HTML content (can be modified for publish)
+	Backlinks   []*org.Note
+	DisplayTags []string    // tags to display (filtered for publish)
+	Publish     bool        // true for published/static output
 }
 
 func (s *Server) HandleList(w http.ResponseWriter, r *http.Request) {
@@ -103,7 +106,7 @@ func (s *Server) HandleList(w http.ResponseWriter, r *http.Request) {
 
 	// Search if query specified
 	if query != "" {
-		notes = org.SearchNotes(notes, query)
+		notes = org.SearchNotes(notes, query, s.NotesDir)
 	}
 
 	notesJSON, _ := json.Marshal(notes)
@@ -174,8 +177,11 @@ func (s *Server) HandleView(w http.ResponseWriter, r *http.Request) {
 	}
 
 	data := noteData{
-		Note:      note,
-		Backlinks: s.findBacklinks(id),
+		Note:        note,
+		Content:     note.Content,
+		Backlinks:   s.findBacklinks(id),
+		DisplayTags: note.Tags, // show all tags in normal view
+		Publish:     false,
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := s.renderTemplate(w, "view.html", data); err != nil {
@@ -324,6 +330,48 @@ func (s *Server) HandleReload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+
+func (s *Server) HandlePublish(w http.ResponseWriter, r *http.Request) {
+	// Project root is two levels up from templates dir
+	projectRoot := filepath.Dir(filepath.Dir(s.TemplatesDir))
+
+	// Run the publish command to build the binary
+	cmd := exec.Command("make", "publish")
+	cmd.Dir = projectRoot
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		slog.Error("publish failed", "error", err, "output", string(output))
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(500)
+		json.NewEncoder(w).Encode(map[string]string{
+			"error":  err.Error(),
+			"output": string(output),
+		})
+		return
+	}
+
+	// Run publish-notes binary
+	publishCmd := exec.Command("./publish-notes", "-notes", s.NotesDir, "-out", "./published")
+	publishCmd.Dir = projectRoot
+	publishOutput, err := publishCmd.CombinedOutput()
+	if err != nil {
+		slog.Error("publish-notes failed", "error", err, "output", string(publishOutput))
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(500)
+		json.NewEncoder(w).Encode(map[string]string{
+			"error":  err.Error(),
+			"output": string(publishOutput),
+		})
+		return
+	}
+
+	slog.Info("publish completed", "output", string(publishOutput))
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]string{
+		"status": "ok",
+		"output": string(publishOutput),
+	})
 }
 
 func (s *Server) HandleNew(w http.ResponseWriter, r *http.Request) {
@@ -727,7 +775,7 @@ func (s *Server) HandleAPISearch(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if query != "" {
-		notes = org.SearchNotes(notes, query)
+		notes = org.SearchNotes(notes, query, s.NotesDir)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -745,6 +793,43 @@ type TodoGroup struct {
 	NoteID    string
 	NoteTitle string
 	Items     []org.TodoItem
+}
+
+// HandlePublishPage displays the publish page
+func (s *Server) HandlePublishPage(w http.ResponseWriter, r *http.Request) {
+	// Count published and prepublished notes
+	var publishedCount, prepublishCount int
+	for _, note := range s.notes {
+		hasPublish := false
+		hasPrepublish := false
+		for _, tag := range note.Tags {
+			if tag == "publish" {
+				hasPublish = true
+			}
+			if tag == "prepublish" {
+				hasPrepublish = true
+			}
+		}
+		if hasPublish && !hasPrepublish {
+			publishedCount++
+		} else if hasPrepublish {
+			prepublishCount++
+		}
+	}
+
+	data := struct {
+		PublishedCount  int
+		PrepublishCount int
+	}{
+		PublishedCount:  publishedCount,
+		PrepublishCount: prepublishCount,
+	}
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if err := s.renderTemplate(w, "publish.html", data); err != nil {
+		slog.Warn("render template", "error", err)
+		http.Error(w, "Internal error", 500)
+	}
 }
 
 // HandleTodos displays the aggregated TODO list view
@@ -1765,6 +1850,7 @@ func (s *Server) Serve(addr string) error {
 	mux.HandleFunc("POST /quick-capture", s.HandleQuickCapture)
 	mux.HandleFunc("GET /capture", s.HandleCapturePage)
 	mux.HandleFunc("GET /todos", s.HandleTodos)
+	mux.HandleFunc("GET /publish", s.HandlePublishPage)
 	mux.HandleFunc("GET /share", s.HandleShare)
 	mux.HandleFunc("POST /share", s.HandleShare)
 	mux.HandleFunc("GET /note/{id}", s.HandleView)
@@ -1774,6 +1860,7 @@ func (s *Server) Serve(addr string) error {
 	mux.HandleFunc("GET /api/note/{id}/version/{timestamp}", s.HandleGetVersion)
 	mux.HandleFunc("POST /api/note/{id}/restore/{timestamp}", s.HandleRestoreVersion)
 	mux.HandleFunc("POST /reload", s.HandleReload)
+	mux.HandleFunc("POST /api/publish", s.HandlePublish)
 	mux.HandleFunc("GET /api/search", s.HandleAPISearch)
 	mux.HandleFunc("GET /api/tags", s.HandleAPITags)
 	mux.HandleFunc("GET /api/todos", s.HandleAPITodos)

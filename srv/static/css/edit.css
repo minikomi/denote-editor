@@ -156,6 +156,8 @@ html, body {
     border-bottom: 1px solid #e6e6e0;
     background: #f5f3e8;
     flex-shrink: 0;
+    max-width: 680px;
+    margin: 0 auto;
 }
 
 .meta-title {
@@ -294,6 +296,8 @@ html, body {
     display: flex;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
+    max-width: 680px;
+    margin: 0 auto;
 }
 
 .editor-gutter {

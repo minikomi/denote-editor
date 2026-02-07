@@ -22,6 +22,18 @@ var (
 	outputDir = flag.String("out", "./published", "Output directory")
 )
 
+// templateDir returns the path to srv/templates
+func templateDir() string {
+	_, thisFile, _, _ := runtime.Caller(0)
+	return filepath.Join(filepath.Dir(thisFile), "..", "..", "srv", "templates")
+}
+
+// staticDir returns the path to srv/static
+func staticDir() string {
+	_, thisFile, _, _ := runtime.Caller(0)
+	return filepath.Join(filepath.Dir(thisFile), "..", "..", "srv", "static")
+}
+
 func main() {
 	flag.Parse()
 
@@ -119,10 +131,7 @@ func filterPrepublish(notes []*org.Note) []*org.Note {
 }
 
 func copyStaticAssets(outDir string) error {
-	// Get path to srv/static relative to this source file
-	_, thisFile, _, _ := runtime.Caller(0)
-	srvDir := filepath.Join(filepath.Dir(thisFile), "..", "..", "srv")
-	staticDir := filepath.Join(srvDir, "static")
+	srcDir := staticDir()
 
 	// Create output static directories
 	outStaticDir := filepath.Join(outDir, "static")
@@ -134,25 +143,33 @@ func copyStaticAssets(outDir string) error {
 	}
 
 	// Copy view.css (used for article pages)
-	if err := copyFile(filepath.Join(staticDir, "css", "view.css"), filepath.Join(outStaticDir, "css", "view.css")); err != nil {
+	if err := copyFile(filepath.Join(srcDir, "css", "view.css"), filepath.Join(outStaticDir, "css", "view.css")); err != nil {
 		return fmt.Errorf("copy view.css: %w", err)
 	}
 
 	// Copy index.css (used for index page)
-	if err := copyFile(filepath.Join(staticDir, "css", "index.css"), filepath.Join(outStaticDir, "css", "index.css")); err != nil {
+	if err := copyFile(filepath.Join(srcDir, "css", "index.css"), filepath.Join(outStaticDir, "css", "index.css")); err != nil {
 		return fmt.Errorf("copy index.css: %w", err)
 	}
 
 	// Copy view-shared.js (presentational JS, no API calls - same file used by main app)
-	if err := copyFile(filepath.Join(staticDir, "js", "view-shared.js"), filepath.Join(outStaticDir, "js", "view-shared.js")); err != nil {
+	if err := copyFile(filepath.Join(srcDir, "js", "view-shared.js"), filepath.Join(outStaticDir, "js", "view-shared.js")); err != nil {
 		return fmt.Errorf("copy view-shared.js: %w", err)
 	}
 
 	return nil
 }
 
+// Template functions shared with the main app
+var funcMap = template.FuncMap{
+	"safeHTML": func(s string) template.HTML { return template.HTML(s) },
+	"join":     strings.Join,
+	"lower":    strings.ToLower,
+}
+
 func generateIndex(notes []*org.Note, outDir string) error {
-	tmpl := template.Must(template.New("index").Parse(indexTemplate))
+	// Use the same template base as view, but with index content
+	tmpl := template.Must(template.New("index").Funcs(funcMap).Parse(indexTemplate))
 
 	f, err := os.Create(filepath.Join(outDir, "index.html"))
 	if err != nil {
@@ -207,9 +224,14 @@ func generateNotePage(note *org.Note, allNotes []*org.Note, publishableIDs map[s
 		}
 	}
 
-	tmpl := template.Must(template.New("note").Funcs(template.FuncMap{
-		"safeHTML": func(s string) template.HTML { return template.HTML(s) },
-	}).Parse(noteTemplate))
+	// Load and parse the shared view template with publish base
+	basePath := filepath.Join(templateDir(), "publish-base.html")
+	viewPath := filepath.Join(templateDir(), "view.html")
+
+	tmpl, err := template.New("publish-base.html").Funcs(funcMap).ParseFiles(basePath, viewPath)
+	if err != nil {
+		return fmt.Errorf("parse templates: %w", err)
+	}
 
 	// Create note directory
 	noteDir := filepath.Join(outDir, "note", note.Identifier)
@@ -228,6 +250,7 @@ func generateNotePage(note *org.Note, allNotes []*org.Note, publishableIDs map[s
 		"Content":     filteredContent,
 		"Backlinks":   backlinks,
 		"DisplayTags": displayTags,
+		"Publish":     true,
 	})
 }
 
@@ -243,7 +266,8 @@ func filterDenoteLinks(content string, publishableIDs map[string]bool) string {
 		text := submatches[2]
 
 		if publishableIDs[id] {
-			return match // Keep the link
+			// Rewrite link with trailing slash for static site
+			return fmt.Sprintf(`<a href="/note/%s/">%s</a>`, id, text)
 		}
 		return text // Just the text, no link
 	})
@@ -344,6 +368,30 @@ func copyImages(notesDir, outDir string, notes []*org.Note) error {
 		}
 	}
 
+	// Also copy attachments (/.attach/XX/UUID/filename)
+	attachRe := regexp.MustCompile(`/.attach/([^"]+)`)
+	orgDir := filepath.Dir(notesDir) // attachments are in ~/org/.attach, notes are in ~/org/notes
+
+	for _, note := range notes {
+		matches := attachRe.FindAllStringSubmatch(note.Content, -1)
+		for _, m := range matches {
+			if len(m) > 1 && !copied[".attach/"+m[1]] {
+				src := filepath.Join(orgDir, ".attach", m[1])
+				dst := filepath.Join(outDir, ".attach", m[1])
+				// Create parent directory
+				if err := os.MkdirAll(filepath.Dir(dst), 0755); err != nil {
+					fmt.Printf("Warning: could not create dir for attachment %s: %v\n", m[1], err)
+					continue
+				}
+				if err := copyFile(src, dst); err != nil {
+					fmt.Printf("Warning: could not copy attachment %s: %v\n", m[1], err)
+				} else {
+					copied[".attach/"+m[1]] = true
+				}
+			}
+		}
+	}
+
 	return nil
 }
 
@@ -364,8 +412,7 @@ func copyFile(src, dst string) error {
 	return err
 }
 
-// Templates - reuse the same CSS classes as the main app
-
+// Index template - kept inline since it's specific to the publish site
 const indexTemplate = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -403,69 +450,6 @@ const indexTemplate = `<!DOCTYPE html>
             {{end}}
         </div>
     </div>
-</body>
-</html>
-`
-
-const noteTemplate = `<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{.Note.Title}}</title>
-    <link href="https://iosevka-webfonts.github.io/iosevka-ss14/iosevka-ss14.css" rel="stylesheet">
-    <link rel="stylesheet" href="/static/css/view.css">
-    <style>
-        /* Hide interactive elements not needed for static site */
-        .zen-edit { display: none !important; }
-        .org-todo, .org-done, .org-waiting, .org-next { pointer-events: none; }
-    </style>
-</head>
-<body>
-    <div class="zen-view">
-        <header class="zen-header">
-            <a href="/" class="zen-back">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M19 12H5M12 19l-7-7 7-7"/>
-                </svg>
-            </a>
-            <div class="zen-status"></div>
-            <button type="button" class="zen-cycle-btn" id="cycle-btn" title="Cycle heading visibility">▾</button>
-        </header>
-
-        <main class="zen-main">
-            <article class="zen-content zen-article">
-                <h1 class="zen-view-title">{{.Note.Title}}</h1>
-                <div class="zen-view-meta">
-                    <span class="zen-view-date">{{.Note.DateStr}}</span>
-                    {{range .DisplayTags}}
-                    <span class="zen-tag">{{.}}</span>
-                    {{end}}
-                </div>
-                <div class="zen-view-body">
-                    {{.Content | safeHTML}}
-                </div>
-                {{if .Backlinks}}
-                <div class="zen-backlinks">
-                    <h2 class="zen-backlinks-title">Linked from</h2>
-                    <ul class="zen-backlinks-list">
-                        {{range .Backlinks}}
-                        <li><a href="/note/{{.Identifier}}/">{{.Title}}</a></li>
-                        {{end}}
-                    </ul>
-                </div>
-                {{end}}
-            </article>
-        </main>
-    </div>
-
-    <!-- Image Modal -->
-    <div class="image-modal" id="image-modal">
-        <button class="image-modal-close" id="image-modal-close">✕</button>
-        <img id="image-modal-img" src="" alt="">
-    </div>
-
-    <script src="/static/js/view-shared.js"></script>
 </body>
 </html>
 `
