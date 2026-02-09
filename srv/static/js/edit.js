@@ -703,6 +703,41 @@
             }
         });
         
+        // Find begin/end block pairs for background styling
+        // Map line index -> { type: 'src'|'example'|'user'|'assistant'|'tool'|'export', position: 'begin'|'end'|'inner' }
+        const blockLines = new Map();
+        const blockStack = [];
+        for (let j = 0; j < lines.length; j++) {
+            const lower = lines[j].toLowerCase().trim();
+            // Check for begin blocks
+            const beginMatch = lower.match(/^#\+begin_(src|example|user|assistant|tool|export)/);
+            if (beginMatch) {
+                const blockType = beginMatch[1];
+                blockStack.push({ type: blockType, start: j });
+                blockLines.set(j, { type: blockType, position: 'begin' });
+                continue;
+            }
+            // Check for end blocks
+            const endMatch = lower.match(/^#\+end_(src|example|user|assistant|tool|export)/);
+            if (endMatch && blockStack.length > 0) {
+                const blockType = endMatch[1];
+                // Find matching begin
+                for (let k = blockStack.length - 1; k >= 0; k--) {
+                    if (blockStack[k].type === blockType) {
+                        blockLines.set(j, { type: blockType, position: 'end' });
+                        blockStack.splice(k, 1);
+                        break;
+                    }
+                }
+                continue;
+            }
+            // Mark inner lines of current block
+            if (blockStack.length > 0) {
+                const currentBlock = blockStack[blockStack.length - 1];
+                blockLines.set(j, { type: currentBlock.type, position: 'inner' });
+            }
+        }
+        
         while (i < lines.length) {
             const lineText = lines[i];
             const div = document.createElement('div');
@@ -747,6 +782,12 @@
             // Mark movable blocks
             if (isMovable) {
                 div.classList.add('movable');
+            }
+            
+            // Apply block background styling
+            const blockInfo = blockLines.get(i);
+            if (blockInfo) {
+                div.classList.add('org-block', `org-block-${blockInfo.type}`, `org-block-${blockInfo.position}`);
             }
             
             // Add text content, rendering links specially

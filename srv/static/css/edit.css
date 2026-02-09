@@ -1143,3 +1143,64 @@ html, body {
 .editor-wrapper {
     padding-bottom: 70px;
 }
+
+/* Org-mode block backgrounds */
+.org-block {
+    margin-left: -16px;
+    margin-right: -16px;
+    padding-left: 16px;
+    padding-right: 16px;
+}
+
+/* Source/example blocks - code-like */
+.org-block-src,
+.org-block-example {
+    background: rgba(40, 60, 80, 0.06);
+}
+
+.org-block-src.org-block-begin,
+.org-block-src.org-block-end,
+.org-block-example.org-block-begin,
+.org-block-example.org-block-end {
+    color: #708090;
+}
+
+/* User blocks - warm purple tint */
+.org-block-user {
+    background: rgba(140, 100, 180, 0.08);
+}
+
+.org-block-user.org-block-begin,
+.org-block-user.org-block-end {
+    color: #9070b0;
+}
+
+/* Assistant blocks - cool teal tint */
+.org-block-assistant {
+    background: rgba(60, 160, 170, 0.08);
+}
+
+.org-block-assistant.org-block-begin,
+.org-block-assistant.org-block-end {
+    color: #4098a8;
+}
+
+/* Tool blocks - neutral gray */
+.org-block-tool {
+    background: rgba(100, 100, 110, 0.06);
+}
+
+.org-block-tool.org-block-begin,
+.org-block-tool.org-block-end {
+    color: #808088;
+}
+
+/* Export blocks - subtle warm */
+.org-block-export {
+    background: rgba(180, 140, 80, 0.06);
+}
+
+.org-block-export.org-block-begin,
+.org-block-export.org-block-end {
+    color: #a08050;
+}
