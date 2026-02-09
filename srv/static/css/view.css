@@ -6,7 +6,7 @@ html, body {
     margin: 0;
     padding: 0;
     min-height: 100%;
-    background: #f5f3e8;
+    background: #f9f7f2;
 }
 
 .zen-view {
@@ -21,8 +21,8 @@ html, body {
     display: flex;
     align-items: center;
     padding: 10px 16px;
-    background: #f5f3e8;
-    border-bottom: 1px solid #e6e6e0;
+    background: #f9f7f2;
+    border-bottom: 1px solid #e8e4da;
     z-index: 100;
     gap: 16px;
 }
@@ -98,17 +98,13 @@ html, body {
 }
 
 .zen-view-title {
-    font-family: 'Iosevka SS14 Web', Georgia, serif;
-    font-size: 28px;
-    font-weight: 400;
-    line-height: 1.2;
-    letter-spacing: 0.01em;
+    font-family: 'Charter', Georgia, serif;
+    font-size: 34px;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
     margin-bottom: 16px;
-    color: #222;
-    text-decoration: underline;
-    text-decoration-color: rgba(139, 115, 85, 0.35);
-    text-decoration-thickness: 1.5px;
-    text-underline-offset: 4px;
+    color: #2a2520;
 }
 
 .zen-view-meta {
@@ -206,15 +202,19 @@ html, body {
 }
 
 .zen-view-body a {
-    color: #4a3f2e;
+    color: #486878;
     text-decoration: underline;
-    text-decoration-color: rgba(139, 115, 85, 0.5);
+    text-decoration-color: rgba(72, 104, 120, 0.35);
     text-underline-offset: 2px;
+    background: rgba(72, 104, 120, 0.06);
+    padding: 0 2px;
+    border-radius: 2px;
 }
 
 .zen-view-body a:hover {
-    color: #2a2518;
-    text-decoration-color: rgba(139, 115, 85, 0.9);
+    color: #385868;
+    text-decoration-color: rgba(72, 104, 120, 0.7);
+    background: rgba(72, 104, 120, 0.12);
 }
 
 /* Folding sections */
@@ -242,7 +242,7 @@ html, body {
 
 .org-fold-summary::after {
     content: '▾';
-    font-size: 0.75em;
+    font-size: 0.9em;
     color: #9a8a7a;
     flex-shrink: 0;
     transition: transform 0.15s ease;
@@ -978,13 +978,13 @@ html.modal-open body {
 }
 
 .llm-user {
-    background: rgba(139, 115, 85, 0.08);
-    border-left-color: #8b7355;
+    background: rgba(99, 140, 190, 0.08);
+    border-left-color: #5a8ac0;
 }
 
 .llm-assistant {
-    background: rgba(76, 130, 76, 0.08);
-    border-left-color: #5a8a5a;
+    background: rgba(72, 160, 120, 0.08);
+    border-left-color: #40a078;
 }
 
 .llm-role {
@@ -998,11 +998,11 @@ html.modal-open body {
 }
 
 .llm-user .llm-role {
-    color: #8b7355;
+    color: #5a8ac0;
 }
 
 .llm-assistant .llm-role {
-    color: #5a8a5a;
+    color: #40a078;
 }
 
 .llm-content {
@@ -1018,8 +1018,8 @@ html.modal-open body {
 .llm-tool {
     margin: 0;
     border: none;
-    border-left: 3px solid #6c757d;
-    background: rgba(108, 117, 125, 0.05);
+    border-left: 3px solid #9080b0;
+    background: rgba(144, 128, 176, 0.08);
 }
 
 .llm-tool-summary {
@@ -1052,7 +1052,7 @@ html.modal-open body {
 
 .llm-tool-name {
     font-weight: 600;
-    color: #6c757d;
+    color: #8070a8;
 }
 
 .llm-tool-args {
