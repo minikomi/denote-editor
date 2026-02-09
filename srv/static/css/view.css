@@ -207,18 +207,14 @@ html, body {
 
 .zen-view-body a {
     color: #4a3f2e;
-    text-decoration: none;
-    border-bottom: 1px dashed #8b7355;
-    font-weight: 500;
-    background: rgba(139, 115, 85, 0.06);
-    padding: 0 2px;
-    border-radius: 2px;
+    text-decoration: underline;
+    text-decoration-color: rgba(139, 115, 85, 0.5);
+    text-underline-offset: 2px;
 }
 
 .zen-view-body a:hover {
-    color: #4a3f2e;
-    border-bottom-style: solid;
-    background: rgba(139, 115, 85, 0.12);
+    color: #2a2518;
+    text-decoration-color: rgba(139, 115, 85, 0.9);
 }
 
 /* Folding sections */
@@ -987,8 +983,8 @@ html.modal-open body {
 }
 
 .llm-assistant {
-    background: rgba(74, 144, 226, 0.08);
-    border-left-color: #4a90e2;
+    background: rgba(76, 130, 76, 0.08);
+    border-left-color: #5a8a5a;
 }
 
 .llm-role {
@@ -1006,7 +1002,7 @@ html.modal-open body {
 }
 
 .llm-assistant .llm-role {
-    color: #4a90e2;
+    color: #5a8a5a;
 }
 
 .llm-content {
