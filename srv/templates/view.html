@@ -2,9 +2,10 @@
 
 {{define "head"}}
 <link href="https://iosevka-webfonts.github.io/iosevka-ss14/iosevka-ss14.css" rel="stylesheet">
-<link rel="stylesheet" href="/static/css/view.css?v=27">
+<link rel="stylesheet" href="/static/css/view.css?v=29">
 <link rel="stylesheet" href="/static/css/hljs-modus-operandi.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/lisp.min.js"></script>
 {{if .Publish}}
 <style>
     /* Hide interactive elements for published pages */
@@ -71,9 +72,12 @@
     </div>
 </div>
 
-<script src="/static/js/view-shared.js?v=11"></script>
+<script src="/static/js/view-shared.js?v=16"></script>
 {{if not .Publish}}
 <script src="/static/js/view.js?v=5"></script>
 {{end}}
-<script>hljs.highlightAll();</script>
+<script>
+  hljs.registerAliases('emacs-lisp', { languageName: 'lisp' });
+  hljs.highlightAll();
+</script>
 {{end}}

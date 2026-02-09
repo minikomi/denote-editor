@@ -218,6 +218,9 @@ Location: `srv/org/parser.go`
 | Tables | `\| col1 \| col2 \|` | `<table>` with headers |
 | Properties | `:PROPERTIES:` drawer | Collapsible badges |
 | HTML export | `#+begin_export html` | Raw HTML passthrough |
+| LLM User | `#+begin_user`...`#+end_user` | `<div class="llm-user">` styled block |
+| LLM Assistant | `#+begin_assistant`...`#+end_assistant` | `<div class="llm-assistant">` styled block |
+| LLM Tool | `#+begin_tool name args`...`#+end_tool` | Collapsible `<details>` with tool output |
 
 ### Emphasis Boundary Rules
 

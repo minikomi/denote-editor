@@ -765,12 +765,6 @@
                 img.onload = () => updateGutter();
                 imgContainer.appendChild(img);
                 
-                const deleteBtn = document.createElement('button');
-                deleteBtn.className = 'image-delete';
-                deleteBtn.innerHTML = '✕';
-                deleteBtn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); deleteLine(i); };
-                imgContainer.appendChild(deleteBtn);
-                
                 div.appendChild(imgContainer);
             }
             

@@ -649,6 +649,114 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 			continue
 		}
 
+		// Handle LLM conversation blocks: user, assistant, tool
+		if strings.HasPrefix(strings.ToLower(trimmed), "#+begin_user") {
+			closeAllLists()
+			collectingHeadingProps = false
+			// Extract optional title from #+begin_user :title "Custom Name"
+			roleTitle := "User"
+			if idx := strings.Index(trimmed, ":title"); idx > 0 {
+				rest := strings.TrimSpace(trimmed[idx+6:])
+				if len(rest) > 0 {
+					// Handle quoted or unquoted title
+					if rest[0] == '"' {
+						if endIdx := strings.Index(rest[1:], "\""); endIdx > 0 {
+							roleTitle = rest[1:endIdx+1]
+						}
+					} else {
+						roleTitle = strings.Fields(rest)[0]
+					}
+				}
+			}
+			var content []string
+			for i++; i < len(lines); i++ {
+				if strings.HasPrefix(strings.ToLower(strings.TrimSpace(lines[i])), "#+end_user") {
+					break
+				}
+				content = append(content, lines[i])
+			}
+			sb.WriteString(`<div class="llm-message llm-user"><div class="llm-role">`)
+			sb.WriteString(html.EscapeString(roleTitle))
+			sb.WriteString(`</div><div class="llm-content">`)
+			sb.WriteString(formatInline(strings.Join(content, "\n")))
+			sb.WriteString("</div></div>\n")
+			continue
+		}
+
+		if strings.HasPrefix(strings.ToLower(trimmed), "#+begin_assistant") {
+			closeAllLists()
+			collectingHeadingProps = false
+			// Extract optional title from #+begin_assistant :title "Custom Name"
+			roleTitle := "Assistant"
+			if idx := strings.Index(trimmed, ":title"); idx > 0 {
+				rest := strings.TrimSpace(trimmed[idx+6:])
+				if len(rest) > 0 {
+					// Handle quoted or unquoted title
+					if rest[0] == '"' {
+						if endIdx := strings.Index(rest[1:], "\""); endIdx > 0 {
+							roleTitle = rest[1:endIdx+1]
+						}
+					} else {
+						roleTitle = strings.Fields(rest)[0]
+					}
+				}
+			}
+			var content []string
+			for i++; i < len(lines); i++ {
+				if strings.HasPrefix(strings.ToLower(strings.TrimSpace(lines[i])), "#+end_assistant") {
+					break
+				}
+				content = append(content, lines[i])
+			}
+			sb.WriteString(`<div class="llm-message llm-assistant"><div class="llm-role">`)
+			sb.WriteString(html.EscapeString(roleTitle))
+			sb.WriteString(`</div><div class="llm-content">`)
+			sb.WriteString(formatInline(strings.Join(content, "\n")))
+			sb.WriteString("</div></div>\n")
+			continue
+		}
+
+		if strings.HasPrefix(strings.ToLower(trimmed), "#+begin_tool") {
+			closeAllLists()
+			collectingHeadingProps = false
+			// Extract tool name from #+begin_tool TOOLNAME args...
+			toolName := ""
+			toolArgs := ""
+			if len(trimmed) > 12 { // len("#+begin_tool") = 12
+				rest := strings.TrimSpace(trimmed[12:])
+				if idx := strings.Index(rest, " "); idx > 0 {
+					toolName = rest[:idx]
+					toolArgs = strings.TrimSpace(rest[idx+1:])
+				} else {
+					toolName = rest
+				}
+			}
+			var content []string
+			for i++; i < len(lines); i++ {
+				if strings.HasPrefix(strings.ToLower(strings.TrimSpace(lines[i])), "#+end_tool") {
+					break
+				}
+				content = append(content, lines[i])
+			}
+			sb.WriteString(`<details class="llm-tool"><summary class="llm-tool-summary">`)
+			if toolName != "" {
+				sb.WriteString(`<span class="llm-tool-name">`)
+				sb.WriteString(html.EscapeString(toolName))
+				sb.WriteString(`</span>`)
+				if toolArgs != "" {
+					sb.WriteString(`<span class="llm-tool-args">`)
+					sb.WriteString(html.EscapeString(toolArgs))
+					sb.WriteString(`</span>`)
+				}
+			} else {
+				sb.WriteString("Tool")
+			}
+			sb.WriteString(`</summary><div class="llm-tool-content"><pre>`)
+			sb.WriteString(html.EscapeString(strings.Join(content, "\n")))
+			sb.WriteString("</pre></div></details>\n")
+			continue
+		}
+
 		// Handle code blocks
 		if strings.HasPrefix(strings.ToLower(trimmed), "#+begin_src") ||
 			strings.HasPrefix(strings.ToLower(trimmed), "#+begin_example") {

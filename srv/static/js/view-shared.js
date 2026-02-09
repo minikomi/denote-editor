@@ -17,6 +17,7 @@
     let currentImages = [];
     let currentIndex = 0;
     let activeImgIndex = 0; // Which of the two img elements is active
+    let savedScrollY = 0;
     
     // Group consecutive images into grids
     function groupConsecutiveImages(container) {
@@ -151,13 +152,27 @@
             modalImgs[0].src = img.src;
             modalImgs[0].classList.add('active');
             modal.classList.add('open');
+            lockScroll();
             updateNav();
         });
     });
     
+    function lockScroll() {
+        savedScrollY = window.scrollY;
+        document.documentElement.classList.add('modal-open');
+        document.documentElement.style.top = `-${savedScrollY}px`;
+    }
+    
+    function unlockScroll() {
+        document.documentElement.classList.remove('modal-open');
+        document.documentElement.style.top = '';
+        window.scrollTo(0, savedScrollY);
+    }
+    
     // Close modal
     function closeModal() {
         modal.classList.remove('open');
+        unlockScroll();
         modalImgs.forEach(m => {
             m.src = '';
             m.classList.remove('active', 'slide-left', 'slide-right');
@@ -188,18 +203,29 @@
     
     // Swipe support
     let touchStartX = 0;
-    let touchEndX = 0;
+    let touchStartY = 0;
     
     modal.addEventListener('touchstart', (e) => {
         touchStartX = e.changedTouches[0].screenX;
-    }, { passive: true });
+        touchStartY = e.changedTouches[0].screenY;
+    }, { passive: false });
+    
+    modal.addEventListener('touchmove', (e) => {
+        // Only block single-finger moves (scrolling), allow multi-touch (pinch zoom)
+        if (e.touches.length === 1) {
+            e.preventDefault();
+        }
+    }, { passive: false });
     
     modal.addEventListener('touchend', (e) => {
-        touchEndX = e.changedTouches[0].screenX;
-        const diff = touchStartX - touchEndX;
+        const touchEndX = e.changedTouches[0].screenX;
+        const touchEndY = e.changedTouches[0].screenY;
+        const diffX = touchStartX - touchEndX;
+        const diffY = touchStartY - touchEndY;
         
-        if (Math.abs(diff) > 50) { // Min swipe distance
-            if (diff > 0) {
+        // Horizontal swipe for navigation
+        if (Math.abs(diffX) > 50 && Math.abs(diffX) > Math.abs(diffY)) {
+            if (diffX > 0) {
                 showNext(); // Swipe left = next
             } else {
                 showPrev(); // Swipe right = prev

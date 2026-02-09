@@ -168,16 +168,25 @@ func (s *Server) findBacklinks(targetID string) []*org.Note {
 func (s *Server) HandleView(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 
-	var note *org.Note
+	// Find note path from cache
+	var notePath string
 	for _, n := range s.notes {
 		if n.Identifier == id {
-			note = n
+			notePath = n.Path
 			break
 		}
 	}
 
-	if note == nil {
+	if notePath == "" {
 		http.NotFound(w, r)
+		return
+	}
+
+	// Re-parse file to get fresh content
+	note, err := org.ParseFile(notePath)
+	if err != nil {
+		slog.Warn("parse file", "path", notePath, "error", err)
+		http.Error(w, "Error reading note", 500)
 		return
 	}
 
