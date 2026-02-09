@@ -366,7 +366,7 @@ func (s *Server) HandlePublish(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Run publish-notes binary
-	publishCmd := exec.Command("./publish-notes", "-notes", s.NotesDir, "-out", "./published")
+	publishCmd := exec.Command("./publish-notes", "-notes", s.NotesDir, "-out", "/home/exedev/published")
 	publishCmd.Dir = projectRoot
 	publishOutput, err := publishCmd.CombinedOutput()
 	if err != nil {

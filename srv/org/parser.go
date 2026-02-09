@@ -572,6 +572,11 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 	
 	// Track heading levels for folding with <details>
 	var headingStack []int // stack of heading levels (1-6)
+	
+	// Local formatInline that captures currentOrgID for attachment resolution
+	formatInline := func(text string) string {
+		return formatInlineWithOrgID(text, currentOrgID)
+	}
 
 	closeListsToLevel := func(targetIndent int) {
 		for len(listStack) > 0 && listStack[len(listStack)-1] >= targetIndent {
@@ -739,18 +744,21 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 				content = append(content, lines[i])
 			}
 			sb.WriteString(`<details class="llm-tool"><summary class="llm-tool-summary">`)
+			sb.WriteString(`<span class="llm-tool-role">Tool Call</span>`)
+			sb.WriteString(`<span class="llm-tool-call-line">`)
 			if toolName != "" {
 				sb.WriteString(`<span class="llm-tool-name">`)
 				sb.WriteString(html.EscapeString(toolName))
 				sb.WriteString(`</span>`)
 				if toolArgs != "" {
+					sb.WriteString(` `)
 					sb.WriteString(`<span class="llm-tool-args">`)
 					sb.WriteString(html.EscapeString(toolArgs))
 					sb.WriteString(`</span>`)
 				}
-			} else {
-				sb.WriteString("Tool")
 			}
+			sb.WriteString(`<span class="llm-tool-arrow">▸</span>`)
+			sb.WriteString(`</span>`)
 			sb.WriteString(`</summary><div class="llm-tool-content"><pre>`)
 			sb.WriteString(html.EscapeString(strings.Join(content, "\n")))
 			sb.WriteString("</pre></div></details>\n")
@@ -1232,22 +1240,24 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 		headingStack = headingStack[:len(headingStack)-1]
 	}
 
-	result := sb.String()
-	
-	// Resolve attachment paths using the last seen org ID
-	// Org-mode stores attachments in .attach/XX/UUID-without-XX-prefix/filename
-	if currentOrgID != "" && len(currentOrgID) > 2 {
-		idPrefix := currentOrgID[:2]
-		idRest := currentOrgID[2:] // UUID without the first 2 chars
-		attachBase := fmt.Sprintf("/.attach/%s/%s/", idPrefix, idRest)
-		result = strings.ReplaceAll(result, `src="ATTACHMENT:`, `src="`+attachBase)
-		result = strings.ReplaceAll(result, `href="ATTACHMENT:`, `href="`+attachBase)
-	}
-	
-	return result
+	// Note: Attachment paths are now resolved inline by formatInline using currentOrgID
+	// at the time each link is processed, so no global replacement needed.
+	return sb.String()
 }
 
-func formatInline(text string) string {
+// resolveAttachmentPath converts an attachment filename to a full path
+// using the org ID. Returns empty string if orgID is invalid.
+func resolveAttachmentPath(filePath, orgID string) string {
+	if orgID == "" || len(orgID) < 3 {
+		// Fallback: return with ATTACHMENT: prefix for later resolution
+		return "ATTACHMENT:" + filePath
+	}
+	idPrefix := orgID[:2]
+	idRest := orgID[2:]
+	return fmt.Sprintf("/.attach/%s/%s/%s", idPrefix, idRest, filePath)
+}
+
+func formatInlineWithOrgID(text string, orgID string) string {
 	// First, extract and replace org links with placeholders
 	type linkInfo struct {
 		original string
@@ -1310,18 +1320,20 @@ func formatInline(text string) string {
 			}
 			htmlOut = `<a href="/note/` + html.EscapeString(noteId) + `" class="org-link-internal">` + html.EscapeString(label) + `</a>`
 		} else if strings.HasPrefix(url, "attachment:") {
-			// Handle attachment links - these need special path resolution
+			// Handle attachment links - resolve path immediately using current org ID
 			filePath := strings.TrimPrefix(url, "attachment:")
+			resolvedPath := html.EscapeString(resolveAttachmentPath(filePath, orgID))
+			escapedName := html.EscapeString(filepath.Base(filePath))
 			if isImage(filePath) {
-				htmlOut = `<img src="ATTACHMENT:` + html.EscapeString(filePath) + `" alt="` + html.EscapeString(filepath.Base(filePath)) + `" class="org-image org-attachment">`
+				htmlOut = `<img src="` + resolvedPath + `" alt="` + escapedName + `" class="org-image org-attachment">`
 			} else if isVideo(filePath) {
-				htmlOut = `<video src="ATTACHMENT:` + html.EscapeString(filePath) + `" controls class="org-video org-attachment"></video>`
+				htmlOut = `<video src="` + resolvedPath + `" controls class="org-video org-attachment"></video>`
 			} else if isAudio(filePath) {
-				htmlOut = `<audio src="ATTACHMENT:` + html.EscapeString(filePath) + `" controls class="org-audio org-attachment"></audio>`
+				htmlOut = `<audio src="` + resolvedPath + `" controls class="org-audio org-attachment"></audio>`
 			} else if isPDF(filePath) {
-				htmlOut = `<div class="org-pdf-preview org-attachment"><iframe src="ATTACHMENT:` + html.EscapeString(filePath) + `" class="org-pdf-frame"></iframe><a href="ATTACHMENT:` + html.EscapeString(filePath) + `" class="org-pdf-link" target="_blank">` + html.EscapeString(filepath.Base(filePath)) + `</a></div>`
+				htmlOut = `<div class="org-pdf-preview org-attachment"><iframe src="` + resolvedPath + `" class="org-pdf-frame"></iframe><a href="` + resolvedPath + `" class="org-pdf-link" target="_blank">` + escapedName + `</a></div>`
 			} else {
-				htmlOut = `<a href="ATTACHMENT:` + html.EscapeString(filePath) + `" class="org-attachment">` + html.EscapeString(filepath.Base(filePath)) + `</a>`
+				htmlOut = `<a href="` + resolvedPath + `" class="org-attachment">` + escapedName + `</a>`
 			}
 		}
 		
@@ -1341,18 +1353,20 @@ func formatInline(text string) string {
 	text = attachmentRe.ReplaceAllStringFunc(text, func(m string) string {
 		matches := attachmentRe.FindStringSubmatch(m)
 		filePath := matches[1]
+		resolvedPath := html.EscapeString(resolveAttachmentPath(filePath, orgID))
+		escapedName := html.EscapeString(filepath.Base(filePath))
 		
 		var htmlOut string
 		if isImage(filePath) {
-			htmlOut = `<img src="ATTACHMENT:` + html.EscapeString(filePath) + `" alt="` + html.EscapeString(filepath.Base(filePath)) + `" class="org-image org-attachment">`
+			htmlOut = `<img src="` + resolvedPath + `" alt="` + escapedName + `" class="org-image org-attachment">`
 		} else if isVideo(filePath) {
-			htmlOut = `<video src="ATTACHMENT:` + html.EscapeString(filePath) + `" controls class="org-video org-attachment"></video>`
+			htmlOut = `<video src="` + resolvedPath + `" controls class="org-video org-attachment"></video>`
 		} else if isAudio(filePath) {
-			htmlOut = `<audio src="ATTACHMENT:` + html.EscapeString(filePath) + `" controls class="org-audio org-attachment"></audio>`
+			htmlOut = `<audio src="` + resolvedPath + `" controls class="org-audio org-attachment"></audio>`
 		} else if isPDF(filePath) {
-			htmlOut = `<div class="org-pdf-preview org-attachment"><iframe src="ATTACHMENT:` + html.EscapeString(filePath) + `" class="org-pdf-frame"></iframe><a href="ATTACHMENT:` + html.EscapeString(filePath) + `" class="org-pdf-link" target="_blank">` + html.EscapeString(filepath.Base(filePath)) + `</a></div>`
+			htmlOut = `<div class="org-pdf-preview org-attachment"><iframe src="` + resolvedPath + `" class="org-pdf-frame"></iframe><a href="` + resolvedPath + `" class="org-pdf-link" target="_blank">` + escapedName + `</a></div>`
 		} else {
-			htmlOut = `<a href="ATTACHMENT:` + html.EscapeString(filePath) + `" class="org-attachment">` + html.EscapeString(filePath) + `</a>`
+			htmlOut = `<a href="` + resolvedPath + `" class="org-attachment">` + escapedName + `</a>`
 		}
 		
 		placeholder := fmt.Sprintf("\x00LINK%d\x00", len(links))

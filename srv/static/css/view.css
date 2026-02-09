@@ -978,13 +978,13 @@ html.modal-open body {
 }
 
 .llm-user {
-    background: rgba(99, 140, 190, 0.08);
-    border-left-color: #5a8ac0;
+    background: #fefefe;
+    border-left-color: #9080c0;
 }
 
 .llm-assistant {
-    background: rgba(72, 160, 120, 0.08);
-    border-left-color: #40a078;
+    background: #fefefe;
+    border-left-color: #50a8b8;
 }
 
 .llm-role {
@@ -998,11 +998,11 @@ html.modal-open body {
 }
 
 .llm-user .llm-role {
-    color: #5a8ac0;
+    color: #9080c0;
 }
 
 .llm-assistant .llm-role {
-    color: #40a078;
+    color: #50a8b8;
 }
 
 .llm-content {
@@ -1018,18 +1018,16 @@ html.modal-open body {
 .llm-tool {
     margin: 0;
     border: none;
-    border-left: 3px solid #9080b0;
-    background: rgba(144, 128, 176, 0.08);
+    border-left: 3px solid #a0a0a8;
+    background: #fafafa;
 }
 
 .llm-tool-summary {
-    padding: 8px 12px;
+    padding: 12px 16px;
     cursor: pointer;
     font-family: 'Iosevka SS14 Web', monospace;
     font-size: 13px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
+    display: block;
     user-select: none;
     list-style: none;
 }
@@ -1038,21 +1036,42 @@ html.modal-open body {
     display: none;
 }
 
-.llm-tool-summary::after {
-    content: '▸';
+.llm-tool-call-line {
+    display: flex;
+    align-items: center;
+}
+
+.llm-tool-summary .llm-tool-name {
+    display: inline;
+}
+
+.llm-tool-summary .llm-tool-arrow {
     margin-left: auto;
     color: #9a8a7a;
-    font-size: 0.8em;
+    font-size: 0.9em;
     transition: transform 0.15s ease;
 }
 
-.llm-tool[open] > .llm-tool-summary::after {
+.llm-tool[open] > .llm-tool-summary .llm-tool-arrow {
     transform: rotate(90deg);
+}
+
+.llm-tool-role {
+    font-family: 'Iosevka SS14 Web', monospace;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #808088;
+    display: block;
+    margin-bottom: 4px;
+    opacity: 0.7;
 }
 
 .llm-tool-name {
     font-weight: 600;
-    color: #8070a8;
+    color: #5a5068;
+    margin-right: 4px;
 }
 
 .llm-tool-args {
@@ -1061,15 +1080,16 @@ html.modal-open body {
 }
 
 .llm-tool-content {
-    border-top: 1px solid rgba(108, 117, 125, 0.15);
-    padding: 12px 16px;
-    background: rgba(0, 0, 0, 0.02);
+    border-top: none;
+    padding: 8px 16px 12px;
+    background: transparent;
 }
 
 .llm-tool-content pre {
     margin: 0;
     padding: 0;
     background: transparent;
+    border: none;
     font-size: 13px;
     line-height: 1.5;
     white-space: pre-wrap;
