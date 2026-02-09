@@ -982,7 +982,7 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 			}
 			
 			// Open new details for this heading
-			sb.WriteString(fmt.Sprintf(`<details class="%s" open>`, foldClass))
+			sb.WriteString(fmt.Sprintf(`<details class="%s" data-level="%d" open>`, foldClass, level))
 			sb.WriteString(fmt.Sprintf(`<summary class="org-fold-summary"><h%d>%s</h%d></summary>`, level, headingContent.String(), level))
 			sb.WriteString("\n")
 			headingStack = append(headingStack, level)

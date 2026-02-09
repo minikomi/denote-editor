@@ -142,8 +142,8 @@ html, body {
 
 .zen-view-body {
     font-family: 'Charter', 'Georgia', serif;
-    font-size: 18px;
-    line-height: 1.7;
+    font-size: 17px;
+    line-height: 1.65;
     color: #333;
 }
 
@@ -264,36 +264,80 @@ html, body {
     letter-spacing: -0.01em;
 }
 
-/* Typography hierarchy - no indentation, size/weight conveys depth */
+/* Typography hierarchy - size, weight, and underlines distinguish levels */
+
+/* Level 1: Major sections - big and bold with underline */
 .org-fold-summary h1 {
-    font-size: 1.4em;
+    font-size: 1.75em;
     font-weight: 700;
-    color: #2a2520;
+    color: #1a1815;
+    letter-spacing: -0.02em;
+    text-decoration: underline;
+    text-decoration-color: rgba(139, 115, 85, 0.4);
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 4px;
 }
 
+.org-fold[data-level="1"] {
+    margin-top: 2.5em;
+}
+
+.org-fold[data-level="1"]:first-child {
+    margin-top: 0;
+}
+
+/* Level 2: Clear subsections with subtle underline */
 .org-fold-summary h2 {
-    font-size: 1.2em;
+    font-size: 1.35em;
+    font-weight: 600;
+    color: #2a2520;
+    text-decoration: underline;
+    text-decoration-color: rgba(139, 115, 85, 0.25);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+}
+
+.org-fold[data-level="2"] {
+    margin-top: 1.75em;
+}
+
+/* Level 3: Smaller with very subtle underline */
+.org-fold-summary h3 {
+    font-size: 1.15em;
     font-weight: 600;
     color: #3a3530;
+    text-decoration: underline;
+    text-decoration-color: rgba(139, 115, 85, 0.15);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
 }
 
-.org-fold-summary h3 {
-    font-size: 1.05em;
+.org-fold[data-level="3"] {
+    margin-top: 1.25em;
+}
+
+/* Level 4: Body-sized, bold, no underline */
+.org-fold-summary h4 {
+    font-size: 1em;
     font-weight: 600;
     color: #4a4540;
 }
 
-.org-fold-summary h4 {
-    font-size: 1em;
-    font-weight: 500;
-    color: #5a5550;
+.org-fold[data-level="4"] {
+    margin-top: 1em;
 }
 
+/* Level 5-6: Subtle */
 .org-fold-summary h5,
 .org-fold-summary h6 {
     font-size: 0.95em;
-    font-weight: 500;
-    color: #6a6560;
+    font-weight: 600;
+    color: #5a5550;
+}
+
+.org-fold[data-level="5"],
+.org-fold[data-level="6"] {
+    margin-top: 0.75em;
 }
 
 .org-fold-summary:hover {
