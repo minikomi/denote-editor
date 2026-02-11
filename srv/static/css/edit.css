@@ -437,56 +437,23 @@ html, body {
 }
 
 /* Table controls bar - shown when cursor is in table */
-.table-controls-bar {
+/* Table toolbar - replaces normal toolbar when in table */
+.toolbar-main.toolbar-table {
     display: none;
-    position: sticky;
-    top: 40px;
-    z-index: 50;
-    background: #f5f3ea;
-    border: 1px solid #d4cfc0;
-    border-radius: 6px;
-    padding: 6px 10px;
-    margin: 4px 0;
-    gap: 8px;
-    flex-wrap: wrap;
-    align-items: center;
 }
 
-.table-controls-bar.visible {
+.toolbar-main.toolbar-table.active {
     display: flex;
 }
 
-.table-controls-bar .table-btn {
-    font-family: 'Iosevka SS14 Web', sans-serif;
-    font-size: 11px;
-    padding: 4px 10px;
-    border: 1px solid #c4b8a0;
-    border-radius: 4px;
-    background: #fff;
-    color: #5a5040;
-    cursor: pointer;
-    transition: background 0.15s, border-color 0.15s;
+#toolbar-normal.hidden {
+    display: none;
 }
 
-.table-controls-bar .table-btn:hover {
-    background: #f0ede5;
-    border-color: #8b7355;
-}
-
-.table-controls-bar .table-btn.danger {
-    color: #8b5a5a;
-    border-color: #d4b8b8;
-}
-
-.table-controls-bar .table-btn.danger:hover {
-    background: #faf0f0;
-    border-color: #b88a8a;
-}
-
-.table-controls-bar .table-label {
-    font-size: 11px;
-    color: #888;
-    font-family: 'SF Mono', monospace;
+.toolbar-exit-table {
+    margin-left: auto;
+    color: #888 !important;
+    font-size: 18px;
 }
 
 @media screen and (max-width: 768px) {
@@ -1139,6 +1106,43 @@ html, body {
     background: #e0dcd0;
 }
 
+/* Table overflow menu */
+.toolbar-table-overflow {
+    display: none;
+    position: absolute;
+    bottom: 56px;
+    left: 8px;
+    right: 8px;
+    background: #fff;
+    border: 1px solid #e0e0d8;
+    border-radius: 8px;
+    padding: 8px;
+    box-shadow: 0 -4px 12px rgba(0,0,0,0.1);
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.toolbar-table-overflow.visible {
+    display: flex;
+}
+
+.toolbar-table-overflow button {
+    flex: 1 0 calc(33% - 4px);
+    min-width: 80px;
+    padding: 10px 12px;
+    border: none;
+    background: #f5f3e8;
+    font-size: 14px;
+    color: #555;
+    cursor: pointer;
+    border-radius: 6px;
+    text-align: center;
+}
+
+.toolbar-table-overflow button:active {
+    background: #e0dcd0;
+}
+
 /* Adjust editor wrapper to account for bottom toolbar */
 .editor-wrapper {
     padding-bottom: 70px;
@@ -1152,10 +1156,11 @@ html, body {
     padding-right: 16px;
 }
 
-/* Source/example blocks - code-like */
+/* Source/example blocks - code-like with left border */
 .org-block-src,
 .org-block-example {
     background: rgba(40, 60, 80, 0.06);
+    border-left: 3px solid #708090;
 }
 
 .org-block-src.org-block-begin,
@@ -1203,4 +1208,25 @@ html, body {
 .org-block-export.org-block-begin,
 .org-block-export.org-block-end {
     color: #a08050;
+}
+
+/* Quote blocks - warm brown */
+.org-block-quote {
+    background: rgba(139, 115, 85, 0.08);
+    border-left: 3px solid #8b7355;
+}
+
+.org-block-quote.org-block-begin,
+.org-block-quote.org-block-end {
+    color: #8b7355;
+}
+
+/* Aside blocks - subtle sepia */
+.org-block-aside {
+    background: rgba(139, 115, 85, 0.06);
+}
+
+.org-block-aside.org-block-begin,
+.org-block-aside.org-block-end {
+    color: #9a8a7a;
 }

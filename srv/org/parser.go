@@ -799,6 +799,51 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 			continue
 		}
 
+		// Handle #+begin_quote blocks - blockquotes
+		if strings.HasPrefix(strings.ToLower(trimmed), "#+begin_quote") {
+			closeAllLists()
+			collectingHeadingProps = false
+			var content []string
+			for i++; i < len(lines); i++ {
+				if strings.HasPrefix(strings.ToLower(strings.TrimSpace(lines[i])), "#+end_quote") {
+					break
+				}
+				content = append(content, lines[i])
+			}
+			sb.WriteString(`<blockquote class="org-quote">`)
+			sb.WriteString(renderOrgToHTML(content, 0, noteID))
+			sb.WriteString("</blockquote>\n")
+			continue
+		}
+
+		// Handle #+begin_aside blocks - collapsible supplementary content
+		if strings.HasPrefix(strings.ToLower(trimmed), "#+begin_aside") {
+			closeAllLists()
+			collectingHeadingProps = false
+			// Extract optional title from #+begin_aside Title Here
+			title := "Aside"
+			if len(trimmed) > 13 { // len("#+begin_aside") = 13
+				if t := strings.TrimSpace(trimmed[13:]); t != "" {
+					title = t
+				}
+			}
+			var content []string
+			for i++; i < len(lines); i++ {
+				if strings.HasPrefix(strings.ToLower(strings.TrimSpace(lines[i])), "#+end_aside") {
+					break
+				}
+				content = append(content, lines[i])
+			}
+			sb.WriteString(`<details class="org-aside"><summary class="org-aside-summary">`)
+			sb.WriteString(html.EscapeString(title))
+			sb.WriteString(`</summary>`)
+			sb.WriteString(`<div class="org-aside-content">`)
+			// Recursively parse the aside content
+			sb.WriteString(renderOrgToHTML(content, 0, noteID))
+			sb.WriteString("</div></details>\n")
+			continue
+		}
+
 		// Skip other org-mode directives
 		if strings.HasPrefix(trimmed, "#+") {
 			continue
@@ -989,8 +1034,12 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 				foldClass += " org-fold-done"
 			}
 			
-			// Open new details for this heading
-			sb.WriteString(fmt.Sprintf(`<details class="%s" data-level="%d" open>`, foldClass, level))
+			// Open new details for this heading (level 5+ starts closed)
+			if level >= 5 {
+				sb.WriteString(fmt.Sprintf(`<details class="%s" data-level="%d">`, foldClass, level))
+			} else {
+				sb.WriteString(fmt.Sprintf(`<details class="%s" data-level="%d" open>`, foldClass, level))
+			}
 			sb.WriteString(fmt.Sprintf(`<summary class="org-fold-summary"><h%d>%s</h%d></summary>`, level, headingContent.String(), level))
 			sb.WriteString("\n")
 			headingStack = append(headingStack, level)

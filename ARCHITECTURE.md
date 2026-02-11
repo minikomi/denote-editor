@@ -221,6 +221,7 @@ Location: `srv/org/parser.go`
 | LLM User | `#+begin_user`...`#+end_user` | `<div class="llm-user">` styled block |
 | LLM Assistant | `#+begin_assistant`...`#+end_assistant` | `<div class="llm-assistant">` styled block |
 | LLM Tool | `#+begin_tool name args`...`#+end_tool` | Collapsible `<details>` with tool output |
+| Quote | `#+begin_quote`...`#+end_quote` | `<blockquote class="org-quote">` styled block |
 
 ### Emphasis Boundary Rules
 

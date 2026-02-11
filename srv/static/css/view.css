@@ -157,12 +157,12 @@ html, body {
 
 .zen-view-body h1 { font-size: 1.5em; font-weight: 700; margin: 1.5em 0 0.5em; }
 .zen-view-body h2 { font-size: 1.25em; font-weight: 600; margin: 1.25em 0 0.5em; }
-.zen-view-body h3 { font-size: 1.1em; font-weight: 600; margin: 1em 0 0.4em; }
+.zen-view-body h3 { font-size: 1.1em; font-weight: 600; margin: 1em 0 0.4em; text-decoration: underline; text-decoration-color: rgba(139, 115, 85, 0.15); text-decoration-thickness: 1px; text-underline-offset: 2px; }
 .zen-view-body h4 { font-size: 1em; font-weight: 600; margin: 1em 0 0.4em; }
 
 .zen-view-body p { margin-bottom: 1em; line-height: 1.6; }
 .zen-view-body ul, .zen-view-body ol,
-.org-fold > ul, .org-fold > ol { margin: 0 0 1em; padding-left: 0; list-style-position: inside; }
+.org-fold > ul, .org-fold > ol { margin: 0 0 1em; padding-left: 1.5em; list-style-position: outside; }
 .zen-view-body li { margin-bottom: 0.4em; line-height: 1.5; }
 .zen-view-body li::marker { color: #8b7355; }
 
@@ -327,7 +327,7 @@ html, body {
     margin-top: 1em;
 }
 
-/* Level 5-6: Subtle */
+/* Level 5-6: Subtle, collapsed by default, with background */
 .org-fold-summary h5,
 .org-fold-summary h6 {
     font-size: 0.95em;
@@ -338,6 +338,72 @@ html, body {
 .org-fold[data-level="5"],
 .org-fold[data-level="6"] {
     margin-top: 0.75em;
+    background: rgba(139, 115, 85, 0.06);
+    border-radius: 6px;
+    padding: 4px 10px 4px 10px !important;
+}
+
+/* Quote blocks */
+.org-quote {
+    margin: 1em 0;
+    padding: 0.75em 1em;
+    border-left: 4px solid #8b7355;
+    background: rgba(139, 115, 85, 0.08);
+    border-radius: 0 6px 6px 0;
+    font-style: italic;
+    color: #5a5550;
+}
+
+.org-quote p {
+    margin: 0.5em 0;
+}
+
+.org-quote p:first-child {
+    margin-top: 0;
+}
+
+.org-quote p:last-child {
+    margin-bottom: 0;
+}
+
+/* Aside drawer - collapsible supplementary content */
+.org-aside {
+    margin: 0.75em 0;
+    background: rgba(139, 115, 85, 0.06);
+    border-radius: 6px;
+    padding: 4px 10px;
+}
+
+.org-aside-summary {
+    cursor: pointer;
+    list-style: none;
+    font-family: 'Iosevka SS14 Web', sans-serif;
+    font-size: 0.95em;
+    font-weight: 600;
+    color: #5a5550;
+    padding: 0.25em 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.org-aside-summary::-webkit-details-marker {
+    display: none;
+}
+
+.org-aside-summary::after {
+    content: '▸';
+    font-size: 0.9em;
+    color: #9a8a7a;
+    transition: transform 0.15s ease;
+}
+
+.org-aside[open] > .org-aside-summary::after {
+    transform: rotate(90deg);
+}
+
+.org-aside-content {
+    padding: 0.5em 0;
 }
 
 .org-fold-summary:hover {
@@ -952,9 +1018,28 @@ html.modal-open body {
 
 /* LLM Conversation blocks */
 .llm-message {
-    margin: 0;
+    margin: 0 0 16px 0;
     padding: 12px 16px;
     border-left: 3px solid;
+}
+
+.llm-tool {
+    margin-bottom: 16px;
+}
+
+/* Remove bottom margin when followed by another LLM block */
+.llm-message + .llm-message,
+.llm-message + .llm-tool,
+.llm-tool + .llm-message,
+.llm-tool + .llm-tool {
+    margin-top: 0;
+}
+
+.llm-message:has(+ .llm-message),
+.llm-message:has(+ .llm-tool),
+.llm-tool:has(+ .llm-message),
+.llm-tool:has(+ .llm-tool) {
+    margin-bottom: 0;
 }
 
 .llm-message:first-child,
