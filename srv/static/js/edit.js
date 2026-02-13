@@ -926,6 +926,21 @@
     function navTableCell(dx, dy) {
         const { lineIndex } = getLineAtCursor();
         const lines = textarea.value.split('\n');
+        const line = lines[lineIndex];
+        
+        // Find cell boundaries by scanning for | characters
+        function getCellBoundaries(tableLine) {
+            const bounds = [];
+            for (let i = 0; i < tableLine.length; i++) {
+                if (tableLine[i] === '|') bounds.push(i);
+            }
+            // Return pairs: [ [start, end], [start, end], ... ]
+            const cells = [];
+            for (let i = 0; i < bounds.length - 1; i++) {
+                cells.push([bounds[i] + 1, bounds[i + 1] - 1]); // +1/-1 to exclude the | chars
+            }
+            return cells;
+        }
         
         // Find current cell
         const pos = textarea.selectionStart;
@@ -933,16 +948,14 @@
         for (let i = 0; i < lineIndex; i++) lineStart += lines[i].length + 1;
         const posInLine = pos - lineStart;
         
-        const cells = parseTableCells(lines[lineIndex]);
+        const cellBounds = getCellBoundaries(line);
         let cellIndex = 0;
-        let cellStart = 2; // After "| "
-        for (let i = 0; i < cells.length; i++) {
-            const cellEnd = cellStart + cells[i].length;
-            if (posInLine >= cellStart && posInLine <= cellEnd + 3) {
+        for (let i = 0; i < cellBounds.length; i++) {
+            const [start, end] = cellBounds[i];
+            if (posInLine >= start && posInLine <= end + 1) {
                 cellIndex = i;
                 break;
             }
-            cellStart = cellEnd + 3; // " | "
         }
         
         // Move
@@ -952,8 +965,9 @@
         // Wrap to next/prev row
         if (newCell < 0 && newLine > 0) {
             newLine--;
-            newCell = cells.length - 1;
-        } else if (newCell >= cells.length && newLine < lines.length - 1) {
+            const prevBounds = getCellBoundaries(lines[newLine] || '');
+            newCell = prevBounds.length - 1;
+        } else if (newCell >= cellBounds.length && newLine < lines.length - 1) {
             newLine++;
             newCell = 0;
         }
@@ -966,13 +980,14 @@
         if (newLine < 0 || newLine >= lines.length) return;
         if (!/^\s*\|.*\|\s*$/.test(lines[newLine])) return;
         
-        // Position cursor in target cell
+        // Position cursor in target cell (after the leading space)
         let newPos = 0;
         for (let i = 0; i < newLine; i++) newPos += lines[i].length + 1;
-        const targetCells = parseTableCells(lines[newLine]);
-        newCell = Math.min(newCell, targetCells.length - 1);
-        newPos += 2; // "| "
-        for (let i = 0; i < newCell; i++) newPos += targetCells[i].length + 3;
+        const targetBounds = getCellBoundaries(lines[newLine]);
+        newCell = Math.max(0, Math.min(newCell, targetBounds.length - 1));
+        if (targetBounds[newCell]) {
+            newPos += targetBounds[newCell][0] + 1; // +1 to skip the space after |
+        }
         
         textarea.selectionStart = textarea.selectionEnd = newPos;
         textarea.focus();
