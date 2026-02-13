@@ -74,11 +74,11 @@
             <button type="button" data-table-action="move-row-down">↓ Move</button>
         </div>
         <div class="toolbar-overflow" id="toolbar-overflow">
+            <button type="button" data-action="move-up" title="Move block up">▲ Move up</button>
+            <button type="button" data-action="move-down" title="Move block down">▼ Move down</button>
             <button type="button" data-action="todo-cycle" title="Cycle TODO state">☐ TODO</button>
             <button type="button" data-action="redo" title="Redo">↪ Redo</button>
             <button type="button" data-action="table" title="Insert Table">⊞ Table</button>
-            <button type="button" data-action="move-up" title="Move block up">▲ Move up</button>
-            <button type="button" data-action="move-down" title="Move block down">▼ Move down</button>
             <button type="button" data-action="properties" title="Properties">⚙ Properties</button>
             <button type="button" data-action="toggle-images" id="toggle-images-btn" title="Toggle image previews">🖼 Images</button>
             <button type="button" data-action="versions" title="Version History">🕒 History</button>
@@ -212,5 +212,5 @@ const DENOTE_CONFIG = {
     allTags: {{.AllTags | json}}
 };
 </script>
-<script src="/static/js/edit.js?v=72"></script>
+<script src="/static/js/edit.js?v=73"></script>
 {{end}}

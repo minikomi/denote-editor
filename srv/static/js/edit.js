@@ -351,6 +351,29 @@
     
     // ==================== TEXT MANIPULATION HELPERS ====================
     
+    function scrollCursorToCenter() {
+        // Get the cursor position and calculate its vertical position
+        const pos = textarea.selectionStart;
+        const textBefore = textarea.value.substring(0, pos);
+        const lineNumber = textBefore.split('\n').length;
+        
+        // Estimate line height (use computed style or fallback)
+        const computedStyle = window.getComputedStyle(textarea);
+        const lineHeight = parseFloat(computedStyle.lineHeight) || 24;
+        
+        // Calculate cursor Y position relative to textarea
+        const cursorY = lineNumber * lineHeight;
+        
+        // Get viewport height and textarea position
+        const viewportHeight = window.innerHeight;
+        const textareaRect = textarea.getBoundingClientRect();
+        const textareaTop = textareaRect.top + window.scrollY;
+        
+        // Scroll so cursor is in middle of viewport
+        const targetScroll = textareaTop + cursorY - (viewportHeight / 2);
+        window.scrollTo({ top: Math.max(0, targetScroll), behavior: 'smooth' });
+    }
+
     function getLineAtCursor() {
         const pos = textarea.selectionStart;
         const text = textarea.value;
@@ -883,7 +906,10 @@
             case 'toggle-images': toggleImages(); break;
             case 'versions': openVersionsModal(); break;
         }
-        closeOverflow();
+        // Don't close menu for move actions (user may want to move multiple times)
+        if (action !== 'move-up' && action !== 'move-down') {
+            closeOverflow();
+        }
     });
     
     toolbarTable.addEventListener('click', (e) => {
@@ -1100,6 +1126,7 @@
         updateOverlay();
         scheduleSave();
         textarea.focus();
+        scrollCursorToCenter();
     }
     
     function moveBlockDown() {
@@ -1140,6 +1167,7 @@
         updateOverlay();
         scheduleSave();
         textarea.focus();
+        scrollCursorToCenter();
     }
     
     // Helper to find cell boundaries by scanning for | characters
