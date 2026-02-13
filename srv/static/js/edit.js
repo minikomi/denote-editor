@@ -1305,7 +1305,7 @@
     async function populateSelectedPage(noteId, description) {
         // Try to find the note by ID to get its title
         try {
-            const response = await fetch(`/api/notes?q=${encodeURIComponent(noteId)}`);
+            const response = await fetch(`/api/search?q=${encodeURIComponent(noteId)}`);
             const notes = await response.json();
             const note = notes.find(n => n.Identifier === noteId);
             if (note) {
