@@ -923,32 +923,32 @@
         textarea.focus();
     }
     
-    function navTableCell(dx, dy) {
-        const { lineIndex } = getLineAtCursor();
-        const lines = textarea.value.split('\n');
-        const line = lines[lineIndex];
-        
-        // Find cell boundaries by scanning for | characters
-        function getCellBoundaries(tableLine) {
-            const bounds = [];
-            for (let i = 0; i < tableLine.length; i++) {
-                if (tableLine[i] === '|') bounds.push(i);
-            }
-            // Return pairs: [ [start, end], [start, end], ... ]
-            const cells = [];
-            for (let i = 0; i < bounds.length - 1; i++) {
-                cells.push([bounds[i] + 1, bounds[i + 1] - 1]); // +1/-1 to exclude the | chars
-            }
-            return cells;
+    // Helper to find cell boundaries by scanning for | characters
+    function getCellBoundaries(tableLine) {
+        const bounds = [];
+        for (let i = 0; i < tableLine.length; i++) {
+            if (tableLine[i] === '|') bounds.push(i);
         }
+        // Return pairs: [ [start, end], [start, end], ... ]
+        const cells = [];
+        for (let i = 0; i < bounds.length - 1; i++) {
+            cells.push([bounds[i] + 1, bounds[i + 1] - 1]); // +1/-1 to exclude the | chars
+        }
+        return cells;
+    }
+    
+    function navTableCell(dx, dy) {
+        // First, find current cell index before aligning
+        let { lineIndex } = getLineAtCursor();
+        let lines = textarea.value.split('\n');
+        let line = lines[lineIndex];
         
-        // Find current cell
         const pos = textarea.selectionStart;
         let lineStart = 0;
         for (let i = 0; i < lineIndex; i++) lineStart += lines[i].length + 1;
         const posInLine = pos - lineStart;
         
-        const cellBounds = getCellBoundaries(line);
+        let cellBounds = getCellBoundaries(line);
         let cellIndex = 0;
         for (let i = 0; i < cellBounds.length; i++) {
             const [start, end] = cellBounds[i];
@@ -958,6 +958,14 @@
             }
         }
         
+        // Align the table (this may change line lengths)
+        alignTable();
+        
+        // Re-read lines after alignment
+        lines = textarea.value.split('\n');
+        line = lines[lineIndex];
+        cellBounds = getCellBoundaries(line);
+        
         // Move
         let newLine = lineIndex + dy;
         let newCell = cellIndex + dx;
@@ -965,14 +973,20 @@
         // Wrap to next/prev row
         if (newCell < 0 && newLine > 0) {
             newLine--;
-            const prevBounds = getCellBoundaries(lines[newLine] || '');
-            newCell = prevBounds.length - 1;
+            // Skip separator going up
+            while (newLine >= 0 && /^\s*\|[-+]+\|\s*$/.test(lines[newLine])) newLine--;
+            if (newLine >= 0) {
+                const prevBounds = getCellBoundaries(lines[newLine] || '');
+                newCell = prevBounds.length - 1;
+            }
         } else if (newCell >= cellBounds.length && newLine < lines.length - 1) {
             newLine++;
+            // Skip separator going down
+            while (newLine < lines.length && /^\s*\|[-+]+\|\s*$/.test(lines[newLine])) newLine++;
             newCell = 0;
         }
         
-        // Skip separator lines
+        // Skip separator lines for vertical movement
         while (newLine >= 0 && newLine < lines.length && /^\s*\|[-+]+\|\s*$/.test(lines[newLine])) {
             newLine += dy || (dx > 0 ? 1 : -1);
         }
