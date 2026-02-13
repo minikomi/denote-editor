@@ -81,20 +81,48 @@
         // Find table regions
         const tableInfo = findTableRegions(lines);
         
+        // Track folding state while rendering
+        let foldedUntilLevel = null; // If set, hide lines until a header at this level or higher
+        
         for (let i = 0; i < lines.length; i++) {
             const line = lines[i];
             const classes = ['line'];
+            const attrs = [`data-line-index="${i}"`];
             let content = escapeHtml(line);
+            let hidden = false;
             
             // Header detection
             const headerMatch = line.match(/^(\*+)\s/);
+            let headerLevel = null;
             if (headerMatch) {
-                const level = Math.min(headerMatch[1].length, 3);
-                classes.push('header', 'h' + level);
+                headerLevel = headerMatch[1].length;
+                const displayLevel = Math.min(headerLevel, 3);
+                classes.push('header', 'h' + displayLevel);
+                attrs.push(`data-level="${headerLevel}"`);
                 
-                // Check if folded
-                if (foldedHeaders.has(line.trim())) {
-                    classes.push('folded');
+                // Check fold state transitions
+                if (foldedUntilLevel !== null) {
+                    if (headerLevel <= foldedUntilLevel) {
+                        // This header ends the folded section (same or higher level)
+                        foldedUntilLevel = null;
+                    } else {
+                        // This header is inside a folded section (deeper level)
+                        hidden = true;
+                    }
+                }
+                
+                // Check if this header is folded (only if not already hidden)
+                if (!hidden) {
+                    const isFolded = foldedHeaders.has(line.trim());
+                    if (isFolded) {
+                        classes.push('folded');
+                        foldedUntilLevel = headerLevel; // Hide everything until same or higher level
+                    }
+                }
+            } else {
+                // Non-header line: check if we're in a folded section
+                if (foldedUntilLevel !== null) {
+                    hidden = true;
                 }
             }
             
@@ -125,7 +153,8 @@
                 content = renderInlineFormatting(content);
             }
             
-            html.push(`<div class="${classes.join(' ')}">${content || '<br>'}</div>`);
+            const style = hidden ? ' style="display:none"' : '';
+            html.push(`<div class="${classes.join(' ')}" ${attrs.join(' ')}${style}>${content || '<br>'}</div>`);
         }
         
         return html.join('');
@@ -217,20 +246,27 @@
     // ==================== GUTTER ====================
     
     function updateGutter() {
-        const lines = textarea.value.split('\n');
         gutter.innerHTML = '';
+        const overlayRect = overlay.getBoundingClientRect();
         
-        lines.forEach((line, i) => {
-            const headerMatch = line.match(/^(\*+)\s/);
-            if (headerMatch) {
-                const toggle = document.createElement('div');
-                toggle.className = 'fold-toggle';
-                toggle.dataset.lineIndex = i;
-                toggle.textContent = foldedHeaders.has(line.trim()) ? '▶' : '▼';
-                toggle.style.top = `${i * 25.5}px`; // line-height * font-size
-                gutter.appendChild(toggle);
-            }
+        // Find all header lines in the overlay and position fold toggles
+        overlay.querySelectorAll('.line.header').forEach(lineEl => {
+            const lineRect = lineEl.getBoundingClientRect();
+            const lineIndex = parseInt(lineEl.dataset.lineIndex);
+            const lineText = textarea.value.split('\n')[lineIndex];
+            if (!lineText) return;
+            
+            const isFolded = lineEl.classList.contains('folded');
+            const toggle = document.createElement('div');
+            toggle.className = 'fold-toggle' + (isFolded ? ' folded' : '');
+            toggle.dataset.lineIndex = lineIndex;
+            toggle.textContent = isFolded ? '▶' : '▼';
+            toggle.style.top = (lineRect.top - overlayRect.top) + 'px';
+            gutter.appendChild(toggle);
         });
+        
+        // Match gutter height to overlay height
+        gutter.style.height = overlay.scrollHeight + 'px';
     }
     
     gutter.addEventListener('click', (e) => {
@@ -760,17 +796,45 @@
     
     // ==================== HELPER FUNCTIONS ====================
     
+    // Global fold cycle state
+    let foldCycleState = -1; // Start with all open (last state)
+    let foldLevels = []; // Cached header levels in document
+    
     function cycleFold() {
-        const { text } = getLineAtCursor();
-        const trimmed = text.trim();
-        if (text.match(/^\*+\s/)) {
-            if (foldedHeaders.has(trimmed)) {
-                foldedHeaders.delete(trimmed);
-            } else {
-                foldedHeaders.add(trimmed);
+        const lines = textarea.value.split('\n');
+        
+        // Find all headers and their levels
+        const headers = [];
+        lines.forEach((line, i) => {
+            const match = line.match(/^(\*+)\s/);
+            if (match) {
+                headers.push({ index: i, level: match[1].length, text: line.trim() });
             }
-            updateOverlay();
+        });
+        
+        if (headers.length === 0) return;
+        
+        // Find unique levels
+        const levels = [...new Set(headers.map(h => h.level))].sort((a, b) => a - b);
+        foldLevels = levels;
+        
+        // Cycle through: fold level 1, fold level 2, ..., all open
+        foldCycleState = (foldCycleState + 1) % (foldLevels.length + 1);
+        
+        // First unfold everything
+        foldedHeaders.clear();
+        
+        // If not in the "all open" state, fold headers at the current level
+        if (foldCycleState < foldLevels.length) {
+            const foldLevel = foldLevels[foldCycleState];
+            headers.forEach(h => {
+                if (h.level === foldLevel) {
+                    foldedHeaders.add(h.text);
+                }
+            });
         }
+        
+        updateOverlay();
         textarea.focus();
     }
     
