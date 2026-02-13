@@ -10,8 +10,8 @@ html, body {
 }
 
 .editor-container {
-    display: block !important;
-    overflow: visible !important;
+    display: flex;
+    flex-direction: column;
     min-height: 100vh;
     min-height: 100dvh;
 }
@@ -294,10 +294,11 @@ html, body {
 
 .editor-wrapper {
     display: flex;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
+    width: 100%;
     max-width: 680px;
     margin: 0 auto;
+    flex: 1;
+    min-height: 0;
 }
 
 .editor-gutter {
@@ -309,6 +310,60 @@ html, body {
     position: relative;
     user-select: none;
     -webkit-user-select: none;
+    padding-top: 20px; /* Match textarea padding */
+}
+
+.editor-area {
+    flex: 1;
+    min-width: 0;
+    min-height: 300px;
+    position: relative;
+}
+
+.editor-textarea {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    padding: 20px;
+    font-family: 'Iosevka SS14 Web', 'SF Mono', 'Menlo', monospace;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.7;
+    color: transparent;
+    caret-color: #222;
+    background: transparent;
+    border: none;
+    outline: none;
+    resize: none;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    z-index: 2;
+}
+
+.editor-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    padding: 20px;
+    font-family: 'Iosevka SS14 Web', 'SF Mono', 'Menlo', monospace;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.7;
+    color: #222;
+    background: #f5f3e8;
+    pointer-events: none;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    overflow-y: auto;
+    z-index: 1;
 }
 
 .editor-gutter .fold-toggle {
@@ -335,41 +390,25 @@ html, body {
     color: #999;
 }
 
-.editor-content {
-    flex: 1;
-    min-width: 0; /* Allow flex shrinking below content size */
-    padding: 20px !important;
-    padding-bottom: 50vh !important; /* extra space for mobile keyboard */
-    font-family: 'Iosevka SS14 Web', 'SF Mono', 'Menlo', monospace !important;
-    font-size: 15px;
-    font-weight: 600;
-    line-height: 1.7;
-    outline: none;
-    white-space: pre-wrap;
-    word-wrap: break-word;
-    background: #f5f3e8 !important;
-    color: #222 !important;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-}
-
-.editor-content:empty:before {
-    content: 'Start writing...';
-    color: #aaa;
-}
-
-.editor-content .line {
+/* Overlay line styling */
+.editor-overlay .line {
     display: block;
-    min-height: 26px;
+    min-height: calc(15px * 1.7);
 }
 
-.editor-content .line.header.folded {
+.editor-overlay .line.header.folded {
     color: #666;
 }
 
-.editor-content .line.header.folded::after {
+.editor-overlay .line.header.folded::after {
     content: ' [...]';
     color: #999;
+}
+
+/* Placeholder for empty textarea */
+.editor-textarea:placeholder-shown + .editor-overlay::before {
+    content: 'Start writing...';
+    color: #aaa;
 }
 
 .h1 { font-family: 'Iosevka Heading', monospace; font-weight: 900; color: #333; }
@@ -381,57 +420,43 @@ html, body {
     position: relative;
 }
 
-/* Image preview in editor - hide link text, show only image */
-/* Image lines - default: show text link, hide preview */
-.line.image-line {
+/* Image preview in overlay */
+.editor-overlay .line.image-line {
     padding: 4px 0;
-    color: var(--org-link);
+    color: #6a9fb5;
 }
 
-.image-preview-container {
+.editor-overlay .image-preview-container {
     display: none;
 }
 
-/* When .show-images is on editor: hide text, show preview */
-.show-images .line.image-line {
-    font-size: 0 !important; /* Hide the link text */
-    color: transparent !important;
+/* When .show-images is on overlay: show preview below link */
+.editor-overlay.show-images .image-preview-container {
+    display: block;
+    margin-top: 4px;
 }
 
-.show-images .image-preview-container {
-    position: relative;
-    display: inline-block;
-    font-size: 16px;
-}
-
-.show-images .line.image-line .image-preview {
+.editor-overlay.show-images .image-preview {
     max-width: 300px;
     max-height: 200px;
     border-radius: 6px;
     display: block;
 }
 
-.image-delete {
-    display: none !important;
-}
-
-/* Table line styles - plain text editing */
-.editor-content .line.table-row {
+/* Table line styles in overlay */
+.editor-overlay .line.table-row {
     font-family: 'Iosevka SS14 Web', 'SF Mono', monospace;
     background: #fffef8;
     border-left: 3px solid #d4cfc0;
     padding-left: 8px;
-    margin-left: -11px;
-    white-space: pre !important;
-    word-wrap: normal !important;
-    overflow-wrap: normal !important;
+    margin-left: -8px;
 }
 
-.line.table-row.table-separator {
+.editor-overlay .line.table-row.table-separator {
     color: #999;
 }
 
-.line.table-row.table-header {
+.editor-overlay .line.table-row.table-header {
     background: #f8f6f0;
     font-weight: 600;
 }
@@ -878,18 +903,6 @@ html, body {
     font-size: 14px;
 }
 
-/* Link styles in editor */
-.org-link {
-    color: #007aff;
-    text-decoration: none;
-    cursor: pointer;
-    border-bottom: 1px solid rgba(0, 122, 255, 0.3);
-}
-
-.org-link:hover {
-    border-bottom-color: #007aff;
-}
-
 /* Version History Modal */
 .versions-list {
     max-height: 300px;
@@ -1143,17 +1156,18 @@ html, body {
     background: #e0dcd0;
 }
 
-/* Adjust editor wrapper to account for bottom toolbar */
-.editor-wrapper {
-    padding-bottom: 70px;
+/* Adjust editor for bottom toolbar */
+.editor-textarea,
+.editor-overlay {
+    padding-bottom: 50vh; /* Extra space for scrolling and mobile keyboard */
 }
 
-/* Org-mode block backgrounds */
-.org-block {
-    margin-left: -16px;
-    margin-right: -16px;
-    padding-left: 16px;
-    padding-right: 16px;
+/* Org-mode block backgrounds in overlay */
+.editor-overlay .org-block {
+    margin-left: -20px;
+    margin-right: -20px;
+    padding-left: 20px;
+    padding-right: 20px;
 }
 
 /* Source/example blocks - code-like with left border */
@@ -1229,4 +1243,30 @@ html, body {
 .org-block-aside.org-block-begin,
 .org-block-aside.org-block-end {
     color: #9a8a7a;
+}
+
+/* Syntax highlighting for org-mode links in editor */
+.org-link-syntax {
+    /* Container for the whole link - no special styling needed */
+}
+
+.org-link-bracket {
+    color: #999;
+    font-weight: normal;
+}
+
+.org-link-url {
+    color: #6a9fb5;
+    font-size: 0.9em;
+}
+
+.org-link-desc {
+    color: #007aff;
+    font-weight: 500;
+}
+
+/* When link has no description, style URL as the main content */
+.org-link-syntax:not(:has(.org-link-desc)) .org-link-url {
+    color: #007aff;
+    font-size: 1em;
 }
