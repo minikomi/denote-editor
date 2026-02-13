@@ -1733,43 +1733,52 @@
         imageFileInput.click();
     }
     
-    imageFileInput.addEventListener('change', async (e) => {
+    imageFileInput.addEventListener('change', (e) => {
         const files = Array.from(e.target.files);
         if (files.length === 0) return;
         
-        for (const file of files) {
-            // Show placeholder while uploading
-            const placeholder = `[[uploading ${file.name}...]]`;
-            insertAtCursor(placeholder + '\n');
-            
+        // Insert all placeholders immediately
+        const placeholders = files.map((file, i) => {
+            // Use timestamp + index for unique placeholder
+            const id = Date.now() + '-' + i;
+            return { file, id, text: `[[uploading:${id}:${file.name}]]` };
+        });
+        
+        // Insert all placeholders at cursor
+        const allPlaceholders = placeholders.map(p => p.text).join('\n');
+        insertAtCursor(allPlaceholders + '\n');
+        
+        // Start all uploads in parallel
+        placeholders.forEach(({ file, id, text: placeholder }) => {
             const formData = new FormData();
             formData.append('image', file);
             
-            try {
-                const response = await fetch('/api/upload-image', {
-                    method: 'POST',
-                    body: formData
-                });
-                
+            fetch('/api/upload-image', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => {
                 if (response.ok) {
-                    const data = await response.json();
-                    // Replace placeholder with actual link
-                    textarea.value = textarea.value.replace(placeholder, `[[file:${data.path}]]`);
-                    updateOverlay();
-                    scheduleSave();
+                    return response.json().then(data => {
+                        // Replace placeholder with actual link
+                        textarea.value = textarea.value.replace(placeholder, `[[file:${data.path}]]`);
+                        updateOverlay();
+                        scheduleSave();
+                    });
                 } else {
-                    console.error('Upload failed:', await response.text());
-                    // Replace placeholder with error
-                    textarea.value = textarea.value.replace(placeholder, `[[upload failed: ${file.name}]]`);
-                    updateOverlay();
+                    return response.text().then(err => {
+                        console.error('Upload failed:', err);
+                        textarea.value = textarea.value.replace(placeholder, `[[upload failed: ${file.name}]]`);
+                        updateOverlay();
+                    });
                 }
-            } catch (err) {
+            })
+            .catch(err => {
                 console.error('Upload error:', err);
                 textarea.value = textarea.value.replace(placeholder, `[[upload error: ${file.name}]]`);
                 updateOverlay();
-            }
-        }
-        textarea.focus();
+            });
+        });
     });
     
     // ==================== TAGS AUTOCOMPLETE ====================
