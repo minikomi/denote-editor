@@ -38,7 +38,20 @@
         overlay.style.height = newHeight + 'px';
     }
     
-    textarea.addEventListener('input', () => {
+    textarea.addEventListener('input', (e) => {
+        // Check for comma shortcuts via input event (for mobile keyboards)
+        const pos = textarea.selectionStart;
+        if (pos >= 2) {
+            const twoChars = textarea.value.substring(pos - 2, pos);
+            if (/^,[hltds]$/.test(twoChars)) {
+                const key = twoChars[1];
+                // Remove the ,X we just typed, then call handler with commaRemoved=true
+                textarea.value = textarea.value.substring(0, pos - 2) + textarea.value.substring(pos);
+                textarea.selectionStart = textarea.selectionEnd = pos - 2;
+                handleCommaShortcut(key, pos - 2, true);
+                return;
+            }
+        }
         updateOverlay();
         autoResize();
         scheduleSave();
@@ -446,14 +459,22 @@
     // ==================== COMMA-PREFIX SHORTCUTS ====================
     // ,h = header, ,l = list, ,t = table, ,d = link modal, ,s = source block
     
-    function handleCommaShortcut(key, pos) {
-        // Remove the comma
-        const before = textarea.value.substring(0, pos - 1);
-        const after = textarea.value.substring(pos);
-        textarea.value = before + after;
+    function handleCommaShortcut(key, pos, commaRemoved = false) {
+        // Remove the comma (if not already removed by input handler)
+        let cursorPos;
+        if (commaRemoved) {
+            cursorPos = pos;
+        } else {
+            // Remove the comma
+            textarea.value = textarea.value.substring(0, pos - 1) + textarea.value.substring(pos);
+            cursorPos = pos - 1;
+        }
+        textarea.selectionStart = textarea.selectionEnd = cursorPos;
         
         const { lineStart, lineEnd, text } = getLineAtCursor();
         const lines = textarea.value.split('\n');
+        const before = textarea.value.substring(0, cursorPos);
+        const after = textarea.value.substring(cursorPos);
         const lineIndex = before.split('\n').length - 1;
         
         if (key === 'h') {
@@ -469,7 +490,7 @@
             // Insert header on new line after current
             const prefix = '*'.repeat(level) + ' ';
             const newLine = '\n' + prefix;
-            textarea.value = before + after.substring(0, lineEnd - pos + 1) + newLine + after.substring(lineEnd - pos + 1);
+            textarea.value = before + after.substring(0, lineEnd - cursorPos) + newLine + after.substring(lineEnd - cursorPos);
             textarea.selectionStart = textarea.selectionEnd = lineEnd + newLine.length;
             updateOverlay();
             scheduleSave();
@@ -480,7 +501,7 @@
             if (listMatch) indent = listMatch[1];
             const prefix = indent + '- ';
             const newLine = '\n' + prefix;
-            textarea.value = before + after.substring(0, lineEnd - pos + 1) + newLine + after.substring(lineEnd - pos + 1);
+            textarea.value = before + after.substring(0, lineEnd - cursorPos) + newLine + after.substring(lineEnd - cursorPos);
             textarea.selectionStart = textarea.selectionEnd = lineEnd + newLine.length;
             updateOverlay();
             scheduleSave();
@@ -499,7 +520,7 @@
             const table = '\n' + headerRow + '\n' + sepRow + '\n' + dataRow;
             // Replace current line content, add table
             const lineStartPos = before.lastIndexOf('\n') + 1;
-            textarea.value = textarea.value.substring(0, lineStartPos) + table + after.substring(lineEnd - pos + 1);
+            textarea.value = textarea.value.substring(0, lineStartPos) + table + after.substring(lineEnd - cursorPos);
             // Position cursor in first cell of data row
             const dataRowStart = lineStartPos + headerRow.length + 1 + sepRow.length + 1 + 2;
             textarea.selectionStart = textarea.selectionEnd = dataRowStart + 2;
@@ -511,10 +532,10 @@
         } else if (key === 's') {
             // Insert source block
             const block = '\n#+begin_src \n\n#+end_src';
-            textarea.value = before + after.substring(0, lineEnd - pos + 1) + block + after.substring(lineEnd - pos + 1);
+            textarea.value = before + after.substring(0, lineEnd - cursorPos) + block + after.substring(lineEnd - cursorPos);
             // Position cursor on empty line inside block
-            const cursorPos = lineEnd + '\n#+begin_src \n'.length;
-            textarea.selectionStart = textarea.selectionEnd = cursorPos;
+            const newCursorPos = lineEnd + '\n#+begin_src \n'.length;
+            textarea.selectionStart = textarea.selectionEnd = newCursorPos;
             updateOverlay();
             scheduleSave();
         }
@@ -589,7 +610,7 @@
         // Comma-prefix shortcuts: ,h ,l ,t ,d ,s
         if (['h', 'l', 't', 'd', 's'].includes(e.key)) {
             const pos = textarea.selectionStart;
-            if (pos >= 1 && textarea.value[pos - 1] === ',') {
+            if (pos >= 1 && textarea.value[pos - 1] === ',' && !e.isComposing) {
                 e.preventDefault();
                 handleCommaShortcut(e.key, pos);
             }
