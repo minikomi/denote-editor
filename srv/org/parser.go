@@ -735,7 +735,8 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 			// Parse tool name and args from the first line (elisp s-expression)
 			// Format: (:name "tool_name" :args (:key1 val1 :key2 val2))
 			toolName := ""
-			toolArgs := make(map[string]string)
+			type kvPair struct{ key, val string }
+			var toolArgs []kvPair
 			var remainingContent []string
 
 			if len(content) > 0 {
@@ -760,13 +761,11 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 							end = j
 						}
 						argsStr := argsSection[:end]
-						// Parse key-value pairs
+						// Parse key-value pairs (preserves order)
 						argRe := regexp.MustCompile(`:([a-z_]+)\s+("[^"]*"|[^\s:)]+)`)
 						matches := argRe.FindAllStringSubmatch(argsStr, -1)
 						for _, m := range matches {
-							key := m[1]
-							val := strings.Trim(m[2], "\"")
-							toolArgs[key] = val
+							toolArgs = append(toolArgs, kvPair{m[1], strings.Trim(m[2], "\"")})
 						}
 					}
 					remainingContent = content[1:]
@@ -784,17 +783,11 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 				sb.WriteString(`</span>`)
 				if len(toolArgs) > 0 {
 					sb.WriteString(`<table class="llm-tool-args-table">`)
-					// Sort keys for consistent ordering
-					keys := make([]string, 0, len(toolArgs))
-					for k := range toolArgs {
-						keys = append(keys, k)
-					}
-					sort.Strings(keys)
-					for _, k := range keys {
+					for _, kv := range toolArgs {
 						sb.WriteString(`<tr><td class="llm-tool-arg-key">`)
-						sb.WriteString(html.EscapeString(k))
+						sb.WriteString(html.EscapeString(kv.key))
 						sb.WriteString(`</td><td class="llm-tool-arg-val">`)
-						sb.WriteString(html.EscapeString(toolArgs[k]))
+						sb.WriteString(html.EscapeString(kv.val))
 						sb.WriteString(`</td></tr>`)
 					}
 					sb.WriteString(`</table>`)
