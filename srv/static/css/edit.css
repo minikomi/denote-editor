@@ -421,7 +421,6 @@ html, body {
 
 /* Image preview in overlay */
 .editor-overlay .line.image-line {
-    padding: 4px 0;
     color: #6a9fb5;
 }
 
