@@ -893,31 +893,142 @@
         textarea.focus();
     }
     
+    // Get the range of lines for a header's subtree (header + all children)
+    function getHeaderSubtree(lines, headerLineIndex) {
+        const headerMatch = lines[headerLineIndex].match(/^(\*+)\s/);
+        if (!headerMatch) return { start: headerLineIndex, end: headerLineIndex };
+        
+        const level = headerMatch[1].length;
+        let end = headerLineIndex;
+        
+        // Find where this subtree ends (next header of same or higher level, or end of file)
+        for (let i = headerLineIndex + 1; i < lines.length; i++) {
+            const nextMatch = lines[i].match(/^(\*+)\s/);
+            if (nextMatch && nextMatch[1].length <= level) {
+                break;
+            }
+            end = i;
+        }
+        
+        return { start: headerLineIndex, end };
+    }
+    
+    // Find the previous sibling subtree for a header
+    function findPrevSibling(lines, headerLineIndex) {
+        const headerMatch = lines[headerLineIndex].match(/^(\*+)\s/);
+        if (!headerMatch) return null;
+        
+        const level = headerMatch[1].length;
+        
+        // Search backwards for a header of same level
+        for (let i = headerLineIndex - 1; i >= 0; i--) {
+            const prevMatch = lines[i].match(/^(\*+)\s/);
+            if (prevMatch) {
+                if (prevMatch[1].length === level) {
+                    return getHeaderSubtree(lines, i);
+                } else if (prevMatch[1].length < level) {
+                    // Hit parent header, no sibling above
+                    return null;
+                }
+            }
+        }
+        return null;
+    }
+    
+    // Find the next sibling subtree for a header
+    function findNextSibling(lines, headerLineIndex) {
+        const subtree = getHeaderSubtree(lines, headerLineIndex);
+        const headerMatch = lines[headerLineIndex].match(/^(\*+)\s/);
+        if (!headerMatch) return null;
+        
+        const level = headerMatch[1].length;
+        
+        // Look at the line after our subtree ends
+        const nextLineIndex = subtree.end + 1;
+        if (nextLineIndex >= lines.length) return null;
+        
+        const nextMatch = lines[nextLineIndex].match(/^(\*+)\s/);
+        if (nextMatch && nextMatch[1].length === level) {
+            return getHeaderSubtree(lines, nextLineIndex);
+        }
+        
+        return null;
+    }
+    
     function moveBlockUp() {
-        const { lineIndex } = getLineAtCursor();
+        const { lineIndex, text } = getLineAtCursor();
         if (lineIndex === 0) return;
         const lines = textarea.value.split('\n');
-        [lines[lineIndex - 1], lines[lineIndex]] = [lines[lineIndex], lines[lineIndex - 1]];
-        textarea.value = lines.join('\n');
-        // Move cursor to the swapped line
-        let pos = 0;
-        for (let i = 0; i < lineIndex - 1; i++) pos += lines[i].length + 1;
-        textarea.selectionStart = textarea.selectionEnd = pos;
+        
+        // Check if current line is a header
+        const headerMatch = text.match(/^(\*+)\s/);
+        
+        if (headerMatch) {
+            // Move entire subtree
+            const subtree = getHeaderSubtree(lines, lineIndex);
+            const prevSibling = findPrevSibling(lines, lineIndex);
+            
+            if (prevSibling) {
+                // Extract subtree lines
+                const subtreeLines = lines.splice(subtree.start, subtree.end - subtree.start + 1);
+                // Insert before previous sibling
+                lines.splice(prevSibling.start, 0, ...subtreeLines);
+                
+                textarea.value = lines.join('\n');
+                // Position cursor at new location of header
+                let pos = 0;
+                for (let i = 0; i < prevSibling.start; i++) pos += lines[i].length + 1;
+                textarea.selectionStart = textarea.selectionEnd = pos;
+            }
+        } else {
+            // Non-header: just swap single line
+            [lines[lineIndex - 1], lines[lineIndex]] = [lines[lineIndex], lines[lineIndex - 1]];
+            textarea.value = lines.join('\n');
+            let pos = 0;
+            for (let i = 0; i < lineIndex - 1; i++) pos += lines[i].length + 1;
+            textarea.selectionStart = textarea.selectionEnd = pos;
+        }
+        
         updateOverlay();
         scheduleSave();
         textarea.focus();
     }
     
     function moveBlockDown() {
-        const { lineIndex } = getLineAtCursor();
+        const { lineIndex, text } = getLineAtCursor();
         const lines = textarea.value.split('\n');
         if (lineIndex >= lines.length - 1) return;
-        [lines[lineIndex], lines[lineIndex + 1]] = [lines[lineIndex + 1], lines[lineIndex]];
-        textarea.value = lines.join('\n');
-        // Move cursor to the swapped line
-        let pos = 0;
-        for (let i = 0; i <= lineIndex; i++) pos += lines[i].length + 1;
-        textarea.selectionStart = textarea.selectionEnd = pos;
+        
+        // Check if current line is a header
+        const headerMatch = text.match(/^(\*+)\s/);
+        
+        if (headerMatch) {
+            // Move entire subtree
+            const subtree = getHeaderSubtree(lines, lineIndex);
+            const nextSibling = findNextSibling(lines, lineIndex);
+            
+            if (nextSibling) {
+                // Extract next sibling's lines first (they come after)
+                const nextLines = lines.splice(nextSibling.start, nextSibling.end - nextSibling.start + 1);
+                // Insert them before current subtree
+                lines.splice(subtree.start, 0, ...nextLines);
+                
+                textarea.value = lines.join('\n');
+                // Position cursor at new location of header
+                let pos = 0;
+                const newHeaderIndex = subtree.start + nextLines.length;
+                for (let i = 0; i < newHeaderIndex; i++) pos += lines[i].length + 1;
+                textarea.selectionStart = textarea.selectionEnd = pos;
+            }
+        } else {
+            // Non-header: just swap single line
+            [lines[lineIndex], lines[lineIndex + 1]] = [lines[lineIndex + 1], lines[lineIndex]];
+            textarea.value = lines.join('\n');
+            let pos = 0;
+            for (let i = 0; i <= lineIndex; i++) pos += lines[i].length + 1;
+            textarea.selectionStart = textarea.selectionEnd = pos;
+        }
+        
         updateOverlay();
         scheduleSave();
         textarea.focus();
