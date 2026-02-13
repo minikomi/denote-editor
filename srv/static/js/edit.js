@@ -26,15 +26,40 @@
     
     // ==================== CORE EDITING ====================
     
+    // Auto-resize textarea to fit content (enables page scroll instead of internal scroll)
+    function autoResize() {
+        // Reset height to auto to measure content
+        textarea.style.height = 'auto';
+        const editorArea = textarea.parentElement;
+        const contentHeight = textarea.scrollHeight;
+        const minHeight = editorArea.offsetHeight;
+        const newHeight = Math.max(contentHeight, minHeight);
+        textarea.style.height = newHeight + 'px';
+        overlay.style.height = newHeight + 'px';
+    }
+    
     textarea.addEventListener('input', () => {
         updateOverlay();
+        autoResize();
         scheduleSave();
     });
     
+    // No scroll sync needed anymore - page scrolls instead
+    // But keep it in case of any edge cases
     textarea.addEventListener('scroll', () => {
         overlay.scrollTop = textarea.scrollTop;
         overlay.scrollLeft = textarea.scrollLeft;
         gutter.scrollTop = textarea.scrollTop;
+    });
+    
+    // Initial resize
+    autoResize();
+    
+    // Update table toolbar on selection change (cursor move)
+    document.addEventListener('selectionchange', () => {
+        if (document.activeElement === textarea) {
+            updateTableToolbar();
+        }
     });
     
     function updateOverlay() {
@@ -239,14 +264,14 @@
         status.className = 'editor-status saving';
         
         try {
-            const response = await fetch(`/api/note/${noteId}`, {
-                method: 'PUT',
+            const response = await fetch(`/note/${noteId}/save`, {
+                method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     title: titleInput.value,
-                    tags: tagsInput.value.split(',').map(t => t.trim()).filter(t => t),
+                    tags: tagsInput.value,
                     date: currentDateStr,
-                    content: textarea.value
+                    body: textarea.value
                 })
             });
             
@@ -561,9 +586,11 @@
         
         for (let i = start; i <= end; i++) {
             if (/^\s*\|[-+]+\|\s*$/.test(lines[i])) {
+                // Separator line: add another column of dashes
                 lines[i] = lines[i].slice(0, -1) + '+------|';
             } else {
-                lines[i] = lines[i].slice(0, -1) + '     |';
+                // Data line: add a new empty cell by keeping the closing | and adding a new one
+                lines[i] = lines[i].slice(0, -1) + ' |      |';
             }
         }
         textarea.value = lines.join('\n');
@@ -597,6 +624,35 @@
         const sep = '|' + cells.map(c => '-'.repeat(Math.max(c.length + 2, 5))).join('+') + '|';
         lines.splice(lineIndex + 1, 0, sep);
         textarea.value = lines.join('\n');
+        updateOverlay();
+        scheduleSave();
+    }
+    
+    function moveTableRow(direction) {
+        const { lineIndex, start } = getLineAtCursor();
+        const lines = textarea.value.split('\n');
+        const { tableStart, tableEnd } = findTableBounds(lineIndex);
+        
+        // Can't move if not in table or trying to move outside bounds
+        const newIndex = lineIndex + direction;
+        if (newIndex < tableStart || newIndex > tableEnd) return;
+        
+        // Swap rows
+        const temp = lines[lineIndex];
+        lines[lineIndex] = lines[newIndex];
+        lines[newIndex] = temp;
+        
+        textarea.value = lines.join('\n');
+        
+        // Move cursor to new position
+        let newPos = 0;
+        for (let i = 0; i < newIndex; i++) {
+            newPos += lines[i].length + 1;
+        }
+        newPos += start - lines.slice(0, lineIndex).join('\n').length - 1;
+        if (newPos < 0) newPos = 0;
+        
+        textarea.setSelectionRange(newPos, newPos);
         updateOverlay();
         scheduleSave();
     }
@@ -641,6 +697,28 @@
         }
     });
     
+    // Also handle clicks in overflow menu (same actions)
+    overflowMenu.addEventListener('click', (e) => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        
+        const action = btn.dataset.action;
+
+        switch (action) {
+            case 'todo-cycle': cycleTodo(); break;
+            case 'redo': document.execCommand('redo'); break;
+            case 'table': insertTable(); break;
+            case 'move-up': moveBlockUp(); break;
+            case 'move-down': moveBlockDown(); break;
+            case 'properties': openPropertiesModal(); break;
+            case 'toggle-images': toggleImages(); break;
+            case 'versions': openVersionsModal(); break;
+        }
+        closeOverflow();
+    });
+    
     toolbarTable.addEventListener('click', (e) => {
         const btn = e.target.closest('button');
         if (!btn) return;
@@ -673,6 +751,8 @@
             case 'add-col': addTableColumn(); break;
             case 'del-col': deleteTableColumn(); break;
             case 'add-sep': addTableSeparator(); break;
+            case 'move-row-up': moveTableRow(-1); break;
+            case 'move-row-down': moveTableRow(1); break;
         }
         tableOverflow.classList.remove('visible');
         textarea.focus();
@@ -1187,7 +1267,7 @@
                 formData.append('file', file);
                 
                 try {
-                    const response = await fetch('/api/upload', {
+                    const response = await fetch('/api/upload-image', {
                         method: 'POST',
                         body: formData
                     });
