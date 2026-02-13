@@ -1264,7 +1264,7 @@
             
             for (const file of files) {
                 const formData = new FormData();
-                formData.append('file', file);
+                formData.append('image', file);
                 
                 try {
                     const response = await fetch('/api/upload-image', {
