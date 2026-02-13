@@ -406,7 +406,17 @@
     
     function indent() {
         const { lineStart, lineEnd, text } = getLineAtCursor();
-        const newText = '  ' + text;
+        let newText;
+        
+        // For headings: add a star (demote)
+        const headerMatch = text.match(/^(\*+)(\s.*)$/);
+        if (headerMatch) {
+            newText = '*' + headerMatch[1] + headerMatch[2];
+        } else {
+            // For other lines: add 2 spaces
+            newText = '  ' + text;
+        }
+        
         replaceLine(lineStart, lineEnd, newText);
         textarea.selectionStart = textarea.selectionEnd = lineStart + newText.length;
         textarea.focus();
@@ -414,7 +424,20 @@
     
     function dedent() {
         const { lineStart, lineEnd, text } = getLineAtCursor();
-        const newText = text.replace(/^  /, '');
+        let newText;
+        
+        // For headings: remove a star (promote), minimum 1 star
+        const headerMatch = text.match(/^(\*+)(\s.*)$/);
+        if (headerMatch && headerMatch[1].length > 1) {
+            newText = headerMatch[1].slice(1) + headerMatch[2];
+        } else if (headerMatch) {
+            // Already at level 1, don't change
+            newText = text;
+        } else {
+            // For other lines: remove 2 spaces
+            newText = text.replace(/^  /, '');
+        }
+        
         replaceLine(lineStart, lineEnd, newText);
         textarea.selectionStart = textarea.selectionEnd = lineStart + newText.length;
         textarea.focus();
