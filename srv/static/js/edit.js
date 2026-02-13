@@ -1409,27 +1409,83 @@
     
     const propsModal = document.getElementById('props-modal');
     const propsList = document.getElementById('props-list');
+    let propsDrawerInfo = { start: -1, end: -1, headerLineIndex: -1 };
     
     function openPropertiesModal() {
-        // Parse properties from content
-        const props = parseProperties();
-        renderPropertiesList(props);
+        // Find parent heading and its properties drawer
+        const { lineIndex } = getLineAtCursor();
+        const { properties, drawerStart, drawerEnd, headerLineIndex } = parsePropertiesForLine(lineIndex);
+        propsDrawerInfo = { start: drawerStart, end: drawerEnd, headerLineIndex };
+        renderPropertiesList(properties);
         propsModal.classList.add('open');
     }
     
-    function parseProperties() {
-        const text = textarea.value;
-        const props = [];
-        const propRegex = /^:([^:]+):\s*(.*)$/gm;
-        let match;
-        while ((match = propRegex.exec(text)) !== null) {
-            props.push({ key: match[1], value: match[2] });
+    function parsePropertiesForLine(targetLineIndex) {
+        const lines = textarea.value.split('\n');
+        const properties = [];
+        let drawerStart = -1;
+        let drawerEnd = -1;
+        let headerLineIndex = -1;
+        
+        // Find the nearest header at or above the target line
+        for (let i = targetLineIndex; i >= 0; i--) {
+            if (lines[i].match(/^\*+\s/)) {
+                headerLineIndex = i;
+                break;
+            }
         }
-        return props;
+        
+        // If we found a header, look for its property drawer immediately after
+        if (headerLineIndex >= 0) {
+            const nextLineIndex = headerLineIndex + 1;
+            if (nextLineIndex < lines.length && lines[nextLineIndex].trim() === ':PROPERTIES:') {
+                drawerStart = nextLineIndex;
+                for (let i = drawerStart + 1; i < lines.length; i++) {
+                    const trimmed = lines[i].trim();
+                    if (trimmed === ':END:') {
+                        drawerEnd = i;
+                        break;
+                    }
+                    const match = trimmed.match(/^:([^:]+):\s*(.*)$/);
+                    if (match) {
+                        properties.push({ key: match[1].trim(), value: match[2].trim() });
+                    }
+                }
+            }
+        } else {
+            // No header found - look for drawer at start of document
+            for (let i = 0; i < lines.length; i++) {
+                const trimmed = lines[i].trim();
+                if (trimmed === ':PROPERTIES:' && drawerStart === -1) {
+                    drawerStart = i;
+                    continue;
+                }
+                if (trimmed === ':END:' && drawerStart !== -1) {
+                    drawerEnd = i;
+                    break;
+                }
+                if (drawerStart !== -1 && drawerEnd === -1) {
+                    const match = trimmed.match(/^:([^:]+):\s*(.*)$/);
+                    if (match) {
+                        properties.push({ key: match[1].trim(), value: match[2].trim() });
+                    }
+                }
+                // Stop looking if we hit non-drawer content before finding a drawer
+                if (drawerStart === -1 && trimmed !== '' && !trimmed.startsWith(':')) {
+                    break;
+                }
+            }
+        }
+        
+        return { properties, drawerStart, drawerEnd, headerLineIndex };
     }
     
     function renderPropertiesList(props) {
         propsList.innerHTML = '';
+        if (props.length === 0) {
+            propsList.innerHTML = '<div class="props-empty">No properties. Click + to add.</div>';
+            return;
+        }
         props.forEach((prop, i) => {
             const row = document.createElement('div');
             row.className = 'props-row';
@@ -1438,12 +1494,20 @@
                 <input type="text" class="props-value-input" value="${escapeHtml(prop.value)}" placeholder="Value">
                 <button type="button" class="props-delete-btn">×</button>
             `;
-            row.querySelector('.props-delete-btn').addEventListener('click', () => row.remove());
+            row.querySelector('.props-delete-btn').addEventListener('click', () => {
+                row.remove();
+                if (propsList.querySelectorAll('.props-row').length === 0) {
+                    propsList.innerHTML = '<div class="props-empty">No properties. Click + to add.</div>';
+                }
+            });
             propsList.appendChild(row);
         });
     }
     
     document.getElementById('props-add-btn').addEventListener('click', () => {
+        const emptyMsg = propsList.querySelector('.props-empty');
+        if (emptyMsg) emptyMsg.remove();
+        
         const row = document.createElement('div');
         row.className = 'props-row';
         row.innerHTML = `
@@ -1451,7 +1515,12 @@
             <input type="text" class="props-value-input" placeholder="Value">
             <button type="button" class="props-delete-btn">×</button>
         `;
-        row.querySelector('.props-delete-btn').addEventListener('click', () => row.remove());
+        row.querySelector('.props-delete-btn').addEventListener('click', () => {
+            row.remove();
+            if (propsList.querySelectorAll('.props-row').length === 0) {
+                propsList.innerHTML = '<div class="props-empty">No properties. Click + to add.</div>';
+            }
+        });
         propsList.appendChild(row);
         row.querySelector('.props-key-input').focus();
     });
@@ -1460,35 +1529,50 @@
     document.getElementById('props-modal-cancel').addEventListener('click', () => propsModal.classList.remove('open'));
     
     document.getElementById('props-modal-save').addEventListener('click', () => {
-        // Build new properties block
+        // Collect properties from form
         const rows = propsList.querySelectorAll('.props-row');
         const props = [];
         rows.forEach(row => {
-            const key = row.querySelector('.props-key-input').value.trim();
+            const key = row.querySelector('.props-key-input').value.trim().toUpperCase();
             const value = row.querySelector('.props-value-input').value.trim();
-            if (key) props.push(`:${key}: ${value}`);
+            if (key) props.push({ key, value });
         });
         
-        // Replace or insert properties in content
-        let text = textarea.value;
-        const drawerRegex = /:PROPERTIES:\n([\s\S]*?):END:/;
-        const drawerMatch = text.match(drawerRegex);
+        const lines = textarea.value.split('\n');
         
+        // Build new drawer content
+        const drawerLines = [];
         if (props.length > 0) {
-            const drawer = `:PROPERTIES:\n${props.join('\n')}\n:END:`;
-            if (drawerMatch) {
-                text = text.replace(drawerRegex, drawer);
-            } else {
-                text = drawer + '\n' + text;
-            }
-        } else if (drawerMatch) {
-            text = text.replace(drawerRegex + '\n?', '');
+            drawerLines.push(':PROPERTIES:');
+            props.forEach(p => drawerLines.push(`:${p.key}: ${p.value}`));
+            drawerLines.push(':END:');
         }
         
-        textarea.value = text;
+        // Replace or insert drawer
+        let newLines;
+        if (propsDrawerInfo.start !== -1 && propsDrawerInfo.end !== -1) {
+            // Replace existing drawer
+            const before = lines.slice(0, propsDrawerInfo.start);
+            const after = lines.slice(propsDrawerInfo.end + 1);
+            newLines = [...before, ...drawerLines, ...after];
+        } else if (props.length > 0) {
+            // Insert new drawer after header (if found) or at start
+            let insertAt = 0;
+            if (propsDrawerInfo.headerLineIndex >= 0) {
+                insertAt = propsDrawerInfo.headerLineIndex + 1;
+            }
+            const before = lines.slice(0, insertAt);
+            const after = lines.slice(insertAt);
+            newLines = [...before, ...drawerLines, ...after];
+        } else {
+            newLines = lines;
+        }
+        
+        textarea.value = newLines.join('\n');
         updateOverlay();
         scheduleSave();
         propsModal.classList.remove('open');
+        textarea.focus();
     });
     
     // ==================== VERSIONS MODAL ====================
