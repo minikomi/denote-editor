@@ -86,6 +86,9 @@
     </div>
 </div>
 
+<!-- Hidden file input for image upload (needed for mobile) -->
+<input type="file" id="image-file-input" accept="image/*" multiple style="display: none;">
+
 <!-- Date Modal -->
 <div id="date-modal" class="modal-overlay">
     <div class="modal-content">
@@ -212,5 +215,5 @@ const DENOTE_CONFIG = {
     allTags: {{.AllTags | json}}
 };
 </script>
-<script src="/static/js/edit.js?v=76"></script>
+<script src="/static/js/edit.js?v=77"></script>
 {{end}}

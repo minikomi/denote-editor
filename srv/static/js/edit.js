@@ -1725,41 +1725,52 @@
     
     // ==================== IMAGE PICKER ====================
     
+    const imageFileInput = document.getElementById('image-file-input');
+    
     function openImagePicker() {
-        const input = document.createElement('input');
-        input.type = 'file';
-        input.accept = 'image/*';
-        input.multiple = true;
-        
-        input.onchange = async (e) => {
-            const files = Array.from(e.target.files);
-            if (files.length === 0) return;
-            
-            for (const file of files) {
-                const formData = new FormData();
-                formData.append('image', file);
-                
-                try {
-                    const response = await fetch('/api/upload-image', {
-                        method: 'POST',
-                        body: formData
-                    });
-                    
-                    if (response.ok) {
-                        const data = await response.json();
-                        insertAtCursor(`[[file:${data.path}]]\n`);
-                    } else {
-                        console.error('Upload failed:', await response.text());
-                    }
-                } catch (err) {
-                    console.error('Upload error:', err);
-                }
-            }
-            textarea.focus();
-        };
-        
-        input.click();
+        // Use the DOM input element (required for mobile browsers)
+        imageFileInput.value = ''; // Reset so same file can be selected again
+        imageFileInput.click();
     }
+    
+    imageFileInput.addEventListener('change', async (e) => {
+        const files = Array.from(e.target.files);
+        if (files.length === 0) return;
+        
+        for (const file of files) {
+            // Show placeholder while uploading
+            const placeholder = `[[uploading ${file.name}...]]`;
+            insertAtCursor(placeholder + '\n');
+            
+            const formData = new FormData();
+            formData.append('image', file);
+            
+            try {
+                const response = await fetch('/api/upload-image', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    // Replace placeholder with actual link
+                    textarea.value = textarea.value.replace(placeholder, `[[file:${data.path}]]`);
+                    updateOverlay();
+                    scheduleSave();
+                } else {
+                    console.error('Upload failed:', await response.text());
+                    // Replace placeholder with error
+                    textarea.value = textarea.value.replace(placeholder, `[[upload failed: ${file.name}]]`);
+                    updateOverlay();
+                }
+            } catch (err) {
+                console.error('Upload error:', err);
+                textarea.value = textarea.value.replace(placeholder, `[[upload error: ${file.name}]]`);
+                updateOverlay();
+            }
+        }
+        textarea.focus();
+    });
     
     // ==================== TAGS AUTOCOMPLETE ====================
     
