@@ -371,7 +371,7 @@ html, body {
     margin: 0.75em 0;
     background: rgba(139, 115, 85, 0.06);
     border-radius: 6px;
-    padding: 4px 10px;
+    padding: 4px 10px 0 10px;
 }
 
 .org-aside-summary {
@@ -381,7 +381,7 @@ html, body {
     font-size: 0.95em;
     font-weight: 600;
     color: #5a5550;
-    padding: 0.25em 0;
+    padding: 0 0 4px 0;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1079,6 +1079,8 @@ html.modal-open body {
     text-transform: uppercase;
     letter-spacing: 0.5px;
     margin-bottom: 8px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid #ececec;
     opacity: 0.7;
 }
 
@@ -1104,6 +1106,7 @@ html.modal-open body {
     margin: 0;
     border: none;
     border-left: 3px solid #a0a0a8;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
     background: #fafafa;
 }
 
@@ -1123,11 +1126,15 @@ html.modal-open body {
 
 .llm-tool-call-line {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
+    gap: 12px;
 }
 
 .llm-tool-summary .llm-tool-name {
-    display: inline;
+    font-weight: 600;
+    color: #5a5068;
+    flex-shrink: 0;
+    padding-top: 2px;
 }
 
 .llm-tool-summary .llm-tool-arrow {
@@ -1135,6 +1142,8 @@ html.modal-open body {
     color: #9a8a7a;
     font-size: 0.9em;
     transition: transform 0.15s ease;
+    flex-shrink: 0;
+    padding-top: 2px;
 }
 
 .llm-tool[open] > .llm-tool-summary .llm-tool-arrow {
@@ -1153,15 +1162,31 @@ html.modal-open body {
     opacity: 0.7;
 }
 
-.llm-tool-name {
-    font-weight: 600;
-    color: #5a5068;
-    margin-right: 4px;
+.llm-tool-args-table {
+    border-collapse: collapse;
+    font-size: 12px;
+    flex-grow: 1;
+    min-width: 0;
 }
 
-.llm-tool-args {
-    color: #888;
-    font-size: 12px;
+.llm-tool-args-table tr:first-child td {
+    padding-top: 0;
+}
+
+.llm-tool-arg-key {
+    color: #808088;
+    padding-right: 12px;
+    padding-top: 2px;
+    padding-bottom: 0;
+    white-space: nowrap;
+    vertical-align: top;
+}
+
+.llm-tool-arg-val {
+    color: #555;
+    padding-top: 2px;
+    padding-bottom: 0;
+    word-break: break-all;
 }
 
 .llm-tool-content {
@@ -1179,4 +1204,18 @@ html.modal-open body {
     line-height: 1.5;
     white-space: pre-wrap;
     word-break: break-word;
+}
+
+
+.llm-content code {
+    background: #eff5fb;
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-size: 0.9em;
+}
+
+.llm-content pre code {
+    display: block;
+    padding: 12px;
+    overflow-x: auto;
 }

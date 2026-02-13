@@ -724,18 +724,6 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 		if strings.HasPrefix(strings.ToLower(trimmed), "#+begin_tool") {
 			closeAllLists()
 			collectingHeadingProps = false
-			// Extract tool name from #+begin_tool TOOLNAME args...
-			toolName := ""
-			toolArgs := ""
-			if len(trimmed) > 12 { // len("#+begin_tool") = 12
-				rest := strings.TrimSpace(trimmed[12:])
-				if idx := strings.Index(rest, " "); idx > 0 {
-					toolName = rest[:idx]
-					toolArgs = strings.TrimSpace(rest[idx+1:])
-				} else {
-					toolName = rest
-				}
-			}
 			var content []string
 			for i++; i < len(lines); i++ {
 				if strings.HasPrefix(strings.ToLower(strings.TrimSpace(lines[i])), "#+end_tool") {
@@ -743,24 +731,79 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 				}
 				content = append(content, lines[i])
 			}
+
+			// Parse tool name and args from the first line (elisp s-expression)
+			// Format: (:name "tool_name" :args (:key1 val1 :key2 val2))
+			toolName := ""
+			toolArgs := make(map[string]string)
+			var remainingContent []string
+
+			if len(content) > 0 {
+				firstLine := content[0]
+				if strings.HasPrefix(firstLine, "(:name") {
+					// Extract tool name
+					if nameMatch := regexp.MustCompile(`:name\s+"([^"]+)"`).FindStringSubmatch(firstLine); len(nameMatch) > 1 {
+						toolName = nameMatch[1]
+					}
+					// Extract args section
+					if argsIdx := strings.Index(firstLine, ":args ("); argsIdx > 0 {
+						argsSection := firstLine[argsIdx+7:] // Skip ":args ("
+						// Find matching closing paren
+						depth := 1
+						end := 0
+						for j := 0; j < len(argsSection) && depth > 0; j++ {
+							if argsSection[j] == '(' {
+								depth++
+							} else if argsSection[j] == ')' {
+								depth--
+							}
+							end = j
+						}
+						argsStr := argsSection[:end]
+						// Parse key-value pairs
+						argRe := regexp.MustCompile(`:([a-z_]+)\s+("[^"]*"|[^\s:)]+)`)
+						matches := argRe.FindAllStringSubmatch(argsStr, -1)
+						for _, m := range matches {
+							key := m[1]
+							val := strings.Trim(m[2], "\"")
+							toolArgs[key] = val
+						}
+					}
+					remainingContent = content[1:]
+				} else {
+					remainingContent = content
+				}
+			}
+
 			sb.WriteString(`<details class="llm-tool"><summary class="llm-tool-summary">`)
 			sb.WriteString(`<span class="llm-tool-role">Tool Call</span>`)
-			sb.WriteString(`<span class="llm-tool-call-line">`)
+			sb.WriteString(`<div class="llm-tool-call-line">`)
 			if toolName != "" {
 				sb.WriteString(`<span class="llm-tool-name">`)
 				sb.WriteString(html.EscapeString(toolName))
 				sb.WriteString(`</span>`)
-				if toolArgs != "" {
-					sb.WriteString(` `)
-					sb.WriteString(`<span class="llm-tool-args">`)
-					sb.WriteString(html.EscapeString(toolArgs))
-					sb.WriteString(`</span>`)
+				if len(toolArgs) > 0 {
+					sb.WriteString(`<table class="llm-tool-args-table">`)
+					// Sort keys for consistent ordering
+					keys := make([]string, 0, len(toolArgs))
+					for k := range toolArgs {
+						keys = append(keys, k)
+					}
+					sort.Strings(keys)
+					for _, k := range keys {
+						sb.WriteString(`<tr><td class="llm-tool-arg-key">`)
+						sb.WriteString(html.EscapeString(k))
+						sb.WriteString(`</td><td class="llm-tool-arg-val">`)
+						sb.WriteString(html.EscapeString(toolArgs[k]))
+						sb.WriteString(`</td></tr>`)
+					}
+					sb.WriteString(`</table>`)
 				}
 			}
 			sb.WriteString(`<span class="llm-tool-arrow">▸</span>`)
-			sb.WriteString(`</span>`)
+			sb.WriteString(`</div>`)
 			sb.WriteString(`</summary><div class="llm-tool-content"><pre>`)
-			sb.WriteString(html.EscapeString(strings.Join(content, "\n")))
+			sb.WriteString(html.EscapeString(strings.Join(remainingContent, "\n")))
 			sb.WriteString("</pre></div></details>\n")
 			continue
 		}
