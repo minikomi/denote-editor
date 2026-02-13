@@ -443,6 +443,84 @@
         textarea.focus();
     }
     
+    // ==================== COMMA-PREFIX SHORTCUTS ====================
+    // ,h = header, ,l = list, ,t = table, ,d = link modal, ,s = source block
+    
+    function handleCommaShortcut(key, pos) {
+        // Remove the comma
+        const before = textarea.value.substring(0, pos - 1);
+        const after = textarea.value.substring(pos);
+        textarea.value = before + after;
+        
+        const { lineStart, lineEnd, text } = getLineAtCursor();
+        const lines = textarea.value.split('\n');
+        const lineIndex = before.split('\n').length - 1;
+        
+        if (key === 'h') {
+            // Find nearest header level
+            let level = 1;
+            for (let i = lineIndex - 1; i >= 0; i--) {
+                const match = lines[i].match(/^(\*+)\s/);
+                if (match) {
+                    level = match[1].length;
+                    break;
+                }
+            }
+            // Insert header on new line after current
+            const prefix = '*'.repeat(level) + ' ';
+            const newLine = '\n' + prefix;
+            textarea.value = before + after.substring(0, lineEnd - pos + 1) + newLine + after.substring(lineEnd - pos + 1);
+            textarea.selectionStart = textarea.selectionEnd = lineEnd + newLine.length;
+            updateOverlay();
+            scheduleSave();
+        } else if (key === 'l') {
+            // Find indent from current line if it's a list
+            let indent = '';
+            const listMatch = text.match(/^(\s*)[-+]\s/);
+            if (listMatch) indent = listMatch[1];
+            const prefix = indent + '- ';
+            const newLine = '\n' + prefix;
+            textarea.value = before + after.substring(0, lineEnd - pos + 1) + newLine + after.substring(lineEnd - pos + 1);
+            textarea.selectionStart = textarea.selectionEnd = lineEnd + newLine.length;
+            updateOverlay();
+            scheduleSave();
+        } else if (key === 't') {
+            // Use words on current line as headers, or default
+            const lineText = text.replace(',', '').trim();
+            let headers = ['Col1', 'Col2'];
+            if (lineText) {
+                headers = lineText.split(/\s+/).filter(w => w);
+                if (headers.length < 2) headers.push('Col2');
+            }
+            const colWidths = headers.map(h => Math.max(h.length, 3));
+            const headerRow = '| ' + headers.map((h, i) => h.padEnd(colWidths[i])).join(' | ') + ' |';
+            const sepRow = '|' + colWidths.map(w => '-'.repeat(w + 2)).join('+') + '|';
+            const dataRow = '| ' + colWidths.map(w => ' '.repeat(w)).join(' | ') + ' |';
+            const table = '\n' + headerRow + '\n' + sepRow + '\n' + dataRow;
+            // Replace current line content, add table
+            const lineStartPos = before.lastIndexOf('\n') + 1;
+            textarea.value = textarea.value.substring(0, lineStartPos) + table + after.substring(lineEnd - pos + 1);
+            // Position cursor in first cell of data row
+            const dataRowStart = lineStartPos + headerRow.length + 1 + sepRow.length + 1 + 2;
+            textarea.selectionStart = textarea.selectionEnd = dataRowStart + 2;
+            updateOverlay();
+            scheduleSave();
+        } else if (key === 'd') {
+            // Open link modal
+            openLinkModal('', '', null);
+        } else if (key === 's') {
+            // Insert source block
+            const block = '\n#+begin_src \n\n#+end_src';
+            textarea.value = before + after.substring(0, lineEnd - pos + 1) + block + after.substring(lineEnd - pos + 1);
+            // Position cursor on empty line inside block
+            const cursorPos = lineEnd + '\n#+begin_src \n'.length;
+            textarea.selectionStart = textarea.selectionEnd = cursorPos;
+            updateOverlay();
+            scheduleSave();
+        }
+        textarea.focus();
+    }
+    
     // ==================== SMART ENTER ====================
     
     textarea.addEventListener('keydown', (e) => {
@@ -507,6 +585,15 @@
         
         // Cmd/Ctrl+Z for undo (browser native works)
         // Cmd/Ctrl+Shift+Z for redo (browser native works)
+        
+        // Comma-prefix shortcuts: ,h ,l ,t ,d ,s
+        if (['h', 'l', 't', 'd', 's'].includes(e.key)) {
+            const pos = textarea.selectionStart;
+            if (pos >= 1 && textarea.value[pos - 1] === ',') {
+                e.preventDefault();
+                handleCommaShortcut(e.key, pos);
+            }
+        }
     });
     
     // ==================== TABLE SUPPORT ====================
