@@ -1269,12 +1269,25 @@
         linkInsertPos = textarea.selectionStart;
         editingLink = findLinkAtCursor();
         
+        // Reset state
+        linkPageSearch.value = '';
+        linkPageResults.innerHTML = '';
+        linkPageResults.classList.remove('has-results');
+        linkPageSelected.style.display = 'none';
+        linkPageDescription.value = '';
+        linkUrlInput.value = '';
+        linkDescInput.value = '';
+        selectedPage = null;
+        
         if (editingLink) {
             // Editing existing link
             if (editingLink.url.startsWith('denote:')) {
-                // Internal link
+                // Internal link - extract ID and populate
+                const noteId = editingLink.url.replace('denote:', '');
                 selectTab('page');
                 linkPageDescription.value = editingLink.description || '';
+                // Look up the note title and show as selected
+                populateSelectedPage(noteId, editingLink.description);
             } else {
                 selectTab('url');
                 linkUrlInput.value = editingLink.url;
@@ -1282,20 +1295,35 @@
             }
             document.getElementById('link-modal-delete').style.display = '';
         } else {
-            // New link
-            linkPageSearch.value = '';
-            linkPageResults.innerHTML = '';
-            linkPageResults.classList.remove('has-results');
-            linkPageSelected.style.display = 'none';
-            linkPageDescription.value = '';
-            linkUrlInput.value = '';
-            linkDescInput.value = '';
-            selectedPage = null;
             document.getElementById('link-modal-delete').style.display = 'none';
         }
         
         linkModal.classList.add('open');
         linkPageSearch.focus();
+    }
+    
+    async function populateSelectedPage(noteId, description) {
+        // Try to find the note by ID to get its title
+        try {
+            const response = await fetch(`/api/notes?q=${encodeURIComponent(noteId)}`);
+            const notes = await response.json();
+            const note = notes.find(n => n.Identifier === noteId);
+            if (note) {
+                selectedPage = { id: note.Identifier, title: note.Title };
+                linkPageSelected.querySelector('.link-page-selected-title').textContent = note.Title;
+                linkPageSelected.style.display = '';
+            } else {
+                // Note not found, just use the ID
+                selectedPage = { id: noteId, title: description || noteId };
+                linkPageSelected.querySelector('.link-page-selected-title').textContent = description || noteId;
+                linkPageSelected.style.display = '';
+            }
+        } catch (err) {
+            // On error, just use what we have
+            selectedPage = { id: noteId, title: description || noteId };
+            linkPageSelected.querySelector('.link-page-selected-title').textContent = description || noteId;
+            linkPageSelected.style.display = '';
+        }
     }
     
     function findLinkAtCursor() {
