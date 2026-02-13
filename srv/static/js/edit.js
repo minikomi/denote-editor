@@ -1129,10 +1129,10 @@
             notes.slice(0, 10).forEach(note => {
                 const div = document.createElement('div');
                 div.className = 'link-page-result';
-                div.innerHTML = `<span class="link-page-result-title">${escapeHtml(note.title)}</span><span class="link-page-result-meta">${note.date}</span>`;
+                div.innerHTML = `<span class="link-page-result-title">${escapeHtml(note.Title)}</span><span class="link-page-result-meta">${note.DateStr}</span>`;
                 div.addEventListener('click', () => {
-                    selectedPage = { id: note.id, title: note.title };
-                    linkPageSelected.querySelector('.link-page-selected-title').textContent = note.title;
+                    selectedPage = { id: note.Identifier, title: note.Title };
+                    linkPageSelected.querySelector('.link-page-selected-title').textContent = note.Title;
                     linkPageSelected.style.display = '';
                     linkPageResults.classList.remove('has-results');
                 });
