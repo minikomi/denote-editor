@@ -369,9 +369,9 @@
         const textareaRect = textarea.getBoundingClientRect();
         const textareaTop = textareaRect.top + window.scrollY;
         
-        // Scroll so cursor is in middle of viewport
+        // Scroll so cursor is in middle of viewport (instant, no animation)
         const targetScroll = textareaTop + cursorY - (viewportHeight / 2);
-        window.scrollTo({ top: Math.max(0, targetScroll), behavior: 'smooth' });
+        window.scrollTo({ top: Math.max(0, targetScroll) });
     }
 
     function getLineAtCursor() {
@@ -1125,7 +1125,6 @@
         
         updateOverlay();
         scheduleSave();
-        textarea.focus();
         scrollCursorToCenter();
     }
     
@@ -1166,7 +1165,6 @@
         
         updateOverlay();
         scheduleSave();
-        textarea.focus();
         scrollCursorToCenter();
     }
     
