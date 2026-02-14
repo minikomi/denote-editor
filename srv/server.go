@@ -1186,6 +1186,27 @@ func (s *Server) HandleShare(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// HandleDebugLog writes frontend debug events to /tmp/events/ for debugging
+// Enable in browser console: window.DENOTE_DEBUG = true
+// Disable: window.DENOTE_DEBUG = false
+func (s *Server) HandleDebugLog(w http.ResponseWriter, r *http.Request) {
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		http.Error(w, "Failed to read body", 400)
+		return
+	}
+	
+	// Write to /tmp/events/ with timestamp filename
+	filename := fmt.Sprintf("/tmp/events/%s.json", time.Now().Format("20060102-150405.000"))
+	if err := os.WriteFile(filename, body, 0644); err != nil {
+		slog.Error("Failed to write debug log", "err", err)
+		http.Error(w, "Failed to write log", 500)
+		return
+	}
+	
+	w.WriteHeader(200)
+}
+
 func (s *Server) HandleUploadImage(w http.ResponseWriter, r *http.Request) {
 	// Limit upload size to 10MB
 	r.Body = http.MaxBytesReader(w, r.Body, 10<<20)
@@ -1247,8 +1268,8 @@ func (s *Server) HandleUploadImage(w http.ResponseWriter, r *http.Request) {
 		slog.Info("applied EXIF orientation correction")
 	}
 
-	// Resize if larger than 1200px on longest side
-	const maxDimension = 1200
+	// Resize if larger than 2000px on longest side
+	const maxDimension = 2000
 	bounds := img.Bounds()
 	origWidth := bounds.Dx()
 	origHeight := bounds.Dy()
@@ -1881,6 +1902,7 @@ func (s *Server) Serve(addr string) error {
 	mux.HandleFunc("POST /api/note/{id}/toggle-todo", s.HandleToggleTodo)
 	mux.HandleFunc("GET /api/maps-embed", s.HandleMapsEmbed)
 	mux.HandleFunc("POST /api/upload-image", s.HandleUploadImage)
+	mux.HandleFunc("POST /api/debug-log", s.HandleDebugLog)
 	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir(s.StaticDir))))
 	// Service worker must be served from root for proper scope
 	mux.HandleFunc("GET /sw.js", func(w http.ResponseWriter, r *http.Request) {
