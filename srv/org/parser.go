@@ -863,13 +863,24 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 					title = t
 				}
 			}
+			// Collect content, tracking nesting depth
 			var content []string
-			for i++; i < len(lines); i++ {
-				if strings.HasPrefix(strings.ToLower(strings.TrimSpace(lines[i])), "#+end_aside") {
-					break
+			depth := 1
+			for i++; i < len(lines) && depth > 0; i++ {
+				lineLower := strings.ToLower(strings.TrimSpace(lines[i]))
+				if strings.HasPrefix(lineLower, "#+begin_aside") {
+					depth++
+					content = append(content, lines[i])
+				} else if strings.HasPrefix(lineLower, "#+end_aside") {
+					depth--
+					if depth > 0 {
+						content = append(content, lines[i])
+					}
+				} else {
+					content = append(content, lines[i])
 				}
-				content = append(content, lines[i])
 			}
+			i-- // Adjust for the loop increment
 			sb.WriteString(`<details class="org-aside"><summary class="org-aside-summary">`)
 			sb.WriteString(html.EscapeString(title))
 			sb.WriteString(`</summary>`)
