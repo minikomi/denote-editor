@@ -2278,6 +2278,7 @@
         touchStartX = touch.clientX;
         touchStartY = touch.clientY;
         touchStartTime = Date.now();
+        const now = Date.now();
         
         // Check if starting from left edge (within 30px)
         if (touchStartX < 30) {
@@ -2285,7 +2286,6 @@
         } else {
             // Find which line we're on by checking y-position against overlay lines
             const overlay = document.getElementById('editor-overlay');
-            const overlayRect = overlay.getBoundingClientRect();
             const touchY = touch.clientY;
             
             // Find the line at this y position
@@ -2298,12 +2298,18 @@
             });
             
             if (foundLine) {
-                swipeTarget = { element: foundLine, lineIndex: parseInt(foundLine.dataset.lineIndex) };
+                const lineIndex = parseInt(foundLine.dataset.lineIndex);
+                swipeTarget = { element: foundLine, lineIndex: lineIndex };
+                
+                // If this looks like a double-tap starting, prevent text selection
+                if (now - lastTapTime < 400 && lastTapLineIndex === lineIndex) {
+                    e.preventDefault();
+                }
             } else {
                 swipeTarget = null;
             }
         }
-    }, { passive: true });
+    }, { passive: false });
     
     document.addEventListener('touchmove', (e) => {
         if (!swipeTarget) return;
