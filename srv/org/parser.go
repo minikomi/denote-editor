@@ -62,9 +62,18 @@ var (
 	todoKeywordRe  = regexp.MustCompile(`^(TODO|DOING|DONE|WAITING|CANCELLED|NEXT|STARTED)\s+`)
 	priorityRe     = regexp.MustCompile(`^\[#([A-C])\]\s+`)
 	checkboxRe     = regexp.MustCompile(`^(\s*)([-+])\s+\[([ Xx-])\]\s+(.*)$`)
+	// Org-mode escapes special syntax in blocks with a leading comma
+	escapedOrgLineRe = regexp.MustCompile(`^,(\*+\s|#\+)`)
 )
 
 // ParseFile parses a single org file
+// stripBlockEscapeComma removes the leading comma from escaped org-mode syntax
+// in blocks. Org-mode uses a leading comma to escape lines starting with * (headings)
+// or #+ (directives) inside blocks so they aren't interpreted as real syntax.
+func stripBlockEscapeComma(line string) string {
+	return escapedOrgLineRe.ReplaceAllString(line, "$1")
+}
+
 func ParseFile(path string) (*Note, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -648,7 +657,7 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 				if strings.HasPrefix(strings.ToLower(strings.TrimSpace(lines[i])), "#+end_export") {
 					break
 				}
-				htmlContent = append(htmlContent, lines[i])
+				htmlContent = append(htmlContent, stripBlockEscapeComma(lines[i]))
 			}
 			sb.WriteString(`<div class="html-embed">` + strings.Join(htmlContent, "\n") + "</div>\n")
 			continue
@@ -678,7 +687,7 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 				if strings.HasPrefix(strings.ToLower(strings.TrimSpace(lines[i])), "#+end_user") {
 					break
 				}
-				content = append(content, lines[i])
+				content = append(content, stripBlockEscapeComma(lines[i]))
 			}
 			sb.WriteString(`<div class="llm-message llm-user"><div class="llm-role">`)
 			sb.WriteString(html.EscapeString(roleTitle))
@@ -711,7 +720,7 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 				if strings.HasPrefix(strings.ToLower(strings.TrimSpace(lines[i])), "#+end_assistant") {
 					break
 				}
-				content = append(content, lines[i])
+				content = append(content, stripBlockEscapeComma(lines[i]))
 			}
 			sb.WriteString(`<div class="llm-message llm-assistant"><div class="llm-role">`)
 			sb.WriteString(html.EscapeString(roleTitle))
@@ -729,7 +738,7 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 				if strings.HasPrefix(strings.ToLower(strings.TrimSpace(lines[i])), "#+end_tool") {
 					break
 				}
-				content = append(content, lines[i])
+				content = append(content, stripBlockEscapeComma(lines[i]))
 			}
 
 			// Parse tool name and args from the first line (elisp s-expression)
@@ -831,7 +840,7 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 			continue
 		}
 		if inCodeBlock {
-			codeBlockContent = append(codeBlockContent, line)
+			codeBlockContent = append(codeBlockContent, stripBlockEscapeComma(line))
 			continue
 		}
 
@@ -844,7 +853,7 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 				if strings.HasPrefix(strings.ToLower(strings.TrimSpace(lines[i])), "#+end_quote") {
 					break
 				}
-				content = append(content, lines[i])
+				content = append(content, stripBlockEscapeComma(lines[i]))
 			}
 			sb.WriteString(`<blockquote class="org-quote">`)
 			sb.WriteString(renderOrgToHTML(content, 0, noteID))
@@ -870,14 +879,14 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 				lineLower := strings.ToLower(strings.TrimSpace(lines[i]))
 				if strings.HasPrefix(lineLower, "#+begin_aside") {
 					depth++
-					content = append(content, lines[i])
+					content = append(content, stripBlockEscapeComma(lines[i]))
 				} else if strings.HasPrefix(lineLower, "#+end_aside") {
 					depth--
 					if depth > 0 {
-						content = append(content, lines[i])
+						content = append(content, stripBlockEscapeComma(lines[i]))
 					}
 				} else {
-					content = append(content, lines[i])
+					content = append(content, stripBlockEscapeComma(lines[i]))
 				}
 			}
 			i-- // Adjust for the loop increment
