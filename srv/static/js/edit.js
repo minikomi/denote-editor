@@ -2244,11 +2244,22 @@
         if (touchStartX < 30) {
             swipeTarget = 'edge';
         } else {
-            // Check if on a header or list line in the overlay
-            const target = document.elementFromPoint(touch.clientX, touch.clientY);
-            const line = target?.closest('.line.header, .line.list');
-            if (line) {
-                swipeTarget = { element: line, lineIndex: parseInt(line.dataset.lineIndex) };
+            // Find which line we're on by checking y-position against overlay lines
+            const overlay = document.getElementById('editor-overlay');
+            const overlayRect = overlay.getBoundingClientRect();
+            const touchY = touch.clientY;
+            
+            // Find the line at this y position
+            let foundLine = null;
+            overlay.querySelectorAll('.line.header, .line.list').forEach(line => {
+                const lineRect = line.getBoundingClientRect();
+                if (touchY >= lineRect.top && touchY <= lineRect.bottom) {
+                    foundLine = line;
+                }
+            });
+            
+            if (foundLine) {
+                swipeTarget = { element: foundLine, lineIndex: parseInt(foundLine.dataset.lineIndex) };
             } else {
                 swipeTarget = null;
             }
