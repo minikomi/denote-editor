@@ -139,6 +139,11 @@
                 }
             }
             
+            // List item detection
+            if (/^\s*[-+]\s/.test(line)) {
+                classes.push('list');
+            }
+            
             // Table row detection
             if (tableInfo.rows.has(i)) {
                 classes.push('table-row');
