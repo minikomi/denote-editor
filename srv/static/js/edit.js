@@ -425,9 +425,14 @@
     function replaceLines(firstLineStart, lastLineEnd, newLines) {
         const text = textarea.value;
         const newText = newLines.join('\n');
+        const cursorWasAt = textarea.selectionStart;
         textarea.value = text.substring(0, firstLineStart) + newText + text.substring(lastLineEnd);
-        textarea.selectionStart = firstLineStart;
-        textarea.selectionEnd = firstLineStart + newText.length;
+        
+        // Keep cursor near where it was (adjust for length change)
+        const lengthDiff = newText.length - (lastLineEnd - firstLineStart);
+        const newCursorPos = Math.min(cursorWasAt + lengthDiff, firstLineStart + newText.length);
+        textarea.selectionStart = textarea.selectionEnd = newCursorPos;
+        
         updateOverlay();
         scheduleSave();
     }
