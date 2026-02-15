@@ -395,6 +395,43 @@
         scheduleSave();
     }
     
+    // Get all lines in the current selection (or just the cursor line if no selection)
+    function getSelectedLines() {
+        const text = textarea.value;
+        const selStart = textarea.selectionStart;
+        const selEnd = textarea.selectionEnd;
+        
+        // Find start of first selected line
+        const beforeStart = text.substring(0, selStart);
+        const firstLineStart = beforeStart.lastIndexOf('\n') + 1;
+        
+        // Find end of last selected line
+        let lastLineEnd = text.indexOf('\n', selEnd);
+        if (lastLineEnd === -1) lastLineEnd = text.length;
+        
+        // Get the selected text region (full lines)
+        const selectedText = text.substring(firstLineStart, lastLineEnd);
+        const lines = selectedText.split('\n');
+        
+        return {
+            firstLineStart,
+            lastLineEnd,
+            lines,
+            hasSelection: selStart !== selEnd
+        };
+    }
+    
+    // Replace multiple lines at once
+    function replaceLines(firstLineStart, lastLineEnd, newLines) {
+        const text = textarea.value;
+        const newText = newLines.join('\n');
+        textarea.value = text.substring(0, firstLineStart) + newText + text.substring(lastLineEnd);
+        textarea.selectionStart = firstLineStart;
+        textarea.selectionEnd = firstLineStart + newText.length;
+        updateOverlay();
+        scheduleSave();
+    }
+    
     function insertAtCursor(str) {
         const pos = textarea.selectionStart;
         const text = textarea.value;
@@ -426,17 +463,31 @@
     }
     
     function toggleList() {
-        const { lineStart, lineEnd, text } = getLineAtCursor();
-        const listMatch = text.match(/^(\s*)[-+]\s/);
-        let newText;
-        if (listMatch) {
-            newText = text.replace(/^(\s*)[-+]\s/, '$1');
-        } else {
-            const indent = text.match(/^(\s*)/)[1];
-            newText = indent + '- ' + text.trimStart();
-        }
-        replaceLine(lineStart, lineEnd, newText);
-        textarea.selectionStart = textarea.selectionEnd = lineStart + newText.length;
+        const { firstLineStart, lastLineEnd, lines } = getSelectedLines();
+        
+        // Check if ALL lines are already list items
+        const allAreLists = lines.every(line => /^\s*[-+]\s/.test(line) || line.trim() === '');
+        
+        const newLines = lines.map(line => {
+            // Skip empty lines, headers, and other org syntax
+            if (line.trim() === '' || /^\*+\s/.test(line) || /^#\+/.test(line)) {
+                return line;
+            }
+            
+            if (allAreLists) {
+                // Remove list marker
+                return line.replace(/^(\s*)[-+]\s/, '$1');
+            } else {
+                // Add list marker if not already a list
+                if (/^\s*[-+]\s/.test(line)) {
+                    return line;
+                }
+                const indent = line.match(/^(\s*)/)[1];
+                return indent + '- ' + line.trimStart();
+            }
+        });
+        
+        replaceLines(firstLineStart, lastLineEnd, newLines);
         textarea.focus();
     }
     
@@ -1149,18 +1200,38 @@
     }
     
     function cycleTodo() {
-        const { lineStart, lineEnd, text } = getLineAtCursor();
-        let newText = text;
-        if (/^\*+\s+TODO\s/.test(text)) {
-            newText = text.replace(/^(\*+\s+)TODO\s/, '$1DONE ');
-        } else if (/^\*+\s+DONE\s/.test(text)) {
-            newText = text.replace(/^(\*+\s+)DONE\s/, '$1');
-        } else if (/^\*+\s/.test(text)) {
-            newText = text.replace(/^(\*+\s)/, '$1TODO ');
-        }
-        if (newText !== text) {
-            replaceLine(lineStart, lineEnd, newText);
-        }
+        const { firstLineStart, lastLineEnd, lines } = getSelectedLines();
+        
+        const newLines = lines.map(line => {
+            // Skip empty lines and org syntax (except headers and lists)
+            if (line.trim() === '' || /^#\+/.test(line)) {
+                return line;
+            }
+            
+            // Handle headers: TODO -> DONE -> plain
+            if (/^\*+\s+TODO\s/.test(line)) {
+                return line.replace(/^(\*+\s+)TODO\s/, '$1DONE ');
+            } else if (/^\*+\s+DONE\s/.test(line)) {
+                return line.replace(/^(\*+\s+)DONE\s/, '$1');
+            } else if (/^\*+\s/.test(line)) {
+                return line.replace(/^(\*+\s)/, '$1TODO ');
+            }
+            
+            // Handle checkbox lists: [ ] -> [X] -> plain list -> [ ]
+            if (/^(\s*)[-+]\s\[X\]\s/.test(line)) {
+                return line.replace(/^(\s*)[-+]\s\[X\]\s/, '$1- ');
+            } else if (/^(\s*)[-+]\s\[\s?\]\s/.test(line)) {
+                return line.replace(/^(\s*)[-+]\s\[\s?\]\s/, '$1- [X] ');
+            } else if (/^(\s*)[-+]\s/.test(line)) {
+                return line.replace(/^(\s*)[-+]\s/, '$1- [ ] ');
+            }
+            
+            // Handle plain text: convert to checkbox
+            const indent = line.match(/^(\s*)/)[1];
+            return indent + '- [ ] ' + line.trimStart();
+        });
+        
+        replaceLines(firstLineStart, lastLineEnd, newLines);
         textarea.focus();
     }
     
