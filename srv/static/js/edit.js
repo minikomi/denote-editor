@@ -2217,6 +2217,111 @@
         }
     });
     
+    // ==================== SWIPE GESTURES ====================
+    
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let touchStartTime = 0;
+    let swipeTarget = null;
+    
+    document.addEventListener('touchstart', (e) => {
+        const touch = e.touches[0];
+        touchStartX = touch.clientX;
+        touchStartY = touch.clientY;
+        touchStartTime = Date.now();
+        
+        // Check if starting from left edge (within 30px)
+        if (touchStartX < 30) {
+            swipeTarget = 'edge';
+        } else {
+            // Check if on a header or list line in the overlay
+            const target = document.elementFromPoint(touch.clientX, touch.clientY);
+            const line = target?.closest('.line.header, .line.list');
+            if (line) {
+                swipeTarget = { element: line, lineIndex: parseInt(line.dataset.lineIndex) };
+            } else {
+                swipeTarget = null;
+            }
+        }
+    }, { passive: true });
+    
+    document.addEventListener('touchmove', (e) => {
+        if (!swipeTarget) return;
+        
+        const touch = e.touches[0];
+        const deltaX = touch.clientX - touchStartX;
+        const deltaY = touch.clientY - touchStartY;
+        
+        // If vertical movement is greater, cancel swipe
+        if (Math.abs(deltaY) > Math.abs(deltaX) + 10) {
+            swipeTarget = null;
+            return;
+        }
+    }, { passive: true });
+    
+    document.addEventListener('touchend', (e) => {
+        if (!swipeTarget) return;
+        
+        const touch = e.changedTouches[0];
+        const deltaX = touch.clientX - touchStartX;
+        const deltaY = touch.clientY - touchStartY;
+        const deltaTime = Date.now() - touchStartTime;
+        
+        // Need minimum horizontal swipe (50px) and reasonable speed (< 500ms)
+        // and horizontal > vertical
+        if (Math.abs(deltaX) < 50 || deltaTime > 500 || Math.abs(deltaY) > Math.abs(deltaX)) {
+            swipeTarget = null;
+            return;
+        }
+        
+        if (swipeTarget === 'edge' && deltaX > 80) {
+            // Swipe right from left edge - go back
+            window.location.href = '/';
+        } else if (swipeTarget && swipeTarget.lineIndex !== undefined) {
+            // Swipe on header/list - indent/dedent
+            const lines = textarea.value.split('\n');
+            const lineIndex = swipeTarget.lineIndex;
+            const lineText = lines[lineIndex];
+            
+            if (!lineText) {
+                swipeTarget = null;
+                return;
+            }
+            
+            // Check if it's a header
+            const headerMatch = lineText.match(/^(\*+)(\s.*)/);
+            if (headerMatch) {
+                if (deltaX > 50) {
+                    // Swipe right - indent (add *)
+                    lines[lineIndex] = '*' + headerMatch[1] + headerMatch[2];
+                } else if (deltaX < -50 && headerMatch[1].length > 1) {
+                    // Swipe left - dedent (remove *)
+                    lines[lineIndex] = headerMatch[1].slice(1) + headerMatch[2];
+                }
+                textarea.value = lines.join('\n');
+                updateOverlay();
+                scheduleSave();
+            } else {
+                // Check if it's a list item
+                const listMatch = lineText.match(/^(\s*)([-+]\s)(.*)/);
+                if (listMatch) {
+                    if (deltaX > 50) {
+                        // Swipe right - indent (add 2 spaces)
+                        lines[lineIndex] = listMatch[1] + '  ' + listMatch[2] + listMatch[3];
+                    } else if (deltaX < -50 && listMatch[1].length >= 2) {
+                        // Swipe left - dedent (remove 2 spaces)
+                        lines[lineIndex] = listMatch[1].slice(2) + listMatch[2] + listMatch[3];
+                    }
+                    textarea.value = lines.join('\n');
+                    updateOverlay();
+                    scheduleSave();
+                }
+            }
+        }
+        
+        swipeTarget = null;
+    }, { passive: true });
+    
     // ==================== INITIALIZATION COMPLETE ====================
     
     // Initialize
