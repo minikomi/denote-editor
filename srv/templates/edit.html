@@ -65,13 +65,15 @@
             <button type="button" class="toolbar-more" data-action="table-more" title="More">⋯</button>
         </div>
         <div class="toolbar-overflow toolbar-table-overflow" id="toolbar-table-overflow">
-            <button type="button" data-table-action="align">≡ Align</button>
+            <button type="button" data-table-action="add-row">+ Row</button>
             <button type="button" data-table-action="del-row">− Row</button>
             <button type="button" data-table-action="add-col">+ Col</button>
             <button type="button" data-table-action="del-col">− Col</button>
-            <button type="button" data-table-action="add-sep">+ ——</button>
-            <button type="button" data-table-action="move-row-up">↑ Move</button>
-            <button type="button" data-table-action="move-row-down">↓ Move</button>
+            <button type="button" data-table-action="move-row-up">↑ Row</button>
+            <button type="button" data-table-action="move-row-down">↓ Row</button>
+            <button type="button" data-table-action="move-col-left">← Col</button>
+            <button type="button" data-table-action="move-col-right">→ Col</button>
+            <button type="button" data-table-action="align">≡ Align</button>
         </div>
         <div class="toolbar-overflow" id="toolbar-overflow">
             <button type="button" data-action="move-up" title="Move block up">▲ Move up</button>
@@ -204,6 +206,26 @@
         <div class="modal-footer">
             <button type="button" class="modal-btn modal-btn-secondary" id="versions-modal-cancel">Close</button>
             <button type="button" class="modal-btn modal-btn-primary" id="versions-restore-btn" style="display: none;">Restore This Version</button>
+        </div>
+    </div>
+</div>
+
+<!-- Table Modal -->
+<div id="table-modal" class="modal-overlay">
+    <div class="modal-content modal-content-wide">
+        <div class="modal-header">
+            <span class="modal-title">Insert Table</span>
+            <button type="button" class="modal-close" id="table-modal-close">✕</button>
+        </div>
+        <div class="modal-body" id="table-modal-body">
+            <div id="table-cols-list" class="table-cols-list"></div>
+            <button type="button" class="props-add-btn" id="table-add-col-btn">
+                <span class="props-add-icon">+</span> Add Column
+            </button>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="modal-btn modal-btn-secondary" id="table-modal-cancel">Cancel</button>
+            <button type="button" class="modal-btn modal-btn-primary" id="table-modal-save">Insert</button>
         </div>
     </div>
 </div>

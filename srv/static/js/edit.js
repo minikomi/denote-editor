@@ -617,10 +617,18 @@
             // Otherwise let default Enter behavior happen
         }
         
-        // Tab for indent
+        // Tab for indent (or table navigation)
         if (e.key === 'Tab') {
             e.preventDefault();
-            if (e.shiftKey) {
+            const { text } = getLineAtCursor();
+            if (/^\s*\|.*\|\s*$/.test(text)) {
+                // In table: Tab = next cell, Shift+Tab = prev cell
+                if (e.shiftKey) {
+                    navTableCell(-1, 0);
+                } else {
+                    tabToNextCellOrNewRow();
+                }
+            } else if (e.shiftKey) {
                 dedent();
             } else {
                 indent();
@@ -807,6 +815,64 @@
         alignTable();
     }
     
+    function moveTableColumn(direction) {
+        // direction: -1 = left, +1 = right
+        const { lineIndex } = getLineAtCursor();
+        const lines = textarea.value.split('\n');
+        const { start, end } = findTableBounds(lineIndex);
+        
+        // Find current cell index
+        const pos = textarea.selectionStart;
+        let lineStart = 0;
+        for (let i = 0; i < lineIndex; i++) lineStart += lines[i].length + 1;
+        const posInLine = pos - lineStart;
+        const cellBounds = getCellBoundaries(lines[lineIndex]);
+        let cellIndex = 0;
+        for (let i = 0; i < cellBounds.length; i++) {
+            const [s, e] = cellBounds[i];
+            if (posInLine >= s && posInLine <= e + 1) {
+                cellIndex = i;
+                break;
+            }
+        }
+        
+        const numCells = parseTableCells(lines[lineIndex]).length;
+        const newIndex = cellIndex + direction;
+        
+        // Can't move outside bounds
+        if (newIndex < 0 || newIndex >= numCells) return;
+        
+        // Swap columns in all rows
+        for (let i = start; i <= end; i++) {
+            const cells = parseTableCells(lines[i]);
+            if (cells.length > Math.max(cellIndex, newIndex)) {
+                const temp = cells[cellIndex];
+                cells[cellIndex] = cells[newIndex];
+                cells[newIndex] = temp;
+                
+                if (/^\s*\|[-+]+\|\s*$/.test(lines[i])) {
+                    lines[i] = '|' + cells.map(() => '---').join('+') + '|';
+                } else {
+                    lines[i] = '| ' + cells.join(' | ') + ' |';
+                }
+            }
+        }
+        
+        textarea.value = lines.join('\n');
+        alignTable();
+        
+        // Reposition cursor to the moved column
+        const newLines = textarea.value.split('\n');
+        let newPos = 0;
+        for (let i = 0; i < lineIndex; i++) newPos += newLines[i].length + 1;
+        const newBounds = getCellBoundaries(newLines[lineIndex]);
+        if (newBounds[newIndex]) {
+            newPos += newBounds[newIndex][0] + 1;
+        }
+        textarea.selectionStart = textarea.selectionEnd = newPos;
+        textarea.focus();
+    }
+    
     function addTableSeparator() {
         const { lineIndex } = getLineAtCursor();
         const lines = textarea.value.split('\n');
@@ -939,13 +1005,15 @@
         
         const action = btn.dataset.tableAction;
         switch (action) {
-            case 'align': alignTable(); break;
+            case 'add-row': addTableRow(); break;
             case 'del-row': deleteTableRow(); break;
             case 'add-col': addTableColumn(); break;
             case 'del-col': deleteTableColumn(); break;
-            case 'add-sep': addTableSeparator(); break;
             case 'move-row-up': moveTableRow(-1); break;
             case 'move-row-down': moveTableRow(1); break;
+            case 'move-col-left': moveTableColumn(-1); break;
+            case 'move-col-right': moveTableColumn(1); break;
+            case 'align': alignTable(); break;
         }
         tableOverflow.classList.remove('visible');
         textarea.focus();
@@ -1006,8 +1074,45 @@
     }
     
     function insertTable() {
-        const table = '| Col1 | Col2 | Col3 |\n|------+------+------|\n|      |      |      |';
-        insertAtCursor('\n' + table + '\n');
+        const { lineStart, lineEnd, text } = getLineAtCursor();
+        const trimmed = text.trim();
+        
+        if (trimmed) {
+            // There's text on the line - parse it into columns
+            let columns;
+            if (trimmed.includes('|')) {
+                columns = trimmed.split('|').map(c => c.trim()).filter(c => c);
+            } else if (trimmed.includes(',')) {
+                columns = trimmed.split(',').map(c => c.trim()).filter(c => c);
+            } else {
+                columns = trimmed.split(/\s+/).filter(c => c);
+            }
+            
+            if (columns.length > 0) {
+                insertTableFromColumns(columns, lineStart, lineEnd);
+                return;
+            }
+        }
+        
+        // Empty line - show modal
+        openTableModal();
+    }
+    
+    function insertTableFromColumns(columns, lineStart, lineEnd) {
+        const headerRow = '| ' + columns.join(' | ') + ' |';
+        const sepRow = '|' + columns.map(c => '-'.repeat(Math.max(c.length + 2, 5))).join('+') + '|';
+        const dataRow = '| ' + columns.map(c => ' '.repeat(Math.max(c.length, 3))).join(' | ') + ' |';
+        const table = headerRow + '\n' + sepRow + '\n' + dataRow;
+        
+        // Replace current line with the table
+        textarea.value = textarea.value.substring(0, lineStart) + table + textarea.value.substring(lineEnd);
+        
+        // Position cursor in the first data cell
+        const dataRowStart = lineStart + headerRow.length + 1 + sepRow.length + 1;
+        textarea.selectionStart = textarea.selectionEnd = dataRowStart + 2; // After "| "
+        
+        updateOverlay();
+        scheduleSave();
         textarea.focus();
     }
     
@@ -1249,6 +1354,84 @@
         }
         
         textarea.selectionStart = textarea.selectionEnd = newPos;
+        textarea.focus();
+    }
+    
+    // Tab moves to next cell, or creates a new row if at last cell
+    function tabToNextCellOrNewRow() {
+        var info = getLineAtCursor();
+        var lineIndex = info.lineIndex;
+        var lines = textarea.value.split('\n');
+        var line = lines[lineIndex];
+        
+        var pos = textarea.selectionStart;
+        var lineStart = 0;
+        for (var i = 0; i < lineIndex; i++) lineStart += lines[i].length + 1;
+        var posInLine = pos - lineStart;
+        
+        var cellBounds = getCellBoundaries(line);
+        var cellIndex = 0;
+        for (var j = 0; j < cellBounds.length; j++) {
+            var bounds = cellBounds[j];
+            if (posInLine >= bounds[0] && posInLine <= bounds[1] + 1) {
+                cellIndex = j;
+                break;
+            }
+        }
+        
+        // Are we at the last cell?
+        var isLastCell = cellIndex >= cellBounds.length - 1;
+        
+        // Check if next line exists and is a data row (not separator, not outside table)
+        var nextLineIndex = lineIndex + 1;
+        var nextLineIsTableData = nextLineIndex < lines.length && 
+            /^\s*\|.*\|\s*$/.test(lines[nextLineIndex]) &&
+            !/^\s*\|[-+]+\|\s*$/.test(lines[nextLineIndex]);
+        var nextLineIsSeparator = nextLineIndex < lines.length &&
+            /^\s*\|[-+]+\|\s*$/.test(lines[nextLineIndex]);
+        
+        if (isLastCell) {
+            // At last cell: if next line is a data row, go to its first cell
+            // If next line is separator, skip it and check the one after
+            // Otherwise, create a new row
+            var targetLineIndex = nextLineIndex;
+            if (nextLineIsSeparator && targetLineIndex + 1 < lines.length) {
+                targetLineIndex++;
+            }
+            
+            var targetIsDataRow = targetLineIndex < lines.length &&
+                /^\s*\|.*\|\s*$/.test(lines[targetLineIndex]) &&
+                !/^\s*\|[-+]+\|\s*$/.test(lines[targetLineIndex]);
+            
+            if (targetIsDataRow) {
+                // Navigate to first cell of that row
+                alignTable();
+                lines = textarea.value.split('\n');
+                var newPos = 0;
+                for (var k = 0; k < targetLineIndex; k++) newPos += lines[k].length + 1;
+                var targetBounds = getCellBoundaries(lines[targetLineIndex]);
+                if (targetBounds[0]) {
+                    newPos += targetBounds[0][0] + 1;
+                }
+                textarea.selectionStart = textarea.selectionEnd = newPos;
+            } else {
+                // Create new row and position in first cell
+                addTableRow();
+                alignTable();
+                lines = textarea.value.split('\n');
+                var newRowIndex = lineIndex + 1;
+                var newPos2 = 0;
+                for (var m = 0; m < newRowIndex; m++) newPos2 += lines[m].length + 1;
+                var newBounds = getCellBoundaries(lines[newRowIndex]);
+                if (newBounds[0]) {
+                    newPos2 += newBounds[0][0] + 1;
+                }
+                textarea.selectionStart = textarea.selectionEnd = newPos2;
+            }
+        } else {
+            // Not at last cell: just navigate right
+            navTableCell(1, 0);
+        }
         textarea.focus();
     }
     
@@ -1648,6 +1831,81 @@
         scheduleSave();
         propsModal.classList.remove('open');
         textarea.focus();
+    });
+    
+    // ==================== TABLE MODAL ====================
+    
+    const tableModal = document.getElementById('table-modal');
+    const tableColsList = document.getElementById('table-cols-list');
+    let tableInsertPos = { start: 0, end: 0 };
+    
+    function openTableModal() {
+        const { lineStart, lineEnd } = getLineAtCursor();
+        tableInsertPos = { start: lineStart, end: lineEnd };
+        
+        // Start with 3 default columns
+        renderTableColsList(['Column 1', 'Column 2', 'Column 3']);
+        tableModal.classList.add('open');
+        
+        // Focus first input
+        const firstInput = tableColsList.querySelector('.table-col-input');
+        if (firstInput) firstInput.focus();
+    }
+    
+    function renderTableColsList(cols) {
+        tableColsList.innerHTML = '';
+        if (cols.length === 0) {
+            tableColsList.innerHTML = '<div class="table-cols-empty">No columns. Click + to add.</div>';
+            return;
+        }
+        cols.forEach((col, i) => {
+            addTableColRow(col);
+        });
+    }
+    
+    function addTableColRow(value = '') {
+        const emptyMsg = tableColsList.querySelector('.table-cols-empty');
+        if (emptyMsg) emptyMsg.remove();
+        
+        const row = document.createElement('div');
+        row.className = 'table-col-row';
+        row.innerHTML = `
+            <input type="text" class="table-col-input" value="${escapeHtml(value)}" placeholder="Column name">
+            <button type="button" class="table-col-delete-btn">×</button>
+        `;
+        row.querySelector('.table-col-delete-btn').addEventListener('click', () => {
+            row.remove();
+            if (tableColsList.querySelectorAll('.table-col-row').length === 0) {
+                tableColsList.innerHTML = '<div class="table-cols-empty">No columns. Click + to add.</div>';
+            }
+        });
+        tableColsList.appendChild(row);
+        return row;
+    }
+    
+    document.getElementById('table-add-col-btn').addEventListener('click', () => {
+        const row = addTableColRow();
+        row.querySelector('.table-col-input').focus();
+    });
+    
+    document.getElementById('table-modal-close').addEventListener('click', () => tableModal.classList.remove('open'));
+    document.getElementById('table-modal-cancel').addEventListener('click', () => tableModal.classList.remove('open'));
+    
+    document.getElementById('table-modal-save').addEventListener('click', () => {
+        const rows = tableColsList.querySelectorAll('.table-col-row');
+        const cols = [];
+        rows.forEach(row => {
+            const input = row.querySelector('.table-col-input');
+            const val = input.value.trim();
+            if (val) cols.push(val);
+        });
+        
+        if (cols.length === 0) {
+            cols.push('Column 1', 'Column 2', 'Column 3');
+        }
+        
+        insertTableFromColumns(cols, tableInsertPos.start, tableInsertPos.end);
+        tableModal.classList.remove('open');
     });
     
     // ==================== VERSIONS MODAL ====================
