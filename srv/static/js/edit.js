@@ -2227,6 +2227,45 @@
         }
     });
     
+    // ==================== DOUBLE TAP FOR TODO ====================
+    
+    let lastTapTime = 0;
+    let lastTapLineIndex = null;
+    
+    function handleDoubleTap(lineIndex) {
+        const lines = textarea.value.split('\n');
+        const line = lines[lineIndex];
+        if (!line) return;
+        
+        let newLine = line;
+        
+        // Headers: cycle TODO -> DONE -> plain
+        if (/^\*+\s+TODO\s/.test(line)) {
+            newLine = line.replace(/^(\*+\s+)TODO\s/, '$1DONE ');
+        } else if (/^\*+\s+DONE\s/.test(line)) {
+            newLine = line.replace(/^(\*+\s+)DONE\s/, '$1');
+        } else if (/^\*+\s/.test(line)) {
+            newLine = line.replace(/^(\*+\s)/, '$1TODO ');
+        }
+        // Checkboxes: cycle [ ] -> [X] -> [ ]
+        else if (/^(\s*)[-+]\s\[X\]\s/.test(line)) {
+            newLine = line.replace(/^(\s*[-+]\s)\[X\]\s/, '$1[ ] ');
+        } else if (/^(\s*)[-+]\s\[\s?\]\s/.test(line)) {
+            newLine = line.replace(/^(\s*[-+]\s)\[\s?\]\s/, '$1[X] ');
+        }
+        // Plain list: add checkbox
+        else if (/^(\s*)[-+]\s/.test(line)) {
+            newLine = line.replace(/^(\s*[-+]\s)/, '$1[ ] ');
+        }
+        
+        if (newLine !== line) {
+            lines[lineIndex] = newLine;
+            textarea.value = lines.join('\n');
+            updateOverlay();
+            scheduleSave();
+        }
+    }
+    
     // ==================== SWIPE GESTURES ====================
     
     let touchStartX = 0;
@@ -2287,6 +2326,26 @@
         const deltaX = touch.clientX - touchStartX;
         const deltaY = touch.clientY - touchStartY;
         const deltaTime = Date.now() - touchStartTime;
+        const now = Date.now();
+        
+        // Check for double tap (minimal movement, quick tap)
+        if (Math.abs(deltaX) < 15 && Math.abs(deltaY) < 15 && deltaTime < 300) {
+            if (swipeTarget && swipeTarget.lineIndex !== undefined) {
+                // Check if this is a double tap on the same line
+                if (now - lastTapTime < 400 && lastTapLineIndex === swipeTarget.lineIndex) {
+                    handleDoubleTap(swipeTarget.lineIndex);
+                    lastTapTime = 0;
+                    lastTapLineIndex = null;
+                    swipeTarget = null;
+                    return;
+                }
+                // Record this tap for potential double tap
+                lastTapTime = now;
+                lastTapLineIndex = swipeTarget.lineIndex;
+            }
+            swipeTarget = null;
+            return;
+        }
         
         // Need minimum horizontal swipe (50px) and reasonable speed (< 500ms)
         // and horizontal > vertical
