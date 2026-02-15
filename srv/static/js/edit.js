@@ -711,6 +711,38 @@
         return inner.split('|').map(c => c.trim());
     }
     
+    // Get display width of string (double-width chars count as 2)
+    function displayWidth(str) {
+        let width = 0;
+        for (const char of str) {
+            const code = char.codePointAt(0);
+            // CJK ranges, fullwidth forms, and other double-width characters
+            if (
+                (code >= 0x1100 && code <= 0x115F) ||  // Hangul Jamo
+                (code >= 0x2E80 && code <= 0x9FFF) ||  // CJK radicals, symbols, ideographs
+                (code >= 0xAC00 && code <= 0xD7AF) ||  // Hangul Syllables
+                (code >= 0xF900 && code <= 0xFAFF) ||  // CJK Compatibility Ideographs
+                (code >= 0xFE10 && code <= 0xFE1F) ||  // Vertical forms
+                (code >= 0xFE30 && code <= 0xFE6F) ||  // CJK Compatibility Forms
+                (code >= 0xFF00 && code <= 0xFF60) ||  // Fullwidth ASCII
+                (code >= 0xFFE0 && code <= 0xFFE6) ||  // Fullwidth symbols
+                (code >= 0x20000 && code <= 0x2FFFF)   // CJK Extension B+
+            ) {
+                width += 2;
+            } else {
+                width += 1;
+            }
+        }
+        return width;
+    }
+    
+    // Pad string to target display width
+    function padEndDisplay(str, targetWidth) {
+        const currentWidth = displayWidth(str);
+        const padding = targetWidth - currentWidth;
+        return padding > 0 ? str + ' '.repeat(padding) : str;
+    }
+    
     // ==================== TABLE OPERATIONS ====================
     
     function findTableBounds(lineIndex) {
@@ -726,7 +758,7 @@
         const lines = textarea.value.split('\n');
         const { start, end } = findTableBounds(lineIndex);
         
-        // Find max width per column
+        // Find max display width per column
         const allCells = [];
         for (let i = start; i <= end; i++) {
             if (!/^\s*\|[-+]+\|\s*$/.test(lines[i])) {
@@ -738,7 +770,7 @@
         const colCount = Math.max(...allCells.map(r => r.length));
         const colWidths = [];
         for (let c = 0; c < colCount; c++) {
-            colWidths[c] = Math.max(3, ...allCells.map(r => (r[c] || '').length));
+            colWidths[c] = Math.max(3, ...allCells.map(r => displayWidth(r[c] || '')));
         }
         
         // Rebuild table
@@ -747,7 +779,7 @@
                 lines[i] = '|' + colWidths.map(w => '-'.repeat(w + 2)).join('+') + '|';
             } else {
                 const cells = parseTableCells(lines[i]);
-                lines[i] = '| ' + colWidths.map((w, c) => (cells[c] || '').padEnd(w)).join(' | ') + ' |';
+                lines[i] = '| ' + colWidths.map((w, c) => padEndDisplay(cells[c] || '', w)).join(' | ') + ' |';
             }
         }
         
@@ -760,7 +792,7 @@
         const { lineIndex } = getLineAtCursor();
         const lines = textarea.value.split('\n');
         const cells = parseTableCells(lines[lineIndex]);
-        const colWidths = cells.map(c => Math.max(c.length, 3));
+        const colWidths = cells.map(c => Math.max(displayWidth(c), 3));
         const newRow = '| ' + colWidths.map(w => ' '.repeat(w)).join(' | ') + ' |';
         lines.splice(lineIndex + 1, 0, newRow);
         textarea.value = lines.join('\n');
