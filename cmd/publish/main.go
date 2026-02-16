@@ -152,6 +152,11 @@ func copyStaticAssets(outDir string) error {
 		return fmt.Errorf("copy index.css: %w", err)
 	}
 
+	// Copy hljs-modus-operandi.css (code highlighting)
+	if err := copyFile(filepath.Join(srcDir, "css", "hljs-modus-operandi.css"), filepath.Join(outStaticDir, "css", "hljs-modus-operandi.css")); err != nil {
+		return fmt.Errorf("copy hljs-modus-operandi.css: %w", err)
+	}
+
 	// Copy view-shared.js (presentational JS, no API calls - same file used by main app)
 	if err := copyFile(filepath.Join(srcDir, "js", "view-shared.js"), filepath.Join(outStaticDir, "js", "view-shared.js")); err != nil {
 		return fmt.Errorf("copy view-shared.js: %w", err)
