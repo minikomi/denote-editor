@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -132,39 +133,36 @@ func filterPrepublish(notes []*org.Note) []*org.Note {
 
 func copyStaticAssets(outDir string) error {
 	srcDir := staticDir()
-
-	// Create output static directories
 	outStaticDir := filepath.Join(outDir, "static")
+
+	// Rsync specific CSS files
+	cssFiles := []string{"view.css", "index.css", "hljs-modus-operandi.css"}
 	if err := os.MkdirAll(filepath.Join(outStaticDir, "css"), 0755); err != nil {
 		return err
 	}
+	for _, f := range cssFiles {
+		cmd := exec.Command("rsync", "-a", filepath.Join(srcDir, "css", f), filepath.Join(outStaticDir, "css", f))
+		if err := cmd.Run(); err != nil {
+			return fmt.Errorf("rsync %s: %w", f, err)
+		}
+	}
+
+	// Rsync JS files
+	jsFiles := []string{"view-shared.js"}
 	if err := os.MkdirAll(filepath.Join(outStaticDir, "js"), 0755); err != nil {
 		return err
 	}
-
-	// Copy view.css (used for article pages)
-	if err := copyFile(filepath.Join(srcDir, "css", "view.css"), filepath.Join(outStaticDir, "css", "view.css")); err != nil {
-		return fmt.Errorf("copy view.css: %w", err)
+	for _, f := range jsFiles {
+		cmd := exec.Command("rsync", "-a", filepath.Join(srcDir, "js", f), filepath.Join(outStaticDir, "js", f))
+		if err := cmd.Run(); err != nil {
+			return fmt.Errorf("rsync %s: %w", f, err)
+		}
 	}
 
-	// Copy index.css (used for index page)
-	if err := copyFile(filepath.Join(srcDir, "css", "index.css"), filepath.Join(outStaticDir, "css", "index.css")); err != nil {
-		return fmt.Errorf("copy index.css: %w", err)
-	}
-
-	// Copy hljs-modus-operandi.css (code highlighting)
-	if err := copyFile(filepath.Join(srcDir, "css", "hljs-modus-operandi.css"), filepath.Join(outStaticDir, "css", "hljs-modus-operandi.css")); err != nil {
-		return fmt.Errorf("copy hljs-modus-operandi.css: %w", err)
-	}
-
-	// Copy view-shared.js (presentational JS, no API calls - same file used by main app)
-	if err := copyFile(filepath.Join(srcDir, "js", "view-shared.js"), filepath.Join(outStaticDir, "js", "view-shared.js")); err != nil {
-		return fmt.Errorf("copy view-shared.js: %w", err)
-	}
-
-	// Copy favicon
-	if err := copyFile(filepath.Join(srcDir, "favicon-poyo.svg"), filepath.Join(outDir, "favicon.svg")); err != nil {
-		return fmt.Errorf("copy favicon: %w", err)
+	// Rsync favicon
+	cmd := exec.Command("rsync", "-a", filepath.Join(srcDir, "favicon-poyo.svg"), filepath.Join(outDir, "favicon.svg"))
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("rsync favicon: %w", err)
 	}
 
 	return nil
