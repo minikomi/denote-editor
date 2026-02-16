@@ -36,11 +36,7 @@
             <div class="zen-view-meta">
                 <span class="zen-view-date">{{.Note.DateStr}}</span>
                 {{range .DisplayTags}}
-                {{if $.Publish}}
-                <span class="zen-tag">{{.}}</span>
-                {{else}}
                 <a href="/?tags={{.}}" class="zen-tag">{{.}}</a>
-                {{end}}
                 {{end}}
             </div>
             <div class="zen-view-body">
@@ -72,7 +68,7 @@
     </div>
 </div>
 
-<script src="/static/js/view-shared.js?v=16"></script>
+<script src="/static/js/view-shared.js?v=17"></script>
 {{if not .Publish}}
 <script src="/static/js/view.js?v=5"></script>
 {{end}}

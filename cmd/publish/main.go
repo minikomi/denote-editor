@@ -528,6 +528,19 @@ const indexTemplate = `<!DOCTYPE html>
         let selectedTags = new Set();
         let searchQuery = '';
 
+        // Initialize from URL params
+        const params = new URLSearchParams(window.location.search);
+        const urlTags = params.get('tags');
+        const urlQuery = params.get('q');
+        if (urlTags) {
+            urlTags.split(',').forEach(t => {
+                if (t.trim()) selectedTags.add(t.trim());
+            });
+        }
+        if (urlQuery) {
+            searchQuery = urlQuery;
+        }
+
         const noteCards = Array.from(document.querySelectorAll('.note-card'));
         const tagButtons = Array.from(document.querySelectorAll('.tag-btn'));
 
@@ -685,6 +698,8 @@ const indexTemplate = `<!DOCTYPE html>
             }
         });
 
+        // Set initial values from URL
+        if (searchQuery) searchInput.value = searchQuery;
         applyFilters();
     })();
     </script>
