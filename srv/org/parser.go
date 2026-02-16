@@ -692,7 +692,8 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 			sb.WriteString(`<div class="llm-message llm-user"><div class="llm-role">`)
 			sb.WriteString(html.EscapeString(roleTitle))
 			sb.WriteString(`</div><div class="llm-content">`)
-			sb.WriteString(formatInline(strings.Join(content, "\n")))
+			// Recursively parse to support nested blocks (src, aside, etc.)
+			sb.WriteString(renderOrgToHTML(content, 0, noteID))
 			sb.WriteString("</div></div>\n")
 			continue
 		}
@@ -725,7 +726,8 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 			sb.WriteString(`<div class="llm-message llm-assistant"><div class="llm-role">`)
 			sb.WriteString(html.EscapeString(roleTitle))
 			sb.WriteString(`</div><div class="llm-content">`)
-			sb.WriteString(formatInline(strings.Join(content, "\n")))
+			// Recursively parse to support nested blocks (src, aside, etc.)
+			sb.WriteString(renderOrgToHTML(content, 0, noteID))
 			sb.WriteString("</div></div>\n")
 			continue
 		}
