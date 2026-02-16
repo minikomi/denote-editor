@@ -381,10 +381,26 @@ func (s *Server) HandlePublish(w http.ResponseWriter, r *http.Request) {
 	}
 
 	slog.Info("publish completed", "output", string(publishOutput))
+
+	// Rsync to poyo.co
+	rsyncCmd := exec.Command("rsync", "-av", "--delete", "/home/exedev/published/", "minikomi@poyo.co:/home/minikomi/nginx/")
+	rsyncOutput, err := rsyncCmd.CombinedOutput()
+	if err != nil {
+		slog.Error("rsync failed", "error", err, "output", string(rsyncOutput))
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(500)
+		json.NewEncoder(w).Encode(map[string]string{
+			"error":  "rsync failed: " + err.Error(),
+			"output": string(publishOutput) + "\n" + string(rsyncOutput),
+		})
+		return
+	}
+
+	slog.Info("rsync completed", "output", string(rsyncOutput))
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]string{
 		"status": "ok",
-		"output": string(publishOutput),
+		"output": string(publishOutput) + "\n" + string(rsyncOutput),
 	})
 }
 
