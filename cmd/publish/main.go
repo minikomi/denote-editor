@@ -167,6 +167,11 @@ var funcMap = template.FuncMap{
 	"lower":    strings.ToLower,
 }
 
+type tagCount struct {
+	Tag   string
+	Count int
+}
+
 func generateIndex(notes []*org.Note, outDir string) error {
 	// Use the same template base as view, but with index content
 	tmpl := template.Must(template.New("index").Funcs(funcMap).Parse(indexTemplate))
@@ -177,26 +182,44 @@ func generateIndex(notes []*org.Note, outDir string) error {
 	}
 	defer f.Close()
 
-	// Filter out publish/prepublish tags for display
+	// Filter out publish/prepublish tags for display and count tags
 	type displayNote struct {
 		*org.Note
 		DisplayTags []string
 	}
 
+	tagCounts := make(map[string]int)
 	var displayNotes []displayNote
 	for _, n := range notes {
 		dn := displayNote{Note: n}
 		for _, t := range n.Tags {
 			if t != "publish" && t != "prepublish" {
 				dn.DisplayTags = append(dn.DisplayTags, t)
+				tagCounts[t]++
 			}
 		}
 		displayNotes = append(displayNotes, dn)
 	}
 
+	// Convert tag counts to sorted slice
+	var tagCountSlice []tagCount
+	for tag, count := range tagCounts {
+		tagCountSlice = append(tagCountSlice, tagCount{Tag: tag, Count: count})
+	}
+	// Sort by count desc, then name asc
+	for i := 0; i < len(tagCountSlice)-1; i++ {
+		for j := i + 1; j < len(tagCountSlice); j++ {
+			if tagCountSlice[j].Count > tagCountSlice[i].Count ||
+				(tagCountSlice[j].Count == tagCountSlice[i].Count && tagCountSlice[j].Tag < tagCountSlice[i].Tag) {
+				tagCountSlice[i], tagCountSlice[j] = tagCountSlice[j], tagCountSlice[i]
+			}
+		}
+	}
+
 	return tmpl.Execute(f, map[string]any{
-		"Notes": displayNotes,
-		"Count": len(notes),
+		"Notes":     displayNotes,
+		"Count":     len(notes),
+		"TagCounts": tagCountSlice,
 	})
 }
 
@@ -422,8 +445,8 @@ const indexTemplate = `<!DOCTYPE html>
     <link href="https://iosevka-webfonts.github.io/iosevka-ss14/iosevka-ss14.css" rel="stylesheet">
     <link rel="stylesheet" href="/static/css/index.css">
     <style>
-        /* Hide interactive elements not needed for static site */
-        .fab-group, .tags-section, .search-bar, #capture-modal { display: none !important; }
+        /* Hide elements not needed for static site */
+        .fab-group, #capture-modal, .note-edit-btn { display: none !important; }
         .header-todos-btn { display: none !important; }
     </style>
 </head>
@@ -431,12 +454,44 @@ const indexTemplate = `<!DOCTYPE html>
     <div class="notes-app">
         <header class="app-header">
             <h1 class="app-title">Articles</h1>
-            <span class="app-count">{{.Count}} articles</span>
+            <span class="app-count" id="notes-count">{{.Count}} articles</span>
         </header>
 
+        <!-- Search bar -->
+        <div class="search-bar">
+            <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+            </svg>
+            <input type="text" id="search-input" class="search-input" placeholder="Search articles..." autocomplete="off">
+            <button type="button" id="clear-search" class="clear-btn" style="display: none;">✕</button>
+        </div>
+
+        <!-- Tags section -->
+        <div class="tags-section">
+            <div class="tags-header">
+                <span class="tags-label">Tags</span>
+                <button type="button" id="clear-tags" class="clear-tags-btn" style="display: none;">Clear all</button>
+            </div>
+            <div class="tags-container" id="tags-container">
+                {{range .TagCounts}}
+                <button type="button" class="tag-btn" data-tag="{{.Tag}}">
+                    <span class="tag-name">{{.Tag}}</span>
+                    <span class="tag-count">{{.Count}}</span>
+                </button>
+                {{end}}
+            </div>
+        </div>
+
+        <!-- Active filters -->
+        <div class="active-filters" id="active-filters" style="display: none;">
+            <span class="filters-label">Filtering by:</span>
+            <div class="filter-chips" id="filter-chips"></div>
+        </div>
+
+        <!-- Notes list -->
         <div class="notes-list" id="notes-list">
             {{range .Notes}}
-            <a href="/note/{{.Identifier}}/" class="note-card">
+            <a href="/note/{{.Identifier}}/" class="note-card" data-title="{{.Title}}" data-tags="{{range .DisplayTags}}{{.}} {{end}}">
                 <div class="note-content">
                     <h2 class="note-title">{{.Title}}</h2>
                     <div class="note-meta">
@@ -449,7 +504,190 @@ const indexTemplate = `<!DOCTYPE html>
             </a>
             {{end}}
         </div>
+
+        <!-- Empty state -->
+        <div class="empty-state" id="empty-state" style="display: none;">
+            <p>No articles match your filters.</p>
+            <button type="button" id="reset-filters" class="reset-btn">Reset filters</button>
+        </div>
     </div>
+
+    <script>
+    (function() {
+        const searchInput = document.getElementById('search-input');
+        const clearSearchBtn = document.getElementById('clear-search');
+        const tagsContainer = document.getElementById('tags-container');
+        const clearTagsBtn = document.getElementById('clear-tags');
+        const activeFilters = document.getElementById('active-filters');
+        const filterChips = document.getElementById('filter-chips');
+        const notesList = document.getElementById('notes-list');
+        const notesCount = document.getElementById('notes-count');
+        const emptyState = document.getElementById('empty-state');
+        const resetFiltersBtn = document.getElementById('reset-filters');
+
+        let selectedTags = new Set();
+        let searchQuery = '';
+
+        const noteCards = Array.from(document.querySelectorAll('.note-card'));
+        const tagButtons = Array.from(document.querySelectorAll('.tag-btn'));
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        function applyFilters() {
+            const query = searchQuery.toLowerCase().trim();
+            const terms = query.split(/\s+/).filter(t => t);
+            let visibleCount = 0;
+
+            noteCards.forEach(card => {
+                const title = (card.dataset.title || '').toLowerCase();
+                const tags = (card.dataset.tags || '').toLowerCase().split(' ').filter(t => t);
+                const date = (card.querySelector('.note-date')?.textContent || '').toLowerCase();
+                const searchableText = title + ' ' + tags.join(' ') + ' ' + date;
+
+                let matchesTags = true;
+                if (selectedTags.size > 0) {
+                    for (const selectedTag of selectedTags) {
+                        if (!tags.includes(selectedTag.toLowerCase())) {
+                            matchesTags = false;
+                            break;
+                        }
+                    }
+                }
+
+                let matchesSearch = true;
+                if (terms.length > 0) {
+                    for (const term of terms) {
+                        if (!searchableText.includes(term)) {
+                            matchesSearch = false;
+                            break;
+                        }
+                    }
+                }
+
+                const visible = matchesTags && matchesSearch;
+                card.classList.toggle('hidden', !visible);
+                if (visible) visibleCount++;
+            });
+
+            notesCount.textContent = visibleCount + ' article' + (visibleCount !== 1 ? 's' : '');
+            emptyState.style.display = visibleCount === 0 ? 'block' : 'none';
+            notesList.style.display = visibleCount === 0 ? 'none' : 'flex';
+            clearSearchBtn.style.display = searchQuery ? 'flex' : 'none';
+
+            updateTagButtons();
+            updateActiveFilters();
+        }
+
+        function updateTagButtons() {
+            const visibleTagCounts = new Map();
+            noteCards.forEach(card => {
+                if (!card.classList.contains('hidden')) {
+                    const tags = (card.dataset.tags || '').split(' ').filter(t => t);
+                    tags.forEach(tag => {
+                        visibleTagCounts.set(tag, (visibleTagCounts.get(tag) || 0) + 1);
+                    });
+                }
+            });
+
+            tagButtons.forEach(btn => {
+                const tag = btn.dataset.tag;
+                const isActive = selectedTags.has(tag);
+                const count = visibleTagCounts.get(tag) || 0;
+                const countSpan = btn.querySelector('.tag-count');
+                if (countSpan) countSpan.textContent = count;
+                const shouldShow = isActive || count > 0;
+                btn.classList.toggle('active', isActive);
+                btn.classList.toggle('filtered-out', !shouldShow);
+            });
+        }
+
+        function updateActiveFilters() {
+            clearTagsBtn.style.display = selectedTags.size > 0 ? 'block' : 'none';
+            if (selectedTags.size === 0) {
+                activeFilters.style.display = 'none';
+                return;
+            }
+            activeFilters.style.display = 'flex';
+            filterChips.innerHTML = Array.from(selectedTags).map(tag =>
+                '<span class="filter-chip">' + escapeHtml(tag) +
+                '<span class="filter-chip-remove" data-tag="' + escapeHtml(tag) + '">✕</span></span>'
+            ).join('');
+        }
+
+        function toggleTag(tag) {
+            if (selectedTags.has(tag)) {
+                selectedTags.delete(tag);
+            } else {
+                selectedTags.add(tag);
+            }
+            applyFilters();
+        }
+
+        function debounce(fn, delay) {
+            let timeout;
+            return function(...args) {
+                clearTimeout(timeout);
+                timeout = setTimeout(() => fn.apply(this, args), delay);
+            };
+        }
+
+        const debouncedFilter = debounce(() => applyFilters(), 150);
+
+        searchInput.addEventListener('input', (e) => {
+            searchQuery = e.target.value;
+            clearSearchBtn.style.display = searchQuery ? 'flex' : 'none';
+            debouncedFilter();
+        });
+
+        searchInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') searchInput.blur();
+        });
+
+        clearSearchBtn.addEventListener('click', () => {
+            searchQuery = '';
+            searchInput.value = '';
+            clearSearchBtn.style.display = 'none';
+            applyFilters();
+            searchInput.focus();
+        });
+
+        clearTagsBtn.addEventListener('click', () => {
+            selectedTags.clear();
+            applyFilters();
+        });
+
+        tagsContainer.addEventListener('click', e => {
+            const btn = e.target.closest('.tag-btn');
+            if (btn) toggleTag(btn.dataset.tag);
+        });
+
+        filterChips.addEventListener('click', e => {
+            if (e.target.classList.contains('filter-chip-remove')) {
+                selectedTags.delete(e.target.dataset.tag);
+                applyFilters();
+            }
+        });
+
+        resetFiltersBtn.addEventListener('click', () => {
+            selectedTags.clear();
+            searchQuery = '';
+            searchInput.value = '';
+            applyFilters();
+        });
+
+        document.addEventListener('keydown', e => {
+            if (e.key === '/' && document.activeElement !== searchInput) {
+                e.preventDefault();
+                searchInput.focus();
+            }
+        });
+
+        applyFilters();
+    })();
+    </script>
 </body>
 </html>
 `
