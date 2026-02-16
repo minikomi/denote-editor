@@ -549,6 +549,14 @@ const indexTemplate = `<!DOCTYPE html>
             return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
         }
 
+        function updateURL() {
+            const params = new URLSearchParams();
+            if (searchQuery) params.set('q', searchQuery);
+            if (selectedTags.size > 0) params.set('tags', Array.from(selectedTags).join(','));
+            const newURL = params.toString() ? '?' + params.toString() : window.location.pathname;
+            history.replaceState(null, '', newURL);
+        }
+
         function applyFilters() {
             const query = searchQuery.toLowerCase().trim();
             const terms = query.split(/\s+/).filter(t => t);
@@ -592,6 +600,7 @@ const indexTemplate = `<!DOCTYPE html>
 
             updateTagButtons();
             updateActiveFilters();
+            updateURL();
         }
 
         function updateTagButtons() {
