@@ -1875,7 +1875,8 @@ func (s *Server) HandleMapsEmbed(w http.ResponseWriter, r *http.Request) {
 }
 
 // Serve starts the HTTP server
-func (s *Server) Serve(addr string) error {
+func (s *Server) Serve(addr string, publishedDir string) error {
+	// Main app mux
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", s.HandleList)
 	mux.HandleFunc("GET /new", s.HandleNew)
@@ -1924,6 +1925,27 @@ func (s *Server) Serve(addr string) error {
 	mux.HandleFunc("/.attach/", func(w http.ResponseWriter, r *http.Request) {
 		serveResizedImage(w, r, attachDir, "/.attach/")
 	})
-	slog.Info("starting server", "addr", addr)
-	return http.ListenAndServe(addr, mux)
+	// Published site file server for poyo.co
+	publishedFS := http.FileServer(http.Dir(publishedDir))
+
+	// Router that checks Host header
+	router := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host := r.Host
+		// Strip port if present
+		if idx := strings.Index(host, ":"); idx != -1 {
+			host = host[:idx]
+		}
+
+		if host == "poyo.co" || host == "www.poyo.co" {
+			// Serve published static site
+			publishedFS.ServeHTTP(w, r)
+			return
+		}
+
+		// Default: serve main app
+		mux.ServeHTTP(w, r)
+	})
+
+	slog.Info("starting server", "addr", addr, "publishedDir", publishedDir)
+	return http.ListenAndServe(addr, router)
 }

@@ -9,8 +9,9 @@ import (
 )
 
 var (
-	flagListenAddr = flag.String("listen", ":8000", "address to listen on")
-	flagNotesDir   = flag.String("notes", os.ExpandEnv("$HOME/org/notes"), "path to denote notes directory")
+	flagListenAddr   = flag.String("listen", ":8000", "address to listen on")
+	flagNotesDir     = flag.String("notes", os.ExpandEnv("$HOME/org/notes"), "path to denote notes directory")
+	flagPublishedDir = flag.String("published", os.ExpandEnv("$HOME/published"), "path to published static site directory")
 )
 
 func main() {
@@ -26,5 +27,5 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("create server: %w", err)
 	}
-	return server.Serve(*flagListenAddr)
+	return server.Serve(*flagListenAddr, *flagPublishedDir)
 }
