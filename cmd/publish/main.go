@@ -157,6 +157,11 @@ func copyStaticAssets(outDir string) error {
 		return fmt.Errorf("copy view-shared.js: %w", err)
 	}
 
+	// Copy favicon
+	if err := copyFile(filepath.Join(srcDir, "favicon-poyo.svg"), filepath.Join(outDir, "favicon.svg")); err != nil {
+		return fmt.Errorf("copy favicon: %w", err)
+	}
+
 	return nil
 }
 
@@ -479,6 +484,7 @@ const indexTemplate = `<!DOCTYPE html>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <title>Articles</title>
     <link href="https://iosevka-webfonts.github.io/iosevka-ss14/iosevka-ss14.css" rel="stylesheet">
     <link rel="stylesheet" href="/static/css/index.css">
