@@ -268,13 +268,51 @@ func generateNotePage(note *org.Note, allNotes []*org.Note, publishableIDs map[s
 	}
 	defer f.Close()
 
+	// Extract description from content (first ~160 chars of text)
+	description := extractDescription(filteredContent, 160)
+
+	// Find first image for og:image
+	ogImage := extractFirstImage(filteredContent)
+
 	return tmpl.Execute(f, map[string]any{
 		"Note":        note,
 		"Content":     filteredContent,
 		"Backlinks":   backlinks,
 		"DisplayTags": displayTags,
 		"Publish":     true,
+		"Description": description,
+		"OGImage":     ogImage,
+		"SiteURL":     "https://poyo.co",
 	})
+}
+
+// extractDescription extracts plain text from HTML content for meta description
+func extractDescription(html string, maxLen int) string {
+	// Remove HTML tags
+	re := regexp.MustCompile(`<[^>]*>`)
+	text := re.ReplaceAllString(html, " ")
+	// Collapse whitespace
+	text = regexp.MustCompile(`\s+`).ReplaceAllString(text, " ")
+	text = strings.TrimSpace(text)
+	// Truncate
+	if len(text) > maxLen {
+		text = text[:maxLen]
+		// Try to break at word boundary
+		if idx := strings.LastIndex(text, " "); idx > maxLen/2 {
+			text = text[:idx]
+		}
+		text += "..."
+	}
+	return text
+}
+
+// extractFirstImage finds the first image URL in content
+func extractFirstImage(html string) string {
+	re := regexp.MustCompile(`<img[^>]+src="([^"]+)"`)
+	if m := re.FindStringSubmatch(html); len(m) > 1 {
+		return m[1]
+	}
+	return ""
 }
 
 var denoteLinkRe = regexp.MustCompile(`<a href="/note/(\d{8}T\d{6})"[^>]*>([^<]+)</a>`)

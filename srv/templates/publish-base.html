@@ -4,6 +4,21 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{block "title" .}}Articles{{end}}</title>
+    {{if .Note}}
+    <!-- Open Graph -->
+    <meta property="og:type" content="article">
+    <meta property="og:title" content="{{.Note.Title}}">
+    {{if .Description}}<meta property="og:description" content="{{.Description}}">{{end}}
+    <meta property="og:url" content="{{.SiteURL}}/note/{{.Note.Identifier}}/">
+    {{if .OGImage}}<meta property="og:image" content="{{.SiteURL}}{{.OGImage}}">{{end}}
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="{{if .OGImage}}summary_large_image{{else}}summary{{end}}">
+    <meta name="twitter:title" content="{{.Note.Title}}">
+    {{if .Description}}<meta name="twitter:description" content="{{.Description}}">{{end}}
+    {{if .OGImage}}<meta name="twitter:image" content="{{.SiteURL}}{{.OGImage}}">{{end}}
+    <!-- Standard meta -->
+    {{if .Description}}<meta name="description" content="{{.Description}}">{{end}}
+    {{end}}
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
