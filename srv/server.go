@@ -1735,6 +1735,13 @@ func serveResizedImage(w http.ResponseWriter, r *http.Request, baseDir, prefix s
 		return
 	}
 
+	// If full=1, serve original without resizing (for modal view)
+	if r.URL.Query().Get("full") == "1" {
+		w.Header().Set("Cache-Control", "public, max-age=31536000")
+		http.ServeFile(w, r, filePath)
+		return
+	}
+
 	// Check cache first
 	cacheKey := getCacheKey(filePath, info.ModTime())
 	cachePath := filepath.Join(imageCacheDir, cacheKey+ext)

@@ -133,23 +133,31 @@
         showImage(currentIndex + 1, 1);
     }
     
+    // Helper to get full-res URL for modal viewing
+    function getFullResUrl(src) {
+        // Add ?full=1 to get original resolution
+        const url = new URL(src, window.location.origin);
+        url.searchParams.set('full', '1');
+        return url.toString();
+    }
+
     // Handle image clicks - open modal
     allImages.forEach((img, idx) => {
         img.addEventListener('click', () => {
             // Find images in the same grid, or just this image if not in grid
             const grid = img.closest('.org-image-grid');
             if (grid) {
-                currentImages = Array.from(grid.querySelectorAll('img.org-image')).map(i => i.src);
-                currentIndex = currentImages.indexOf(img.src);
+                currentImages = Array.from(grid.querySelectorAll('img.org-image')).map(i => getFullResUrl(i.src));
+                currentIndex = Array.from(grid.querySelectorAll('img.org-image')).indexOf(img);
                 if (currentIndex === -1) currentIndex = 0;
             } else {
-                currentImages = [img.src];
+                currentImages = [getFullResUrl(img.src)];
                 currentIndex = 0;
             }
             // Reset state
             modalImgs.forEach(m => m.classList.remove('active', 'slide-left', 'slide-right'));
             activeImgIndex = 0;
-            modalImgs[0].src = img.src;
+            modalImgs[0].src = currentImages[0];
             modalImgs[0].classList.add('active');
             modal.classList.add('open');
             lockScroll();
@@ -270,8 +278,15 @@
                 }
             });
         } else {
-            // All open
-            folds.forEach(fold => fold.setAttribute('open', ''));
+            // All open (except level 5+ which stay closed by default)
+            folds.forEach(fold => {
+                const level = parseInt(fold.className.match(/org-fold-(\d)/)?.[1] || '1');
+                if (level >= 5) {
+                    fold.removeAttribute('open');
+                } else {
+                    fold.setAttribute('open', '');
+                }
+            });
         }
         
         // Update button icon
