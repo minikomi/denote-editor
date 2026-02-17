@@ -157,7 +157,7 @@
             // Reset state
             modalImgs.forEach(m => m.classList.remove('active', 'slide-left', 'slide-right'));
             activeImgIndex = 0;
-            modalImgs[0].src = currentImages[0];
+            modalImgs[0].src = currentImages[currentIndex];
             modalImgs[0].classList.add('active');
             modal.classList.add('open');
             lockScroll();
