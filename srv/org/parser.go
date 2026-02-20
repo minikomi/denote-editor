@@ -473,26 +473,31 @@ func ExtractTodos(note *Note) []TodoItem {
 					IsCheckbox: false,
 				}
 				
-				// Look at the next line for DEADLINE/SCHEDULED
-				if lineNum+1 < len(lines) {
-					nextLine := lines[lineNum+1]
-					// Could have DEADLINE: and/or SCHEDULED: on same or separate lines
-					if dm := deadlineRe.FindStringSubmatch(nextLine); dm != nil {
-						todo.Deadline, todo.DeadlineStr = parseOrgTimestamp(dm[1])
+				// Look at following lines for DEADLINE/SCHEDULED (may be after property drawer)
+				for scanLine := lineNum + 1; scanLine < len(lines) && scanLine <= lineNum+10; scanLine++ {
+					scanText := strings.TrimSpace(lines[scanLine])
+					// Stop at next heading or empty line (unless in property drawer)
+					if strings.HasPrefix(scanText, "*") {
+						break
 					}
-					if sm := scheduledRe.FindStringSubmatch(nextLine); sm != nil {
-						todo.Scheduled, todo.ScheduledStr = parseOrgTimestamp(sm[1])
+					// Skip property drawer lines
+					if scanText == ":PROPERTIES:" || scanText == ":END:" || (strings.HasPrefix(scanText, ":") && strings.Contains(scanText[1:], ":")) {
+						continue
 					}
-					// Also check if both are on the same line
+					// Check for DEADLINE/SCHEDULED
 					if todo.Deadline == nil {
-						if dm := regexp.MustCompile(`DEADLINE:\s*<([^>]+)>`).FindStringSubmatch(nextLine); dm != nil {
+						if dm := regexp.MustCompile(`DEADLINE:\s*<([^>]+)>`).FindStringSubmatch(lines[scanLine]); dm != nil {
 							todo.Deadline, todo.DeadlineStr = parseOrgTimestamp(dm[1])
 						}
 					}
 					if todo.Scheduled == nil {
-						if sm := regexp.MustCompile(`SCHEDULED:\s*<([^>]+)>`).FindStringSubmatch(nextLine); sm != nil {
+						if sm := regexp.MustCompile(`SCHEDULED:\s*<([^>]+)>`).FindStringSubmatch(lines[scanLine]); sm != nil {
 							todo.Scheduled, todo.ScheduledStr = parseOrgTimestamp(sm[1])
 						}
+					}
+					// Stop if we found both or hit regular content
+					if (todo.Deadline != nil && todo.Scheduled != nil) || (scanText != "" && !strings.HasPrefix(scanText, "DEADLINE") && !strings.HasPrefix(scanText, "SCHEDULED")) {
+						break
 					}
 				}
 				
