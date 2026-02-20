@@ -929,6 +929,153 @@ func (s *Server) HandleAPITodos(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(todos)
 }
 
+// AgendaItem represents a scheduled or deadline item for the agenda view
+type AgendaItem struct {
+	org.TodoItem
+	IsDeadline bool   // true = deadline, false = scheduled
+	DateStr    string // formatted date string
+	TimeStr    string // time if present (e.g., "14:00")
+}
+
+// AgendaDay groups items by day
+type AgendaDay struct {
+	Date    time.Time
+	DayName string // "Monday", "Tuesday", etc.
+	DateStr string // "Jan 15, 2025"
+	Items   []AgendaItem
+	IsToday bool
+	IsPast  bool
+}
+
+// HandleAgenda displays the agenda view with scheduled/deadline items
+func (s *Server) HandleAgenda(w http.ResponseWriter, r *http.Request) {
+	// Always reload to get fresh data
+	if err := s.reloadNotes(); err != nil {
+		http.Error(w, "Failed to load notes", http.StatusInternalServerError)
+		return
+	}
+
+	rangeParam := r.URL.Query().Get("range")
+	if rangeParam == "" {
+		rangeParam = "week"
+	}
+
+	now := time.Now()
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	
+	// Calculate date range
+	var endDate time.Time
+	switch rangeParam {
+	case "week":
+		endDate = today.AddDate(0, 0, 7)
+	case "month":
+		endDate = today.AddDate(0, 1, 0)
+	default:
+		endDate = today.AddDate(10, 0, 0) // "all" = 10 years
+	}
+
+	// Collect all items with dates
+	var allItems []AgendaItem
+	var overdue []AgendaItem
+	
+	for _, note := range s.notes {
+		todos := org.ExtractTodos(note)
+		for _, todo := range todos {
+			// Skip completed items
+			if todo.State == "DONE" || todo.State == "CANCELLED" || todo.IsChecked {
+				continue
+			}
+			
+			if todo.Deadline != nil {
+				deadlineDate := time.Date(todo.Deadline.Year(), todo.Deadline.Month(), todo.Deadline.Day(), 0, 0, 0, 0, now.Location())
+				item := AgendaItem{
+					TodoItem:   todo,
+					IsDeadline: true,
+					DateStr:    todo.Deadline.Format("Jan 2"),
+				}
+				if todo.Deadline.Hour() != 0 || todo.Deadline.Minute() != 0 {
+					item.TimeStr = todo.Deadline.Format("15:04")
+				}
+				
+				if deadlineDate.Before(today) {
+					overdue = append(overdue, item)
+				} else if !deadlineDate.After(endDate) {
+					allItems = append(allItems, item)
+				}
+			}
+			
+			if todo.Scheduled != nil {
+				schedDate := time.Date(todo.Scheduled.Year(), todo.Scheduled.Month(), todo.Scheduled.Day(), 0, 0, 0, 0, now.Location())
+				item := AgendaItem{
+					TodoItem:   todo,
+					IsDeadline: false,
+					DateStr:    todo.Scheduled.Format("Jan 2"),
+				}
+				if todo.Scheduled.Hour() != 0 || todo.Scheduled.Minute() != 0 {
+					item.TimeStr = todo.Scheduled.Format("15:04")
+				}
+				
+				// Don't add scheduled items that are past (unlike deadlines which go to overdue)
+				if !schedDate.Before(today) && !schedDate.After(endDate) {
+					allItems = append(allItems, item)
+				}
+			}
+		}
+	}
+
+	// Group items by day
+	dayMap := make(map[string]*AgendaDay)
+	var dayOrder []string
+	
+	for _, item := range allItems {
+		var date time.Time
+		if item.IsDeadline {
+			date = *item.Deadline
+		} else {
+			date = *item.Scheduled
+		}
+		dateKey := date.Format("2006-01-02")
+		
+		if _, exists := dayMap[dateKey]; !exists {
+			dayDate := time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, now.Location())
+			dayMap[dateKey] = &AgendaDay{
+				Date:    dayDate,
+				DayName: dayDate.Format("Monday"),
+				DateStr: dayDate.Format("Jan 2, 2006"),
+				IsToday: dayDate.Equal(today),
+				IsPast:  dayDate.Before(today),
+				Items:   []AgendaItem{},
+			}
+			dayOrder = append(dayOrder, dateKey)
+		}
+		dayMap[dateKey].Items = append(dayMap[dateKey].Items, item)
+	}
+
+	// Sort days chronologically
+	sort.Strings(dayOrder)
+	
+	var days []AgendaDay
+	for _, key := range dayOrder {
+		days = append(days, *dayMap[key])
+	}
+
+	data := struct {
+		Days    []AgendaDay
+		Overdue []AgendaItem
+		Range   string
+	}{
+		Days:    days,
+		Overdue: overdue,
+		Range:   rangeParam,
+	}
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if err := s.renderTemplate(w, "agenda.html", data); err != nil {
+		slog.Warn("render template", "error", err)
+		http.Error(w, "Internal error", 500)
+	}
+}
+
 // HandleToggleTodo toggles a TODO state or checkbox
 func (s *Server) HandleToggleTodo(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
@@ -1735,15 +1882,16 @@ func serveResizedImage(w http.ResponseWriter, r *http.Request, baseDir, prefix s
 		return
 	}
 
-	// If full=1, serve original without resizing (for modal view)
+	// Determine max size: 1200 for full (modal view), 600 for thumbnails
+	maxSize := 600
+	sizeKey := "thumb"
 	if r.URL.Query().Get("full") == "1" {
-		w.Header().Set("Cache-Control", "public, max-age=31536000")
-		http.ServeFile(w, r, filePath)
-		return
+		maxSize = 1200
+		sizeKey = "full"
 	}
 
 	// Check cache first
-	cacheKey := getCacheKey(filePath, info.ModTime())
+	cacheKey := getCacheKey(filePath, info.ModTime()) + "-" + sizeKey
 	cachePath := filepath.Join(imageCacheDir, cacheKey+ext)
 	
 	if cacheInfo, err := os.Stat(cachePath); err == nil {
@@ -1774,7 +1922,6 @@ func serveResizedImage(w http.ResponseWriter, r *http.Request, baseDir, prefix s
 	origH := bounds.Dy()
 
 	// If image is already small enough, serve original
-	maxSize := 600
 	if origW <= maxSize && origH <= maxSize {
 		file.Seek(0, 0)
 		w.Header().Set("Content-Type", "image/"+format)
@@ -1909,6 +2056,7 @@ func (s *Server) Serve(addr string, publishedDir string) error {
 	mux.HandleFunc("POST /quick-capture", s.HandleQuickCapture)
 	mux.HandleFunc("GET /capture", s.HandleCapturePage)
 	mux.HandleFunc("GET /todos", s.HandleTodos)
+	mux.HandleFunc("GET /agenda", s.HandleAgenda)
 	mux.HandleFunc("GET /publish", s.HandlePublishPage)
 	mux.HandleFunc("GET /share", s.HandleShare)
 	mux.HandleFunc("POST /share", s.HandleShare)

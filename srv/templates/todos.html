@@ -13,10 +13,7 @@
             </svg>
         </a>
         <h1 class="todos-title">Todos</h1>
-        <div class="todos-counts">
-            <span class="todos-count-open">{{.TotalOpen}} open</span>
-            <span class="todos-count-done">{{.TotalDone}} done</span>
-        </div>
+        <a href="/agenda" class="todos-agenda-link" title="Agenda">📅</a>
     </header>
 
     <div class="todos-filters">
@@ -54,6 +51,12 @@
                     <span class="todo-priority todo-priority-{{.Priority | lower}}">[#{{.Priority}}]</span>
                     {{end}}
                     <a href="/note/{{.NoteID}}" class="todo-text">{{.Text}}</a>
+                    {{if .DeadlineStr}}
+                    <span class="todo-deadline" title="Deadline">⏰ {{.DeadlineStr}}</span>
+                    {{end}}
+                    {{if .ScheduledStr}}
+                    <span class="todo-scheduled" title="Scheduled">📅 {{.ScheduledStr}}</span>
+                    {{end}}
                 </div>
                 {{end}}
             </div>

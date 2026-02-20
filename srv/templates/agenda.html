@@ -1,0 +1,92 @@
+{{define "title"}}Agenda - Denote{{end}}
+
+{{define "head"}}
+<link rel="stylesheet" href="/static/css/agenda.css">
+{{end}}
+
+{{define "body"}}
+<div class="agenda-page" id="agenda-page">
+    <header class="agenda-header">
+        <a href="/" class="agenda-back" title="Back to notes">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M19 12H5M12 19l-7-7 7-7"/>
+            </svg>
+        </a>
+        <h1 class="agenda-title">Agenda</h1>
+        <div class="agenda-nav">
+            <a href="/todos" class="agenda-nav-link" title="Todos">☐</a>
+        </div>
+    </header>
+
+    <div class="agenda-filters">
+        <a href="/agenda?range=week" class="agenda-filter{{if eq .Range "week"}} active{{end}}">Week</a>
+        <a href="/agenda?range=month" class="agenda-filter{{if eq .Range "month"}} active{{end}}">Month</a>
+        <a href="/agenda?range=all" class="agenda-filter{{if eq .Range "all"}} active{{end}}">All</a>
+    </div>
+
+    <div class="agenda-list">
+        {{if eq (len .Days) 0}}
+        <div class="agenda-empty">
+            No scheduled items or deadlines found.
+        </div>
+        {{else}}
+        {{range .Days}}
+        <div class="agenda-day{{if .IsToday}} agenda-day-today{{end}}{{if .IsPast}} agenda-day-past{{end}}">
+            <div class="agenda-day-header">
+                <span class="agenda-day-name">{{.DayName}}</span>
+                <span class="agenda-day-date">{{.DateStr}}</span>
+                {{if .IsToday}}<span class="agenda-today-badge">Today</span>{{end}}
+            </div>
+            <div class="agenda-day-items">
+                {{range .Items}}
+                <a href="/note/{{.NoteID}}/edit" class="agenda-item{{if or (eq .State "DONE") (eq .State "CANCELLED")}} agenda-item-done{{end}}">
+                    <div class="agenda-item-type{{if .IsDeadline}} agenda-deadline{{else}} agenda-scheduled{{end}}">
+                        {{if .IsDeadline}}⏰{{else}}📅{{end}}
+                    </div>
+                    <div class="agenda-item-content">
+                        <div class="agenda-item-top">
+                            {{if .State}}
+                            <span class="agenda-state agenda-state-{{.State | lower}}">{{.State}}</span>
+                            {{end}}
+                            {{if .Priority}}
+                            <span class="agenda-priority agenda-priority-{{.Priority | lower}}">[#{{.Priority}}]</span>
+                            {{end}}
+                            <span class="agenda-item-text">{{.Text}}</span>
+                        </div>
+                        <div class="agenda-item-meta">
+                            <span class="agenda-item-note">{{.NoteTitle}}</span>
+                            {{if .TimeStr}}<span class="agenda-item-time">{{.TimeStr}}</span>{{end}}
+                        </div>
+                    </div>
+                </a>
+                {{end}}
+            </div>
+        </div>
+        {{end}}
+        {{end}}
+
+        {{if .Overdue}}
+        <div class="agenda-section">
+            <div class="agenda-section-header">Overdue</div>
+            {{range .Overdue}}
+            <a href="/note/{{.NoteID}}/edit" class="agenda-item agenda-item-overdue">
+                <div class="agenda-item-type agenda-deadline">⏰</div>
+                <div class="agenda-item-content">
+                    <div class="agenda-item-top">
+                        {{if .State}}
+                        <span class="agenda-state agenda-state-{{.State | lower}}">{{.State}}</span>
+                        {{end}}
+                        <span class="agenda-item-text">{{.Text}}</span>
+                    </div>
+                    <div class="agenda-item-meta">
+                        <span class="agenda-item-note">{{.NoteTitle}}</span>
+                        <span class="agenda-overdue-date">{{.DateStr}}</span>
+                    </div>
+                </div>
+            </a>
+            {{end}}
+        </div>
+        {{end}}
+    </div>
+</div>
+{{end}}

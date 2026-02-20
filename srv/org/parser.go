@@ -58,6 +58,10 @@ var (
 	headingTagsRe  = regexp.MustCompile(`\s+:(\w+:)+$`)
 	mapsUrlRe      = regexp.MustCompile(`^https://maps\.app\.goo\.gl/[A-Za-z0-9]+$`)
 	
+	// DEADLINE and SCHEDULED patterns
+	deadlineRe     = regexp.MustCompile(`^\s*DEADLINE:\s*<([^>]+)>`)
+	scheduledRe    = regexp.MustCompile(`^\s*SCHEDULED:\s*<([^>]+)>`)
+	
 	// TODO states and checkboxes
 	todoKeywordRe  = regexp.MustCompile(`^(TODO|DOING|DONE|WAITING|CANCELLED|NEXT|STARTED)\s+`)
 	priorityRe     = regexp.MustCompile(`^\[#([A-C])\]\s+`)
@@ -359,14 +363,18 @@ type TagCount struct {
 
 // TodoItem represents a TODO item from a note
 type TodoItem struct {
-	NoteID       string `json:"noteId"`
-	NoteTitle    string `json:"noteTitle"`
-	State        string `json:"state"`       // TODO, DONE, WAITING, etc.
-	Priority     string `json:"priority"`    // A, B, C or empty
-	Text         string `json:"text"`        // The heading/item text
-	LineNumber   int    `json:"lineNumber"`  // For linking/editing
-	IsCheckbox   bool   `json:"isCheckbox"`  // True if checkbox item vs heading
-	IsChecked    bool   `json:"isChecked"`   // For checkboxes: [X] vs [ ]
+	NoteID       string     `json:"noteId"`
+	NoteTitle    string     `json:"noteTitle"`
+	State        string     `json:"state"`       // TODO, DONE, WAITING, etc.
+	Priority     string     `json:"priority"`    // A, B, C or empty
+	Text         string     `json:"text"`        // The heading/item text
+	LineNumber   int        `json:"lineNumber"`  // For linking/editing
+	IsCheckbox   bool       `json:"isCheckbox"`  // True if checkbox item vs heading
+	IsChecked    bool       `json:"isChecked"`   // For checkboxes: [X] vs [ ]
+	Deadline     *time.Time `json:"deadline,omitempty"`     // DEADLINE timestamp
+	DeadlineStr  string     `json:"deadlineStr,omitempty"` // Raw deadline string
+	Scheduled    *time.Time `json:"scheduled,omitempty"`    // SCHEDULED timestamp
+	ScheduledStr string     `json:"scheduledStr,omitempty"` // Raw scheduled string
 }
 
 // GetAllTags returns all unique tags from notes
@@ -411,6 +419,23 @@ func GetTagCounts(notes []*Note) []TagCount {
 	return result
 }
 
+// parseOrgTimestamp parses org timestamp like <2025-01-15 Wed> or <2025-01-15 Wed 14:00>
+func parseOrgTimestamp(s string) (*time.Time, string) {
+	// Try parsing with time
+	if t, err := time.Parse("2006-01-02 Mon 15:04", s); err == nil {
+		return &t, s
+	}
+	// Try parsing date only (add time "Mon" in various positions)
+	if t, err := time.Parse("2006-01-02 Mon", s); err == nil {
+		return &t, s
+	}
+	// Try parsing without day name
+	if t, err := time.Parse("2006-01-02", s); err == nil {
+		return &t, s
+	}
+	return nil, s
+}
+
 // ExtractTodos extracts all TODO items from a note's raw content
 func ExtractTodos(note *Note) []TodoItem {
 	var todos []TodoItem
@@ -438,7 +463,7 @@ func ExtractTodos(note *Note) []TodoItem {
 				// Strip org tags from end
 				rest = headingTagsRe.ReplaceAllString(rest, "")
 				
-				todos = append(todos, TodoItem{
+				todo := TodoItem{
 					NoteID:     note.Identifier,
 					NoteTitle:  note.Title,
 					State:      state,
@@ -446,7 +471,32 @@ func ExtractTodos(note *Note) []TodoItem {
 					Text:       strings.TrimSpace(rest),
 					LineNumber: lineNum + 1,
 					IsCheckbox: false,
-				})
+				}
+				
+				// Look at the next line for DEADLINE/SCHEDULED
+				if lineNum+1 < len(lines) {
+					nextLine := lines[lineNum+1]
+					// Could have DEADLINE: and/or SCHEDULED: on same or separate lines
+					if dm := deadlineRe.FindStringSubmatch(nextLine); dm != nil {
+						todo.Deadline, todo.DeadlineStr = parseOrgTimestamp(dm[1])
+					}
+					if sm := scheduledRe.FindStringSubmatch(nextLine); sm != nil {
+						todo.Scheduled, todo.ScheduledStr = parseOrgTimestamp(sm[1])
+					}
+					// Also check if both are on the same line
+					if todo.Deadline == nil {
+						if dm := regexp.MustCompile(`DEADLINE:\s*<([^>]+)>`).FindStringSubmatch(nextLine); dm != nil {
+							todo.Deadline, todo.DeadlineStr = parseOrgTimestamp(dm[1])
+						}
+					}
+					if todo.Scheduled == nil {
+						if sm := regexp.MustCompile(`SCHEDULED:\s*<([^>]+)>`).FindStringSubmatch(nextLine); sm != nil {
+							todo.Scheduled, todo.ScheduledStr = parseOrgTimestamp(sm[1])
+						}
+					}
+				}
+				
+				todos = append(todos, todo)
 			}
 			continue
 		}
@@ -646,6 +696,35 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 	for i := 0; i < len(lines); i++ {
 		line := lines[i]
 		trimmed := strings.TrimSpace(line)
+
+		// Handle DEADLINE/SCHEDULED lines (render as styled spans)
+		if deadlineRe.MatchString(trimmed) || scheduledRe.MatchString(trimmed) {
+			var parts []string
+			if dm := deadlineRe.FindStringSubmatch(trimmed); dm != nil {
+				parts = append(parts, fmt.Sprintf(`<span class="org-deadline"><span class="org-deadline-label">DEADLINE:</span> <span class="org-timestamp">&lt;%s&gt;</span></span>`, html.EscapeString(dm[1])))
+			}
+			if sm := scheduledRe.FindStringSubmatch(trimmed); sm != nil {
+				parts = append(parts, fmt.Sprintf(`<span class="org-scheduled"><span class="org-scheduled-label">SCHEDULED:</span> <span class="org-timestamp">&lt;%s&gt;</span></span>`, html.EscapeString(sm[1])))
+			}
+			// Also check for inline patterns if both on same line
+			if len(parts) == 1 {
+				if strings.Contains(trimmed, "DEADLINE:") && strings.Contains(trimmed, "SCHEDULED:") {
+					// Handle both on same line
+					if dm := regexp.MustCompile(`DEADLINE:\s*<([^>]+)>`).FindStringSubmatch(trimmed); dm != nil {
+						if !strings.Contains(parts[0], "DEADLINE") {
+							parts = append(parts, fmt.Sprintf(`<span class="org-deadline"><span class="org-deadline-label">DEADLINE:</span> <span class="org-timestamp">&lt;%s&gt;</span></span>`, html.EscapeString(dm[1])))
+						}
+					}
+					if sm := regexp.MustCompile(`SCHEDULED:\s*<([^>]+)>`).FindStringSubmatch(trimmed); sm != nil {
+						if !strings.Contains(parts[0], "SCHEDULED") {
+							parts = append(parts, fmt.Sprintf(`<span class="org-scheduled"><span class="org-scheduled-label">SCHEDULED:</span> <span class="org-timestamp">&lt;%s&gt;</span></span>`, html.EscapeString(sm[1])))
+						}
+					}
+				}
+			}
+			sb.WriteString(`<div class="org-planning">` + strings.Join(parts, " ") + "</div>\n")
+			continue
+		}
 
 		// Handle export html blocks (pass through raw)
 		if strings.HasPrefix(strings.ToLower(trimmed), "#+begin_export html") {

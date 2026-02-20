@@ -1,0 +1,356 @@
+* {
+    box-sizing: border-box;
+}
+
+html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    background: #f5f3e8;
+}
+
+.agenda-page {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    color: #222;
+    min-height: 100vh;
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 0 16px;
+}
+
+.agenda-header {
+    position: sticky;
+    top: 0;
+    display: flex;
+    align-items: center;
+    padding: 16px 0;
+    background: #f5f3e8;
+    border-bottom: 1px solid #e6e6e0;
+    z-index: 100;
+    gap: 12px;
+}
+
+.agenda-back {
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #888;
+    text-decoration: none;
+    border-radius: 6px;
+    transition: background 0.15s, color 0.15s;
+}
+
+.agenda-back:hover {
+    background: #eceadf;
+    color: #555;
+}
+
+.agenda-title {
+    font-family: 'Iosevka SS14 Web', Georgia, serif;
+    font-size: 24px;
+    font-weight: 500;
+    margin: 0;
+    flex: 1;
+}
+
+.agenda-nav {
+    display: flex;
+    gap: 8px;
+}
+
+.agenda-nav-link {
+    font-size: 18px;
+    padding: 8px;
+    color: #666;
+    text-decoration: none;
+    border-radius: 6px;
+    transition: background 0.15s;
+}
+
+.agenda-nav-link:hover {
+    background: #eceadf;
+}
+
+.agenda-filters {
+    display: flex;
+    gap: 8px;
+    padding: 16px 0;
+    border-bottom: 1px solid #e6e6e0;
+}
+
+.agenda-filter {
+    font-family: 'Iosevka SS14 Web', monospace;
+    font-size: 13px;
+    padding: 6px 14px;
+    border-radius: 16px;
+    text-decoration: none;
+    color: #666;
+    background: #eceadf;
+    transition: background 0.15s, color 0.15s;
+}
+
+.agenda-filter:hover {
+    background: #e0ddd2;
+}
+
+.agenda-filter.active {
+    background: #8b7355;
+    color: #fff;
+}
+
+.agenda-list {
+    padding: 16px 0 100px;
+}
+
+.agenda-empty {
+    text-align: center;
+    padding: 60px 20px;
+    color: #888;
+    font-size: 16px;
+}
+
+/* Day grouping */
+.agenda-day {
+    margin-bottom: 20px;
+    background: #fff;
+    border-radius: 8px;
+    border: 1px solid #e6e6e0;
+    overflow: hidden;
+}
+
+.agenda-day-today {
+    border-color: #8b7355;
+    box-shadow: 0 2px 8px rgba(139, 115, 85, 0.15);
+}
+
+.agenda-day-past {
+    opacity: 0.7;
+}
+
+.agenda-day-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    background: #f8f6f0;
+    border-bottom: 1px solid #e6e6e0;
+}
+
+.agenda-day-today .agenda-day-header {
+    background: #f0ebe0;
+}
+
+.agenda-day-name {
+    font-family: 'Iosevka SS14 Web', Georgia, serif;
+    font-size: 14px;
+    font-weight: 600;
+    color: #4a4035;
+}
+
+.agenda-day-date {
+    font-family: 'Iosevka SS14 Web', monospace;
+    font-size: 12px;
+    color: #888;
+}
+
+.agenda-today-badge {
+    font-family: 'Iosevka SS14 Web', monospace;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: #8b7355;
+    color: #fff;
+    margin-left: auto;
+}
+
+.agenda-day-items {
+    padding: 8px 0;
+}
+
+/* Agenda items */
+.agenda-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 10px 16px;
+    text-decoration: none;
+    color: inherit;
+    transition: background 0.15s;
+}
+
+.agenda-item:hover {
+    background: #faf8f4;
+}
+
+.agenda-item-done {
+    opacity: 0.5;
+}
+
+.agenda-item-done .agenda-item-text {
+    text-decoration: line-through;
+}
+
+.agenda-item-overdue {
+    background: #fff5f5;
+}
+
+.agenda-item-overdue:hover {
+    background: #ffeded;
+}
+
+.agenda-item-type {
+    font-size: 16px;
+    width: 24px;
+    text-align: center;
+    flex-shrink: 0;
+    padding-top: 2px;
+}
+
+.agenda-deadline {
+    color: #dc3545;
+}
+
+.agenda-scheduled {
+    color: #28a745;
+}
+
+.agenda-item-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.agenda-item-top {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.agenda-item-text {
+    font-size: 14px;
+    line-height: 1.5;
+    color: #333;
+}
+
+.agenda-item-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 4px;
+    font-size: 12px;
+    color: #888;
+}
+
+.agenda-item-note {
+    font-family: 'Iosevka SS14 Web', Georgia, serif;
+}
+
+.agenda-item-time {
+    font-family: 'Iosevka SS14 Web', monospace;
+}
+
+.agenda-overdue-date {
+    font-family: 'Iosevka SS14 Web', monospace;
+    color: #dc3545;
+}
+
+/* State badges */
+.agenda-state {
+    display: inline-block;
+    font-family: 'Iosevka SS14 Web', monospace;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 3px;
+    text-transform: uppercase;
+    flex-shrink: 0;
+}
+
+.agenda-state-todo {
+    background: #dc3545;
+    color: #fff;
+}
+
+.agenda-state-doing {
+    background: #fd7e14;
+    color: #fff;
+}
+
+.agenda-state-done {
+    background: #28a745;
+    color: #fff;
+}
+
+.agenda-state-waiting {
+    background: #ffc107;
+    color: #333;
+}
+
+.agenda-state-next,
+.agenda-state-started {
+    background: #17a2b8;
+    color: #fff;
+}
+
+.agenda-state-cancelled {
+    background: #6c757d;
+    color: #fff;
+}
+
+.agenda-priority {
+    display: inline-block;
+    font-family: 'Iosevka SS14 Web', monospace;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 5px;
+    border-radius: 3px;
+    flex-shrink: 0;
+}
+
+.agenda-priority-a {
+    background: #ff6b6b;
+    color: #fff;
+}
+
+.agenda-priority-b {
+    background: #ffd93d;
+    color: #333;
+}
+
+.agenda-priority-c {
+    background: #6bcb77;
+    color: #fff;
+}
+
+/* Sections like "Overdue" */
+.agenda-section {
+    margin-bottom: 20px;
+}
+
+.agenda-section-header {
+    font-family: 'Iosevka SS14 Web', monospace;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #dc3545;
+    padding: 12px 0 8px;
+    border-bottom: 1px solid #ffcccc;
+}
+
+@media (max-width: 480px) {
+    .agenda-page {
+        padding: 0 12px;
+    }
+    
+    .agenda-header {
+        padding: 12px 0;
+    }
+    
+    .agenda-title {
+        font-size: 20px;
+    }
+}

@@ -1209,6 +1209,181 @@
         textarea.focus();
     }
     
+    // ==================== DEADLINE/SCHEDULED MENU ====================
+    
+    function showDeadlineMenu(lineIndex) {
+        const lines = textarea.value.split('\n');
+        const line = lines[lineIndex];
+        if (!line) return;
+        
+        // Check if next line already has DEADLINE/SCHEDULED
+        const nextLine = lines[lineIndex + 1] || '';
+        const hasDeadline = /^\s*DEADLINE:/.test(nextLine);
+        const hasScheduled = /^\s*SCHEDULED:/.test(nextLine);
+        
+        // Create menu overlay
+        const overlay = document.createElement('div');
+        overlay.className = 'deadline-menu-overlay';
+        overlay.innerHTML = `
+            <div class="deadline-menu">
+                <div class="deadline-menu-title">Set Date</div>
+                <div class="deadline-menu-options">
+                    <button type="button" data-action="deadline" class="deadline-menu-btn${hasDeadline ? ' active' : ''}">
+                        <span class="deadline-menu-icon">⏰</span>
+                        <span>Deadline</span>
+                    </button>
+                    <button type="button" data-action="scheduled" class="deadline-menu-btn${hasScheduled ? ' active' : ''}">
+                        <span class="deadline-menu-icon">📅</span>
+                        <span>Scheduled</span>
+                    </button>
+                </div>
+                ${hasDeadline || hasScheduled ? '<button type="button" data-action="remove" class="deadline-menu-remove">Remove dates</button>' : ''}
+                <button type="button" data-action="cancel" class="deadline-menu-cancel">Cancel</button>
+            </div>
+        `;
+        document.body.appendChild(overlay);
+        
+        // Handle clicks
+        overlay.addEventListener('click', (e) => {
+            const btn = e.target.closest('button');
+            if (!btn) return;
+            
+            const action = btn.dataset.action;
+            overlay.remove();
+            
+            if (action === 'cancel') return;
+            
+            if (action === 'remove') {
+                removeDeadlineScheduled(lineIndex);
+                return;
+            }
+            
+            // Show date picker
+            showDatePicker(lineIndex, action);
+        });
+    }
+    
+    function showDatePicker(lineIndex, type) {
+        const overlay = document.createElement('div');
+        overlay.className = 'deadline-menu-overlay';
+        
+        // Default to tomorrow for deadline, today for scheduled
+        const defaultDate = new Date();
+        if (type === 'deadline') defaultDate.setDate(defaultDate.getDate() + 1);
+        const dateStr = defaultDate.toISOString().split('T')[0];
+        
+        // Scheduled can have time ranges (for meetings)
+        const timeFields = type === 'scheduled' ? `
+            <div class="deadline-time-row">
+                <input type="time" class="deadline-time-input" placeholder="Start">
+                <span class="deadline-time-sep">–</span>
+                <input type="time" class="deadline-time-end" placeholder="End">
+            </div>
+        ` : `
+            <input type="time" class="deadline-time-input" placeholder="Time (optional)">
+        `;
+        
+        overlay.innerHTML = `
+            <div class="deadline-menu">
+                <div class="deadline-menu-title">${type === 'deadline' ? 'Deadline' : 'Scheduled'}</div>
+                <input type="date" class="deadline-date-input" value="${dateStr}">
+                ${timeFields}
+                <div class="deadline-menu-actions">
+                    <button type="button" data-action="cancel" class="deadline-menu-cancel">Cancel</button>
+                    <button type="button" data-action="set" class="deadline-menu-set">Set</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(overlay);
+        
+        const dateInput = overlay.querySelector('.deadline-date-input');
+        const timeInput = overlay.querySelector('.deadline-time-input');
+        const timeEndInput = overlay.querySelector('.deadline-time-end');
+        dateInput.focus();
+        
+        overlay.addEventListener('click', (e) => {
+            const btn = e.target.closest('button');
+            if (!btn) return;
+            
+            const action = btn.dataset.action;
+            if (action === 'cancel') {
+                overlay.remove();
+                return;
+            }
+            
+            if (action === 'set') {
+                const date = dateInput.value;
+                const time = timeInput ? timeInput.value : '';
+                const timeEnd = timeEndInput ? timeEndInput.value : '';
+                if (date) {
+                    insertDeadlineScheduled(lineIndex, type, date, time, timeEnd);
+                }
+                overlay.remove();
+            }
+        });
+    }
+    
+    function formatOrgDate(dateStr, timeStr, timeEndStr) {
+        const date = new Date(dateStr + 'T12:00:00');
+        const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        const dayName = days[date.getDay()];
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        
+        let result = `${year}-${month}-${day} ${dayName}`;
+        if (timeStr) {
+            result += ` ${timeStr}`;
+            if (timeEndStr) {
+                result += `-${timeEndStr}`;
+            }
+        }
+        return result;
+    }
+    
+    function insertDeadlineScheduled(lineIndex, type, dateStr, timeStr, timeEndStr) {
+        const lines = textarea.value.split('\n');
+        const keyword = type === 'deadline' ? 'DEADLINE' : 'SCHEDULED';
+        const orgDate = formatOrgDate(dateStr, timeStr, timeEndStr);
+        const newLine = `${keyword}: <${orgDate}>`;
+        
+        // Check if next line already has DEADLINE or SCHEDULED
+        const nextLine = lines[lineIndex + 1] || '';
+        const hasTimestamp = /^\s*(DEADLINE|SCHEDULED):/.test(nextLine);
+        
+        if (hasTimestamp) {
+            // Check if it's the same type - replace it
+            if (nextLine.includes(keyword + ':')) {
+                lines[lineIndex + 1] = newLine;
+            } else {
+                // Different type - add both on same line
+                const otherMatch = nextLine.match(/^\s*(DEADLINE|SCHEDULED):\s*<[^>]+>/);
+                if (otherMatch) {
+                    lines[lineIndex + 1] = `${newLine} ${otherMatch[0].trim()}`;
+                }
+            }
+        } else {
+            // Insert new line after the heading
+            lines.splice(lineIndex + 1, 0, newLine);
+        }
+        
+        textarea.value = lines.join('\n');
+        updateOverlay();
+        scheduleSave();
+    }
+    
+    function removeDeadlineScheduled(lineIndex) {
+        const lines = textarea.value.split('\n');
+        const nextLine = lines[lineIndex + 1] || '';
+        
+        if (/^\s*(DEADLINE|SCHEDULED):/.test(nextLine)) {
+            lines.splice(lineIndex + 1, 1);
+            textarea.value = lines.join('\n');
+            updateOverlay();
+            scheduleSave();
+        }
+    }
+    
     function cycleTodo() {
         const { firstLineStart, lastLineEnd, lines } = getSelectedLines();
         
@@ -2272,6 +2447,16 @@
     let touchStartY = 0;
     let touchStartTime = 0;
     let swipeTarget = null;
+    let longPressTimer = null;
+    let longPressLineIndex = null;
+    
+    function clearLongPress() {
+        if (longPressTimer) {
+            clearTimeout(longPressTimer);
+            longPressTimer = null;
+        }
+        longPressLineIndex = null;
+    }
     
     document.addEventListener('touchstart', (e) => {
         const touch = e.touches[0];
@@ -2279,6 +2464,8 @@
         touchStartY = touch.clientY;
         touchStartTime = Date.now();
         const now = Date.now();
+        
+        clearLongPress();
         
         // Check if starting from left edge (within 30px)
         if (touchStartX < 30) {
@@ -2305,6 +2492,19 @@
                 if (now - lastTapTime < 400 && lastTapLineIndex === lineIndex) {
                     e.preventDefault();
                 }
+                
+                // Start long-press timer for TODO headings
+                const lines = textarea.value.split('\n');
+                const lineText = lines[lineIndex] || '';
+                if (/^\*+\s+(TODO|DOING|WAITING|NEXT|STARTED)\s/.test(lineText)) {
+                    longPressLineIndex = lineIndex;
+                    longPressTimer = setTimeout(() => {
+                        if (longPressLineIndex === lineIndex) {
+                            e.preventDefault();
+                            showDeadlineMenu(lineIndex);
+                        }
+                    }, 500);
+                }
             } else {
                 swipeTarget = null;
             }
@@ -2312,11 +2512,15 @@
     }, { passive: false });
     
     document.addEventListener('touchmove', (e) => {
-        if (!swipeTarget) return;
-        
+        // Cancel long-press if finger moves
         const touch = e.touches[0];
         const deltaX = touch.clientX - touchStartX;
         const deltaY = touch.clientY - touchStartY;
+        if (Math.abs(deltaX) > 10 || Math.abs(deltaY) > 10) {
+            clearLongPress();
+        }
+        
+        if (!swipeTarget) return;
         
         // If vertical movement is greater, cancel swipe
         if (Math.abs(deltaY) > Math.abs(deltaX) + 10) {
@@ -2326,6 +2530,7 @@
     }, { passive: true });
     
     document.addEventListener('touchend', (e) => {
+        clearLongPress();
         if (!swipeTarget) return;
         
         const touch = e.changedTouches[0];

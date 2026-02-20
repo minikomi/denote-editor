@@ -1330,3 +1330,161 @@ html, body {
     color: #007aff;
     font-size: 1em;
 }
+
+/* Deadline/Scheduled menu overlay */
+.deadline-menu-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10000;
+    padding: 20px;
+}
+
+.deadline-menu {
+    background: #fff;
+    border-radius: 12px;
+    padding: 20px;
+    width: 100%;
+    max-width: 300px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+}
+
+.deadline-menu-title {
+    font-family: 'Iosevka SS14 Web', Georgia, serif;
+    font-size: 18px;
+    font-weight: 600;
+    text-align: center;
+    margin-bottom: 16px;
+    color: #333;
+}
+
+.deadline-menu-options {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.deadline-menu-btn {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 16px 12px;
+    border: 2px solid #e0ddd2;
+    border-radius: 10px;
+    background: #faf8f4;
+    color: #555;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.deadline-menu-btn:hover {
+    border-color: #8b7355;
+    background: #f5f3e8;
+}
+
+.deadline-menu-btn.active {
+    border-color: #8b7355;
+    background: #8b7355;
+    color: #fff;
+}
+
+.deadline-menu-icon {
+    font-size: 24px;
+}
+
+.deadline-menu-remove {
+    width: 100%;
+    padding: 12px;
+    border: none;
+    border-radius: 8px;
+    background: #ffebee;
+    color: #c62828;
+    font-size: 14px;
+    cursor: pointer;
+    margin-bottom: 8px;
+}
+
+.deadline-menu-remove:hover {
+    background: #ffcdd2;
+}
+
+.deadline-menu-cancel {
+    width: 100%;
+    padding: 12px;
+    border: none;
+    border-radius: 8px;
+    background: #eceadf;
+    color: #666;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.deadline-menu-cancel:hover {
+    background: #e0ddd2;
+}
+
+.deadline-date-input,
+.deadline-time-input {
+    width: 100%;
+    padding: 12px;
+    border: 2px solid #e0ddd2;
+    border-radius: 8px;
+    font-size: 16px;
+    margin-bottom: 12px;
+    background: #fff;
+}
+
+.deadline-date-input:focus,
+.deadline-time-input:focus {
+    outline: none;
+    border-color: #8b7355;
+}
+
+.deadline-menu-actions {
+    display: flex;
+    gap: 12px;
+}
+
+.deadline-menu-actions .deadline-menu-cancel {
+    flex: 1;
+}
+
+.deadline-menu-set {
+    flex: 1;
+    padding: 12px;
+    border: none;
+    border-radius: 8px;
+    background: #8b7355;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.deadline-menu-set:hover {
+    background: #7a6248;
+}
+
+.deadline-time-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.deadline-time-row .deadline-time-input,
+.deadline-time-row .deadline-time-end {
+    flex: 1;
+    margin-bottom: 0;
+}
+
+.deadline-time-sep {
+    color: #888;
+    font-size: 16px;
+}

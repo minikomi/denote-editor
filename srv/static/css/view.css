@@ -1216,3 +1216,52 @@ html.modal-open body {
     padding: 12px;
     overflow-x: auto;
 }
+
+/* DEADLINE and SCHEDULED planning lines */
+.org-planning {
+    padding: 4px 0 8px 0;
+    font-size: 13px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.org-deadline,
+.org-scheduled {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.org-deadline-label {
+    font-family: 'Iosevka SS14 Web', monospace;
+    font-weight: 600;
+    font-size: 11px;
+    color: #c62828;
+}
+
+.org-scheduled-label {
+    font-family: 'Iosevka SS14 Web', monospace;
+    font-weight: 600;
+    font-size: 11px;
+    color: #2e7d32;
+}
+
+.org-timestamp {
+    font-family: 'Iosevka SS14 Web', monospace;
+    font-size: 12px;
+    color: #666;
+    background: #f5f3e8;
+    padding: 2px 6px;
+    border-radius: 4px;
+}
+
+.org-deadline .org-timestamp {
+    background: #ffebee;
+    color: #c62828;
+}
+
+.org-scheduled .org-timestamp {
+    background: #e8f5e9;
+    color: #2e7d32;
+}
