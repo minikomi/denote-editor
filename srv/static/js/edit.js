@@ -1735,9 +1735,13 @@
     let selectedPage = null;
     let editingLink = null;
     let linkInsertPos = null;
+    let linkInsertEnd = null;
+    let linkSelectedText = null;
     
     function openLinkModal() {
         linkInsertPos = textarea.selectionStart;
+        linkInsertEnd = textarea.selectionEnd;
+        linkSelectedText = textarea.value.substring(linkInsertPos, linkInsertEnd);
         editingLink = findLinkAtCursor();
         
         // Reset state
@@ -1749,6 +1753,12 @@
         linkUrlInput.value = '';
         linkDescInput.value = '';
         selectedPage = null;
+        
+        // If text is selected and not editing an existing link, use it as description
+        if (linkSelectedText && !editingLink) {
+            linkDescInput.value = linkSelectedText;
+            linkPageDescription.value = linkSelectedText;
+        }
         
         if (editingLink) {
             // Editing existing link
@@ -1857,9 +1867,9 @@
                 const text = textarea.value;
                 textarea.value = text.substring(0, editingLink.start) + linkText + text.substring(editingLink.end);
             } else {
-                // Insert new link
+                // Insert new link (replace selected text if any)
                 const text = textarea.value;
-                textarea.value = text.substring(0, linkInsertPos) + linkText + text.substring(linkInsertPos);
+                textarea.value = text.substring(0, linkInsertPos) + linkText + text.substring(linkInsertEnd);
             }
             updateOverlay();
             scheduleSave();
