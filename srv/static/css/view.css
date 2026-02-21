@@ -554,6 +554,15 @@ html.modal-open body {
     right: 16px;
 }
 
+/* Vertically center images in modal on mobile */
+@media (max-width: 720px) {
+    .image-modal-container {
+        min-height: 100vh;
+        align-items: center;
+        padding: 60px 10px 20px;
+    }
+}
+
 .zen-view-body video.org-video {
     max-width: 100%;
     height: auto;
