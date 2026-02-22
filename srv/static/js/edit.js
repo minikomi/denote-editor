@@ -330,6 +330,12 @@
             });
             
             if (response.ok) {
+                const newId = await response.text();
+                // If identifier changed, redirect to new URL
+                if (newId && newId !== noteId && newId.match(/^\d{8}T\d{6}$/)) {
+                    window.location.href = `/note/${newId}/edit`;
+                    return;
+                }
                 isDirty = false;
                 status.className = 'editor-status saved';
                 setTimeout(() => {
