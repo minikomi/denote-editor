@@ -1939,10 +1939,18 @@
     const timeInput = document.getElementById('time-input');
     
     dateDisplay.addEventListener('click', () => {
-        // Parse current date
+        // Parse current date - format is "YYYY-MM-DD" or "YYYY-MM-DD Mon HH:MM" or "YYYY-MM-DD HH:MM"
         const parts = currentDateStr.split(' ');
         dateInput.value = parts[0] || '';
-        timeInput.value = parts[1] || '';
+        // Time could be parts[1] (if no weekday) or parts[2] (if weekday present)
+        // Weekday is 3 letters like Mon, Tue, etc.
+        if (parts.length >= 3 && /^[A-Za-z]{3}$/.test(parts[1])) {
+            // Format: "YYYY-MM-DD Mon HH:MM"
+            timeInput.value = parts[2] || '';
+        } else {
+            // Format: "YYYY-MM-DD" or "YYYY-MM-DD HH:MM"
+            timeInput.value = parts[1] || '';
+        }
         dateModal.classList.add('open');
     });
     

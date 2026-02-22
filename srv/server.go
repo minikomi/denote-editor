@@ -281,8 +281,17 @@ func (s *Server) HandleSave(w http.ResponseWriter, r *http.Request) {
 	// Parse date (use original if not provided or invalid)
 	noteDate := note.Date
 	if req.Date != "" {
-		if parsed, err := time.Parse("2006-01-02 Mon 15:04", req.Date); err == nil {
-			noteDate = parsed
+		// Try multiple formats - the JavaScript editor sends YYYY-MM-DD or YYYY-MM-DD HH:MM
+		formats := []string{
+			"2006-01-02 Mon 15:04", // Full org format with weekday
+			"2006-01-02 15:04",     // Date with time (from HTML inputs)
+			"2006-01-02",           // Date only (from HTML date input)
+		}
+		for _, format := range formats {
+			if parsed, err := time.Parse(format, req.Date); err == nil {
+				noteDate = parsed
+				break
+			}
 		}
 	}
 
