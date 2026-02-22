@@ -12,7 +12,7 @@
     src: url('https://iosevka-webfonts.github.io/iosevka/WOFF2/Iosevka-Heavy.woff2') format('woff2');
 }
 </style>
-<link rel="stylesheet" href="/static/css/edit.css?v=22">
+<link rel="stylesheet" href="/static/css/edit.css?v=23">
 {{end}}
 
 {{define "body"}}
@@ -20,6 +20,12 @@
     <header class="editor-header">
         <a href="/note/{{.Note.Identifier}}" class="editor-back">✕</a>
         <span class="editor-status" id="status"></span>
+        <div class="upload-progress" id="upload-progress">
+            <span class="upload-progress-text" id="upload-progress-text"></span>
+            <div class="upload-progress-bar">
+                <div class="upload-progress-fill" id="upload-progress-fill"></div>
+            </div>
+        </div>
     </header>
 
     <div class="editor-meta">
@@ -237,5 +243,5 @@ const DENOTE_CONFIG = {
     allTags: {{.AllTags | json}}
 };
 </script>
-<script src="/static/js/edit.js?v=87"></script>
+<script src="/static/js/edit.js?v=88"></script>
 {{end}}

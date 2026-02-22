@@ -1512,10 +1512,11 @@ func (s *Server) HandleUploadImage(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// resizeImage resizes an image to the specified dimensions using high-quality interpolation
+// resizeImage resizes an image to the specified dimensions using fast bilinear interpolation
 func resizeImage(img image.Image, width, height int) image.Image {
 	dst := image.NewRGBA(image.Rect(0, 0, width, height))
-	xdraw.CatmullRom.Scale(dst, dst.Bounds(), img, img.Bounds(), xdraw.Over, nil)
+	// Use ApproxBiLinear for speed - still good quality for photos
+	xdraw.ApproxBiLinear.Scale(dst, dst.Bounds(), img, img.Bounds(), xdraw.Over, nil)
 	return dst
 }
 

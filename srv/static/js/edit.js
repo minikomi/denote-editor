@@ -2290,11 +2290,77 @@
     // ==================== IMAGE PICKER ====================
     
     const imageFileInput = document.getElementById('image-file-input');
+    const uploadProgress = document.getElementById('upload-progress');
+    const uploadProgressText = document.getElementById('upload-progress-text');
+    const uploadProgressFill = document.getElementById('upload-progress-fill');
+    
+    // Track active uploads
+    let activeUploads = 0;
+    let uploadProgressData = {}; // id -> { loaded, total }
+    
+    function updateUploadProgress() {
+        if (activeUploads === 0) {
+            uploadProgress.classList.remove('active');
+            return;
+        }
+        
+        uploadProgress.classList.add('active');
+        
+        // Calculate total progress across all uploads
+        let totalLoaded = 0;
+        let totalSize = 0;
+        for (const id in uploadProgressData) {
+            totalLoaded += uploadProgressData[id].loaded;
+            totalSize += uploadProgressData[id].total;
+        }
+        
+        const percent = totalSize > 0 ? Math.round((totalLoaded / totalSize) * 100) : 0;
+        uploadProgressText.textContent = activeUploads > 1 
+            ? `Uploading ${activeUploads} images... ${percent}%`
+            : `Uploading... ${percent}%`;
+        uploadProgressFill.style.width = percent + '%';
+    }
     
     function openImagePicker() {
         // Use the DOM input element (required for mobile browsers)
         imageFileInput.value = ''; // Reset so same file can be selected again
         imageFileInput.click();
+    }
+    
+    function uploadImage(file, placeholder, uploadId) {
+        return new Promise((resolve, reject) => {
+            const formData = new FormData();
+            formData.append('image', file);
+            
+            const xhr = new XMLHttpRequest();
+            
+            // Track upload progress
+            xhr.upload.addEventListener('progress', (e) => {
+                if (e.lengthComputable) {
+                    uploadProgressData[uploadId] = { loaded: e.loaded, total: e.total };
+                    updateUploadProgress();
+                }
+            });
+            
+            xhr.addEventListener('load', () => {
+                if (xhr.status === 200) {
+                    try {
+                        const data = JSON.parse(xhr.responseText);
+                        resolve(data);
+                    } catch (e) {
+                        reject(new Error('Invalid response'));
+                    }
+                } else {
+                    reject(new Error(xhr.responseText || 'Upload failed'));
+                }
+            });
+            
+            xhr.addEventListener('error', () => reject(new Error('Network error')));
+            xhr.addEventListener('abort', () => reject(new Error('Upload aborted')));
+            
+            xhr.open('POST', '/api/upload-image');
+            xhr.send(formData);
+        });
     }
     
     imageFileInput.addEventListener('change', (e) => {
@@ -2312,64 +2378,48 @@
         const allPlaceholders = placeholders.map(p => p.text).join('\n');
         insertAtCursor(allPlaceholders + '\n');
         
-        // Start all uploads in parallel
+        // Start all uploads in parallel with progress tracking
         placeholders.forEach(({ file, id, text: placeholder }) => {
-            const formData = new FormData();
-            formData.append('image', file);
+            activeUploads++;
+            uploadProgressData[id] = { loaded: 0, total: file.size };
+            updateUploadProgress();
             
-            fetch('/api/upload-image', {
-                method: 'POST',
-                body: formData
-            })
-            .then(response => {
-                if (response.ok) {
-                    return response.json().then(data => {
-                        // Replace placeholder with actual link, preserving cursor
-                        const cursorPos = textarea.selectionStart;
-                        const replacement = `[[file:${data.path}]]`;
-                        const placeholderIdx = textarea.value.indexOf(placeholder);
-                        textarea.value = textarea.value.replace(placeholder, replacement);
-                        // Adjust cursor if it was after the placeholder
-                        if (placeholderIdx !== -1 && cursorPos > placeholderIdx) {
-                            const delta = replacement.length - placeholder.length;
-                            textarea.selectionStart = textarea.selectionEnd = cursorPos + delta;
-                        } else {
-                            textarea.selectionStart = textarea.selectionEnd = cursorPos;
-                        }
-                        updateOverlay();
-                        scheduleSave();
-                    });
-                } else {
-                    return response.text().then(err => {
-                        console.error('Upload failed:', err);
-                        const cursorPos = textarea.selectionStart;
-                        const replacement = `[[upload failed: ${file.name}]]`;
-                        const placeholderIdx = textarea.value.indexOf(placeholder);
-                        textarea.value = textarea.value.replace(placeholder, replacement);
-                        if (placeholderIdx !== -1 && cursorPos > placeholderIdx) {
-                            const delta = replacement.length - placeholder.length;
-                            textarea.selectionStart = textarea.selectionEnd = cursorPos + delta;
-                        } else {
-                            textarea.selectionStart = textarea.selectionEnd = cursorPos;
-                        }
-                        updateOverlay();
-                    });
-                }
-            })
-            .catch(err => {
-                console.error('Upload error:', err);
-                const cursorPos = textarea.selectionStart;
-                const replacement = `[[upload error: ${file.name}]]`;
-                const placeholderIdx = textarea.value.indexOf(placeholder);
-                textarea.value = textarea.value.replace(placeholder, replacement);
-                if (placeholderIdx !== -1 && cursorPos > placeholderIdx) {
-                    const delta = replacement.length - placeholder.length;
-                    textarea.selectionStart = textarea.selectionEnd = cursorPos + delta;
-                } else {
-                    textarea.selectionStart = textarea.selectionEnd = cursorPos;
-                }
-                updateOverlay();
-            });
+            uploadImage(file, placeholder, id)
+                .then(data => {
+                    // Replace placeholder with actual link, preserving cursor
+                    const cursorPos = textarea.selectionStart;
+                    const replacement = `[[file:${data.path}]]`;
+                    const placeholderIdx = textarea.value.indexOf(placeholder);
+                    textarea.value = textarea.value.replace(placeholder, replacement);
+                    // Adjust cursor if it was after the placeholder
+                    if (placeholderIdx !== -1 && cursorPos > placeholderIdx) {
+                        const delta = replacement.length - placeholder.length;
+                        textarea.selectionStart = textarea.selectionEnd = cursorPos + delta;
+                    } else {
+                        textarea.selectionStart = textarea.selectionEnd = cursorPos;
+                    }
+                    updateOverlay();
+                    scheduleSave();
+                })
+                .catch(err => {
+                    console.error('Upload error:', err);
+                    const cursorPos = textarea.selectionStart;
+                    const replacement = `[[upload failed: ${file.name}]]`;
+                    const placeholderIdx = textarea.value.indexOf(placeholder);
+                    textarea.value = textarea.value.replace(placeholder, replacement);
+                    if (placeholderIdx !== -1 && cursorPos > placeholderIdx) {
+                        const delta = replacement.length - placeholder.length;
+                        textarea.selectionStart = textarea.selectionEnd = cursorPos + delta;
+                    } else {
+                        textarea.selectionStart = textarea.selectionEnd = cursorPos;
+                    }
+                    updateOverlay();
+                })
+                .finally(() => {
+                    activeUploads--;
+                    delete uploadProgressData[id];
+                    updateUploadProgress();
+                });
         });
     });
     
