@@ -165,34 +165,6 @@ func (s *Server) findBacklinks(targetID string) []*org.Note {
 	return backlinks
 }
 
-// updateBacklinks updates all notes that link to oldID to point to newID
-func (s *Server) updateBacklinks(oldID, newID string) {
-	backlinks := s.findBacklinks(oldID)
-	if len(backlinks) == 0 {
-		return
-	}
-
-	oldPattern := "denote:" + oldID
-	newPattern := "denote:" + newID
-
-	for _, note := range backlinks {
-		content, err := os.ReadFile(note.Path)
-		if err != nil {
-			slog.Warn("failed to read note for backlink update", "path", note.Path, "error", err)
-			continue
-		}
-
-		newContent := strings.ReplaceAll(string(content), oldPattern, newPattern)
-		if newContent != string(content) {
-			if err := os.WriteFile(note.Path, []byte(newContent), 0644); err != nil {
-				slog.Warn("failed to update backlink", "path", note.Path, "error", err)
-			} else {
-				slog.Info("updated backlink", "note", note.Filename, "oldID", oldID, "newID", newID)
-			}
-		}
-	}
-}
-
 func (s *Server) HandleView(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 
@@ -323,20 +295,12 @@ func (s *Server) HandleSave(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Check if date changed - if so, generate new identifier
-	newIdentifier := note.Identifier
-	if !noteDate.Equal(note.Date) {
-		// Generate new identifier from the new date
-		newIdentifier = noteDate.Format("20060102T150405")
-		slog.Info("date changed, new identifier", "old", note.Identifier, "new", newIdentifier)
-	}
-
 	// Normalize body
 	body := strings.ReplaceAll(req.Body, "\r\n", "\n")
 	body = strings.TrimSpace(body)
 
-	// Generate frontmatter + content
-	frontmatter := org.GenerateFrontmatter(req.Title, noteDate, tags, newIdentifier)
+	// Generate frontmatter + content (identifier stays the same, only date in frontmatter changes)
+	frontmatter := org.GenerateFrontmatter(req.Title, noteDate, tags, note.Identifier)
 	var content string
 	if body != "" {
 		content = frontmatter + "\n" + body + "\n"
@@ -363,8 +327,8 @@ func (s *Server) HandleSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Rename file if title/tags/identifier changed
-	newFilename := org.GenerateFilename(newIdentifier, req.Title, tags)
+	// Rename file if title/tags changed (identifier stays the same)
+	newFilename := org.GenerateFilename(note.Identifier, req.Title, tags)
 	newPath := filepath.Join(filepath.Dir(note.Path), newFilename)
 	if newPath != note.Path {
 		if err := os.Rename(note.Path, newPath); err != nil {
@@ -374,19 +338,13 @@ func (s *Server) HandleSave(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// If identifier changed, update all backlinks
-	if newIdentifier != note.Identifier {
-		s.updateBacklinks(note.Identifier, newIdentifier)
-	}
-
 	slog.Info("saved note", "id", id, "title", req.Title)
 
 	// Reload notes cache
 	s.reloadNotes()
 
 	w.WriteHeader(http.StatusOK)
-	// Return new identifier so frontend can redirect
-	w.Write([]byte(newIdentifier))
+	w.Write([]byte("saved"))
 }
 
 func (s *Server) HandleReload(w http.ResponseWriter, r *http.Request) {
