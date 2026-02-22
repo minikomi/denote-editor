@@ -2316,22 +2316,50 @@
             .then(response => {
                 if (response.ok) {
                     return response.json().then(data => {
-                        // Replace placeholder with actual link
-                        textarea.value = textarea.value.replace(placeholder, `[[file:${data.path}]]`);
+                        // Replace placeholder with actual link, preserving cursor
+                        const cursorPos = textarea.selectionStart;
+                        const replacement = `[[file:${data.path}]]`;
+                        const placeholderIdx = textarea.value.indexOf(placeholder);
+                        textarea.value = textarea.value.replace(placeholder, replacement);
+                        // Adjust cursor if it was after the placeholder
+                        if (placeholderIdx !== -1 && cursorPos > placeholderIdx) {
+                            const delta = replacement.length - placeholder.length;
+                            textarea.selectionStart = textarea.selectionEnd = cursorPos + delta;
+                        } else {
+                            textarea.selectionStart = textarea.selectionEnd = cursorPos;
+                        }
                         updateOverlay();
                         scheduleSave();
                     });
                 } else {
                     return response.text().then(err => {
                         console.error('Upload failed:', err);
-                        textarea.value = textarea.value.replace(placeholder, `[[upload failed: ${file.name}]]`);
+                        const cursorPos = textarea.selectionStart;
+                        const replacement = `[[upload failed: ${file.name}]]`;
+                        const placeholderIdx = textarea.value.indexOf(placeholder);
+                        textarea.value = textarea.value.replace(placeholder, replacement);
+                        if (placeholderIdx !== -1 && cursorPos > placeholderIdx) {
+                            const delta = replacement.length - placeholder.length;
+                            textarea.selectionStart = textarea.selectionEnd = cursorPos + delta;
+                        } else {
+                            textarea.selectionStart = textarea.selectionEnd = cursorPos;
+                        }
                         updateOverlay();
                     });
                 }
             })
             .catch(err => {
                 console.error('Upload error:', err);
-                textarea.value = textarea.value.replace(placeholder, `[[upload error: ${file.name}]]`);
+                const cursorPos = textarea.selectionStart;
+                const replacement = `[[upload error: ${file.name}]]`;
+                const placeholderIdx = textarea.value.indexOf(placeholder);
+                textarea.value = textarea.value.replace(placeholder, replacement);
+                if (placeholderIdx !== -1 && cursorPos > placeholderIdx) {
+                    const delta = replacement.length - placeholder.length;
+                    textarea.selectionStart = textarea.selectionEnd = cursorPos + delta;
+                } else {
+                    textarea.selectionStart = textarea.selectionEnd = cursorPos;
+                }
                 updateOverlay();
             });
         });
