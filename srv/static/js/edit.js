@@ -16,6 +16,7 @@
     
     // State
     let isDirty = false;
+    let isSaving = false;
     let saveTimeout = null;
     let currentDateStr = dateDisplay.dataset.date;
     let allTags = DENOTE_CONFIG.allTags || [];
@@ -315,6 +316,7 @@
     
     async function save() {
         if (!isDirty) return;
+        isSaving = true;
         status.className = 'editor-status saving';
         
         try {
@@ -342,6 +344,8 @@
         } catch (err) {
             console.error('Save error:', err);
             status.className = 'editor-status dirty';
+        } finally {
+            isSaving = false;
         }
     }
     
@@ -351,6 +355,24 @@
         if (isDirty) {
             e.preventDefault();
             e.returnValue = '';
+        }
+    });
+    
+    // Intercept back button - wait for save to complete
+    document.querySelector('.editor-back').addEventListener('click', async (e) => {
+        if (isSaving || isDirty) {
+            e.preventDefault();
+            // If dirty but not saving, trigger immediate save
+            if (isDirty && !isSaving) {
+                if (saveTimeout) clearTimeout(saveTimeout);
+                await save();
+            }
+            // Wait for any in-progress save
+            while (isSaving) {
+                await new Promise(r => setTimeout(r, 50));
+            }
+            // Navigate after save completes
+            window.location.href = e.target.href;
         }
     });
     
