@@ -1906,9 +1906,38 @@
         
         try {
             const response = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
-            const notes = await response.json();
+            const notes = await response.json() || [];  // Handle null response
             
             linkPageResults.innerHTML = '';
+            
+            // Check if there's an exact title match
+            const exactMatch = notes.some(note => note.Title.toLowerCase() === query.toLowerCase());
+            
+            // Add "Create new page" option if no exact match
+            if (!exactMatch) {
+                const createDiv = document.createElement('div');
+                createDiv.className = 'link-page-result link-page-result-create';
+                createDiv.innerHTML = `<span class="link-page-result-title">Create "${escapeHtml(query)}"</span><span class="link-page-result-meta">New page</span>`;
+                createDiv.addEventListener('click', async () => {
+                    try {
+                        const createResp = await fetch('/new', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ title: query, tags: '', body: '' })
+                        });
+                        if (!createResp.ok) throw new Error('Failed to create page');
+                        const result = await createResp.json();
+                        selectedPage = { id: result.id, title: query };
+                        linkPageSelected.querySelector('.link-page-selected-title').textContent = query;
+                        linkPageSelected.style.display = '';
+                        linkPageResults.classList.remove('has-results');
+                    } catch (err) {
+                        console.error('Create page error:', err);
+                    }
+                });
+                linkPageResults.appendChild(createDiv);
+            }
+            
             notes.slice(0, 10).forEach(note => {
                 const div = document.createElement('div');
                 div.className = 'link-page-result';
@@ -1921,7 +1950,7 @@
                 });
                 linkPageResults.appendChild(div);
             });
-            linkPageResults.classList.toggle('has-results', notes.length > 0);
+            linkPageResults.classList.toggle('has-results', notes.length > 0 || !exactMatch);
         } catch (err) {
             console.error('Search error:', err);
         }
