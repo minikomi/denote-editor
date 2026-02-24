@@ -1891,6 +1891,7 @@
     
     // Page search
     let searchTimeout = null;
+    let searchAbortController = null;
     linkPageSearch.addEventListener('input', () => {
         if (searchTimeout) clearTimeout(searchTimeout);
         searchTimeout = setTimeout(searchPages, 200);
@@ -1904,8 +1905,14 @@
             return;
         }
         
+        // Cancel any in-flight request
+        if (searchAbortController) searchAbortController.abort();
+        searchAbortController = new AbortController();
+        
         try {
-            const response = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
+            const response = await fetch(`/api/search?q=${encodeURIComponent(query)}`, {
+                signal: searchAbortController.signal
+            });
             const notes = await response.json() || [];  // Handle null response
             
             linkPageResults.innerHTML = '';
@@ -1952,7 +1959,9 @@
             });
             linkPageResults.classList.toggle('has-results', notes.length > 0 || !exactMatch);
         } catch (err) {
-            console.error('Search error:', err);
+            if (err.name !== 'AbortError') {
+                console.error('Search error:', err);
+            }
         }
     }
     
