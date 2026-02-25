@@ -1371,11 +1371,13 @@ func (s *Server) HandleShare(w http.ResponseWriter, r *http.Request) {
 		Body       string
 		Images     []string
 		ImagePaths []string
+		SharedURL  string
 	}{
 		Title:      title,
 		Body:       body,
 		Images:     imageURLs,
 		ImagePaths: imagePaths,
+		SharedURL:  sharedURL,
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
