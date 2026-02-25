@@ -1228,6 +1228,19 @@ func (s *Server) HandleShare(w http.ResponseWriter, r *http.Request) {
 			body += url
 		}
 
+		// Check if text looks like a URL (for auto-bookmark detection)
+		detectedURL := url
+		if detectedURL == "" && text != "" {
+			trimmed := strings.TrimSpace(text)
+			if strings.HasPrefix(trimmed, "http://") || strings.HasPrefix(trimmed, "https://") {
+				// Text is just a URL
+				if !strings.Contains(trimmed, "\n") && !strings.Contains(trimmed, " ") {
+					detectedURL = trimmed
+					body = "" // Clear body since it's just the URL
+				}
+			}
+		}
+
 		data := struct {
 			Title      string
 			Body       string
@@ -1239,7 +1252,7 @@ func (s *Server) HandleShare(w http.ResponseWriter, r *http.Request) {
 			Body:       body,
 			Images:     nil,
 			ImagePaths: nil,
-			SharedURL:  url,
+			SharedURL:  detectedURL,
 		}
 
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -1260,16 +1273,25 @@ func (s *Server) HandleShare(w http.ResponseWriter, r *http.Request) {
 	text := r.FormValue("text")
 	sharedURL := r.FormValue("url")
 
+	// Check if text looks like a URL (for auto-bookmark detection)
+	if sharedURL == "" && text != "" {
+		trimmed := strings.TrimSpace(text)
+		if strings.HasPrefix(trimmed, "http://") || strings.HasPrefix(trimmed, "https://") {
+			if !strings.Contains(trimmed, "\n") && !strings.Contains(trimmed, " ") {
+				sharedURL = trimmed
+				text = "" // Clear text since it's just the URL
+			}
+		}
+	}
+
 	// Build body from text and url
 	var body string
 	if text != "" {
 		body = text
 	}
-	if sharedURL != "" {
-		if body != "" {
-			body += "\n\n"
-		}
-		body += sharedURL
+	if sharedURL != "" && text != "" {
+		// Only add URL to body if there's other text
+		body += "\n\n" + sharedURL
 	}
 
 	// Handle shared images

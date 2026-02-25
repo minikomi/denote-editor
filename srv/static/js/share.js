@@ -22,10 +22,12 @@
     // Track active tab
     let activeTab = 'note';
 
-    // If a URL was shared, switch to bookmark tab and pre-fill
+    // If a URL was shared, switch to bookmark tab, pre-fill, and auto-summarize
     if (sharedURL) {
         switchToTab('bookmark');
         bookmarkUrlInput.value = sharedURL;
+        // Auto-run summarize after a brief delay
+        setTimeout(() => summarizeUrl(), 100);
     }
 
     function switchToTab(tab) {
