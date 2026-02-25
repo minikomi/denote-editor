@@ -8,31 +8,63 @@
 <div class="share-container">
     <header class="share-header">
         <a href="/" class="back-btn">✕</a>
-        <h1 class="header-title">Shared Content</h1>
+        <h1 class="header-title">Create Note</h1>
         <button type="button" id="save-btn" class="save-btn">Save</button>
     </header>
 
+    <div class="share-tabs">
+        <button type="button" class="tab-btn active" data-tab="note">Note</button>
+        <button type="button" class="tab-btn" data-tab="bookmark">Bookmark</button>
+    </div>
+
     <div class="share-form">
-        <div class="form-group">
-            <span class="label">Title</span>
-            <input type="text" id="title" class="title-input" placeholder="Note title" value="{{.Title}}">
+        <!-- Note Tab -->
+        <div id="tab-note" class="tab-content active">
+            <div class="form-group">
+                <span class="label">Title</span>
+                <input type="text" id="title" class="title-input" placeholder="Note title" value="{{.Title}}">
+            </div>
+
+            <div class="form-group">
+                <span class="label">Content</span>
+                <textarea id="body" class="body-textarea" placeholder="Note content">{{.Body}}</textarea>
+            </div>
+
+            {{if .Images}}
+            <div class="form-group">
+                <span class="label">Images</span>
+                <div class="preview-images">
+                    {{range .Images}}
+                    <img src="{{.}}" alt="Shared image">
+                    {{end}}
+                </div>
+            </div>
+            {{end}}
         </div>
 
-        <div class="form-group">
-            <span class="label">Content</span>
-            <textarea id="body" class="body-textarea" placeholder="Note content">{{.Body}}</textarea>
-        </div>
+        <!-- Bookmark Tab -->
+        <div id="tab-bookmark" class="tab-content">
+            <div class="form-group">
+                <span class="label">URL to bookmark</span>
+                <input type="url" id="bookmark-url" class="title-input" placeholder="https://example.com/article">
+            </div>
 
-        {{if .Images}}
-        <div class="form-group">
-            <span class="label">Images</span>
-            <div class="preview-images">
-                {{range .Images}}
-                <img src="{{.}}" alt="Shared image">
-                {{end}}
+            <div class="form-group">
+                <button type="button" id="summarize-btn" class="summarize-btn">Summarize with Kagi</button>
+            </div>
+
+            <div id="bookmark-preview" class="bookmark-preview" style="display:none;">
+                <div class="form-group">
+                    <span class="label">Title</span>
+                    <input type="text" id="bookmark-title" class="title-input" placeholder="Bookmark title">
+                </div>
+
+                <div class="form-group">
+                    <span class="label">Summary</span>
+                    <textarea id="bookmark-summary" class="body-textarea" placeholder="Summary will appear here..."></textarea>
+                </div>
             </div>
         </div>
-        {{end}}
     </div>
 </div>
 

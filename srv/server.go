@@ -34,6 +34,7 @@ type Server struct {
 	NotesDir     string
 	TemplatesDir string
 	StaticDir    string
+	KagiAPIKey   string
 	notes        []*org.Note
 }
 
@@ -44,11 +45,35 @@ func New(notesDir string) (*Server, error) {
 		NotesDir:     notesDir,
 		TemplatesDir: filepath.Join(baseDir, "templates"),
 		StaticDir:    filepath.Join(baseDir, "static"),
+		KagiAPIKey:   loadKagiAPIKey(),
 	}
 	if err := srv.reloadNotes(); err != nil {
 		return nil, err
 	}
 	return srv, nil
+}
+
+// loadKagiAPIKey reads the Kagi API key from ~/.authinfo
+func loadKagiAPIKey() string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	data, err := os.ReadFile(filepath.Join(home, ".authinfo"))
+	if err != nil {
+		return ""
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		if strings.Contains(line, "kagi.com") && strings.Contains(line, "password") {
+			parts := strings.Fields(line)
+			for i, p := range parts {
+				if p == "password" && i+1 < len(parts) {
+					return parts[i+1]
+				}
+			}
+		}
+	}
+	return ""
 }
 
 func (s *Server) reloadNotes() error {
@@ -2054,6 +2079,66 @@ func (s *Server) HandleMapsEmbed(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]string{"embedUrl": embedURL})
 }
 
+// HandleKagiSummarize calls Kagi Universal Summarizer API
+func (s *Server) HandleKagiSummarize(w http.ResponseWriter, r *http.Request) {
+	if s.KagiAPIKey == "" {
+		http.Error(w, "Kagi API key not configured", http.StatusServiceUnavailable)
+		return
+	}
+
+	targetURL := r.URL.Query().Get("url")
+	if targetURL == "" {
+		http.Error(w, "missing url parameter", http.StatusBadRequest)
+		return
+	}
+
+	// Call Kagi Summarizer API
+	apiURL := "https://kagi.com/api/v0/summarize?url=" + url.QueryEscape(targetURL)
+	req, err := http.NewRequest("GET", apiURL, nil)
+	if err != nil {
+		http.Error(w, "failed to create request", http.StatusInternalServerError)
+		return
+	}
+	req.Header.Set("Authorization", "Bot "+s.KagiAPIKey)
+
+	client := &http.Client{Timeout: 60 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		http.Error(w, "failed to call Kagi API: "+err.Error(), http.StatusBadGateway)
+		return
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(resp.Body)
+		http.Error(w, "Kagi API error: "+string(body), resp.StatusCode)
+		return
+	}
+
+	// Parse Kagi response
+	var kagiResp struct {
+		Meta struct {
+			ID   string `json:"id"`
+			Node string `json:"node"`
+			Ms   int    `json:"ms"`
+		} `json:"meta"`
+		Data struct {
+			Output string `json:"output"`
+			Tokens int    `json:"tokens"`
+		} `json:"data"`
+	}
+
+	if err := json.NewDecoder(resp.Body).Decode(&kagiResp); err != nil {
+		http.Error(w, "failed to parse Kagi response", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]string{
+		"summary": kagiResp.Data.Output,
+	})
+}
+
 // Serve starts the HTTP server
 func (s *Server) Serve(addr string, publishedDir string) error {
 	// Main app mux
@@ -2083,6 +2168,7 @@ func (s *Server) Serve(addr string, publishedDir string) error {
 	mux.HandleFunc("GET /api/todos", s.HandleAPITodos)
 	mux.HandleFunc("POST /api/note/{id}/toggle-todo", s.HandleToggleTodo)
 	mux.HandleFunc("GET /api/maps-embed", s.HandleMapsEmbed)
+	mux.HandleFunc("GET /api/kagi-summarize", s.HandleKagiSummarize)
 	mux.HandleFunc("POST /api/upload-image", s.HandleUploadImage)
 	mux.HandleFunc("POST /api/debug-log", s.HandleDebugLog)
 	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir(s.StaticDir))))
