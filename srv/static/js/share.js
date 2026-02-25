@@ -15,30 +15,32 @@
     const tabBtns = document.querySelectorAll('.tab-btn');
     const tabContents = document.querySelectorAll('.tab-content');
 
-    // Image paths from server
+    // Config from server
     const imagePaths = DENOTE_CONFIG.imagePaths;
+    const sharedURL = DENOTE_CONFIG.sharedURL;
 
     // Track active tab
     let activeTab = 'note';
 
+    // If a URL was shared, switch to bookmark tab and pre-fill
+    if (sharedURL) {
+        switchToTab('bookmark');
+        bookmarkUrlInput.value = sharedURL;
+    }
+
+    function switchToTab(tab) {
+        activeTab = tab;
+        tabBtns.forEach(b => {
+            b.classList.toggle('active', b.dataset.tab === tab);
+        });
+        tabContents.forEach(content => {
+            content.classList.toggle('active', content.id === `tab-${tab}`);
+        });
+    }
+
     // Tab switching
     tabBtns.forEach(btn => {
-        btn.addEventListener('click', () => {
-            const tab = btn.dataset.tab;
-            activeTab = tab;
-
-            // Update tab buttons
-            tabBtns.forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
-
-            // Update tab content
-            tabContents.forEach(content => {
-                content.classList.remove('active');
-                if (content.id === `tab-${tab}`) {
-                    content.classList.add('active');
-                }
-            });
-        });
+        btn.addEventListener('click', () => switchToTab(btn.dataset.tab));
     });
 
     saveBtn.addEventListener('click', saveNote);
@@ -53,6 +55,28 @@
 
     // Summarize button
     summarizeBtn.addEventListener('click', summarizeUrl);
+
+    // Convert Kagi bullet points to org-mode format
+    function formatKeyPoints(text) {
+        if (!text) return '';
+        
+        // Split by newlines and process each line
+        const lines = text.split('\n');
+        const formatted = lines.map(line => {
+            line = line.trim();
+            // Remove leading "- " if present and re-add as org list item
+            if (line.startsWith('- ')) {
+                return '- ' + line.slice(2);
+            } else if (line.startsWith('• ')) {
+                return '- ' + line.slice(2);
+            } else if (line) {
+                return '- ' + line;
+            }
+            return '';
+        }).filter(l => l);
+        
+        return formatted.join('\n');
+    }
 
     async function summarizeUrl() {
         const url = bookmarkUrlInput.value.trim();
@@ -76,17 +100,21 @@
             // Show preview section
             bookmarkPreview.style.display = 'flex';
             
-            // Try to extract title from URL for initial suggestion
-            let suggestedTitle = '';
-            try {
-                const urlObj = new URL(url);
-                suggestedTitle = urlObj.hostname.replace('www.', '');
-            } catch (e) {
-                suggestedTitle = 'Bookmark';
+            // Use title from Kagi if available
+            if (data.title) {
+                bookmarkTitleInput.value = data.title;
+            } else {
+                // Fallback to domain name
+                try {
+                    const urlObj = new URL(url);
+                    bookmarkTitleInput.value = urlObj.hostname.replace('www.', '');
+                } catch (e) {
+                    bookmarkTitleInput.value = 'Bookmark';
+                }
             }
             
-            bookmarkTitleInput.value = suggestedTitle;
-            bookmarkSummaryTextarea.value = data.summary;
+            // Format key points nicely
+            bookmarkSummaryTextarea.value = formatKeyPoints(data.summary);
             bookmarkTitleInput.focus();
         } catch (err) {
             alert('Failed to summarize: ' + err.message);
@@ -158,9 +186,9 @@
         const summary = bookmarkSummaryTextarea.value.trim();
 
         // Build bookmark body in org format
-        let body = `${url}\n\n`;
+        let body = `${url}\n`;
         if (summary) {
-            body += `* Summary\n\n${summary}`;
+            body += `\n* Key Points\n\n${summary}`;
         }
 
         const resp = await fetch('/quick-capture', {
@@ -182,12 +210,13 @@
         }
     }
 
-    // Auto-focus title if empty, otherwise body
-    if (!titleInput.value.trim()) {
+    // Auto-focus appropriate field
+    if (sharedURL) {
+        bookmarkUrlInput.focus();
+    } else if (!titleInput.value.trim()) {
         titleInput.focus();
     } else {
         bodyTextarea.focus();
-        // Move cursor to end
         bodyTextarea.selectionStart = bodyTextarea.selectionEnd = bodyTextarea.value.length;
     }
 })();

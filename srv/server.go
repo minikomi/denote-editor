@@ -1233,11 +1233,13 @@ func (s *Server) HandleShare(w http.ResponseWriter, r *http.Request) {
 			Body       string
 			Images     []string
 			ImagePaths []string
+			SharedURL  string
 		}{
 			Title:      title,
 			Body:       body,
 			Images:     nil,
 			ImagePaths: nil,
+			SharedURL:  url,
 		}
 
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -2092,8 +2094,8 @@ func (s *Server) HandleKagiSummarize(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Call Kagi Summarizer API
-	apiURL := "https://kagi.com/api/v0/summarize?url=" + url.QueryEscape(targetURL)
+	// Call Kagi Summarizer API with takeaway (bullet points) format
+	apiURL := "https://kagi.com/api/v0/summarize?url=" + url.QueryEscape(targetURL) + "&summary_type=takeaway"
 	req, err := http.NewRequest("GET", apiURL, nil)
 	if err != nil {
 		http.Error(w, "failed to create request", http.StatusInternalServerError)
@@ -2125,6 +2127,7 @@ func (s *Server) HandleKagiSummarize(w http.ResponseWriter, r *http.Request) {
 		Data struct {
 			Output string `json:"output"`
 			Tokens int    `json:"tokens"`
+			Title  string `json:"title"`
 		} `json:"data"`
 	}
 
@@ -2136,6 +2139,7 @@ func (s *Server) HandleKagiSummarize(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]string{
 		"summary": kagiResp.Data.Output,
+		"title":   kagiResp.Data.Title,
 	})
 }
 
