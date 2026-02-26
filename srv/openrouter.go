@@ -238,7 +238,7 @@ func callOpenRouter(apiKey string, req OpenRouterRequest) (string, error) {
 	httpReq.Header.Set("HTTP-Referer", "https://denote.exe.xyz")
 	httpReq.Header.Set("X-Title", "Denote Web")
 
-	client := &http.Client{Timeout: 60 * time.Second}
+	client := &http.Client{Timeout: 120 * time.Second}
 	resp, err := client.Do(httpReq)
 	if err != nil {
 		return "", fmt.Errorf("request failed: %w", err)
