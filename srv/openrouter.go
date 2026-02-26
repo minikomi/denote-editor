@@ -57,8 +57,9 @@ type InputAudioPart struct {
 
 // OpenRouterRequest is the API request
 type OpenRouterRequest struct {
-	Model    string              `json:"model"`
-	Messages []OpenRouterMessage `json:"messages"`
+	Model     string              `json:"model"`
+	Messages  []OpenRouterMessage `json:"messages"`
+	Reasoning *ReasoningConfig    `json:"reasoning,omitempty"`
 }
 
 // OpenRouterResponse is the API response
@@ -165,11 +166,17 @@ Text to clean:
 	}
 
 	req := OpenRouterRequest{
-		Model:    "moonshotai/kimi-k2.5",
-		Messages: messages,
+		Model:     "moonshotai/kimi-k2.5",
+		Messages:  messages,
+		Reasoning: &ReasoningConfig{Exclude: true},
 	}
 
 	return callOpenRouter(apiKey, req)
+}
+
+// ReasoningConfig controls reasoning behavior
+type ReasoningConfig struct {
+	Exclude bool `json:"exclude"`
 }
 
 // SuggestTitleAndTags suggests a title and tags for the content
@@ -192,8 +199,9 @@ Text:
 	}
 
 	req := OpenRouterRequest{
-		Model:    "moonshotai/kimi-k2.5",
-		Messages: messages,
+		Model:     "moonshotai/kimi-k2.5",
+		Messages:  messages,
+		Reasoning: &ReasoningConfig{Exclude: true},
 	}
 
 	resp, err := callOpenRouter(apiKey, req)
@@ -227,6 +235,8 @@ func callOpenRouter(apiKey string, req OpenRouterRequest) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("marshal request: %w", err)
 	}
+	
+
 
 	httpReq, err := http.NewRequest("POST", openRouterAPI, bytes.NewReader(reqBody))
 	if err != nil {

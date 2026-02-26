@@ -1558,3 +1558,132 @@ html, body {
     color: #888;
     font-size: 16px;
 }
+
+/* Voice recorder modal */
+.voice-modal-content {
+    max-width: 320px;
+}
+
+.voice-modal-body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px;
+    gap: 16px;
+}
+
+#voice-record-section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+}
+
+.voice-record-btn {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    border: 3px solid #ddd;
+    background: #fff;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+}
+
+.voice-record-btn:hover {
+    border-color: #ff3b30;
+}
+
+.voice-record-btn.recording {
+    border-color: #ff3b30;
+    background: #fff5f5;
+}
+
+.voice-record-btn .record-icon {
+    font-size: 32px;
+    color: #ff3b30;
+}
+
+.voice-record-btn.recording .record-icon {
+    animation: pulse 1s infinite;
+}
+
+#voice-status {
+    font-size: 14px;
+    color: #666;
+}
+
+#voice-timer {
+    font-size: 24px;
+    font-family: monospace;
+}
+
+#voice-playback-section {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    align-items: center;
+}
+
+#voice-playback {
+    width: 100%;
+}
+
+.voice-actions {
+    display: flex;
+    gap: 12px;
+    width: 100%;
+}
+
+.voice-actions button {
+    flex: 1;
+}
+
+.voice-transcribe-label {
+    font-size: 14px;
+    color: #666;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+}
+
+#voice-processing {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+}
+
+#voice-processing .spinner {
+    width: 40px;
+    height: 40px;
+    border: 3px solid #ddd;
+    border-top-color: #8b7355;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+
+@media (prefers-color-scheme: dark) {
+    .voice-record-btn {
+        background: #2c2c2e;
+        border-color: #3a3a3c;
+    }
+    .voice-record-btn:hover {
+        border-color: #ff453a;
+    }
+    .voice-record-btn.recording {
+        background: #3a2020;
+        border-color: #ff453a;
+    }
+    .voice-record-btn .record-icon {
+        color: #ff453a;
+    }
+    #voice-status {
+        color: #8e8e93;
+    }
+}
+

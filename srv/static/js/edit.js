@@ -1065,6 +1065,7 @@
             case 'dedent': dedent(); break;
             case 'link': openLinkModal(); break;
             case 'image': openImagePicker(); break;
+            case 'voice': openVoiceRecorder(); break;
             case 'undo': document.execCommand('undo'); break;
             case 'redo': document.execCommand('redo'); break;
             case 'more': overflowMenu.classList.toggle('open'); break;
@@ -2563,6 +2564,196 @@
         });
     });
     
+    // ==================== VOICE RECORDER ====================
+    
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let voiceModal = null;
+    
+    function openVoiceRecorder() {
+        // Create modal if it doesn't exist
+        if (!voiceModal) {
+            voiceModal = document.createElement('div');
+            voiceModal.className = 'modal-overlay voice-modal';
+            voiceModal.innerHTML = `
+                <div class="modal-content voice-modal-content">
+                    <div class="modal-header">
+                        <span class="modal-title">Record Voice Note</span>
+                        <button type="button" class="modal-close" id="voice-modal-close">✕</button>
+                    </div>
+                    <div class="modal-body voice-modal-body">
+                        <div id="voice-record-section">
+                            <button id="voice-record-btn" class="voice-record-btn">
+                                <span class="record-icon">●</span>
+                            </button>
+                            <div id="voice-status">Tap to record</div>
+                            <div id="voice-timer">00:00</div>
+                        </div>
+                        <div id="voice-playback-section" style="display:none;">
+                            <audio id="voice-playback" controls></audio>
+                            <div class="voice-actions">
+                                <button id="voice-rerecord" class="modal-btn modal-btn-secondary">Record again</button>
+                                <button id="voice-insert" class="modal-btn modal-btn-primary">Insert</button>
+                            </div>
+                            <label class="voice-transcribe-label">
+                                <input type="checkbox" id="voice-transcribe" checked>
+                                Transcribe audio
+                            </label>
+                        </div>
+                        <div id="voice-processing" style="display:none;">
+                            <div class="spinner"></div>
+                            <div id="voice-processing-status">Processing...</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(voiceModal);
+            
+            // Event handlers
+            voiceModal.querySelector('#voice-modal-close').onclick = closeVoiceModal;
+            voiceModal.querySelector('#voice-record-btn').onclick = toggleVoiceRecording;
+            voiceModal.querySelector('#voice-rerecord').onclick = resetVoiceRecording;
+            voiceModal.querySelector('#voice-insert').onclick = insertVoiceNote;
+            voiceModal.onclick = (e) => {
+                if (e.target === voiceModal) closeVoiceModal();
+            };
+        }
+        
+        resetVoiceRecording();
+        voiceModal.classList.add('open');
+    }
+    
+    function closeVoiceModal() {
+        if (mediaRecorder && mediaRecorder.state === 'recording') {
+            mediaRecorder.stop();
+        }
+        voiceModal.classList.remove('open');
+    }
+    
+    let voiceTimerInterval = null;
+    let voiceStartTime = null;
+    let audioBlob = null;
+    
+    async function toggleVoiceRecording() {
+        const btn = document.getElementById('voice-record-btn');
+        const status = document.getElementById('voice-status');
+        
+        if (mediaRecorder && mediaRecorder.state === 'recording') {
+            // Stop recording
+            mediaRecorder.stop();
+            btn.classList.remove('recording');
+            status.textContent = 'Processing...';
+            clearInterval(voiceTimerInterval);
+        } else {
+            // Start recording
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                const mimeType = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/mp4';
+                mediaRecorder = new MediaRecorder(stream, { mimeType });
+                audioChunks = [];
+                
+                mediaRecorder.ondataavailable = (e) => {
+                    if (e.data.size > 0) audioChunks.push(e.data);
+                };
+                
+                mediaRecorder.onstop = () => {
+                    stream.getTracks().forEach(t => t.stop());
+                    audioBlob = new Blob(audioChunks, { type: mimeType });
+                    showVoicePlayback();
+                };
+                
+                mediaRecorder.start(1000);
+                btn.classList.add('recording');
+                status.textContent = 'Recording... tap to stop';
+                
+                voiceStartTime = Date.now();
+                voiceTimerInterval = setInterval(updateVoiceTimer, 100);
+            } catch (err) {
+                status.textContent = 'Error: ' + err.message;
+            }
+        }
+    }
+    
+    function updateVoiceTimer() {
+        const elapsed = Math.floor((Date.now() - voiceStartTime) / 1000);
+        const mins = Math.floor(elapsed / 60);
+        const secs = elapsed % 60;
+        document.getElementById('voice-timer').textContent = 
+            `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    }
+    
+    function showVoicePlayback() {
+        document.getElementById('voice-record-section').style.display = 'none';
+        document.getElementById('voice-playback-section').style.display = 'block';
+        const audio = document.getElementById('voice-playback');
+        audio.src = URL.createObjectURL(audioBlob);
+    }
+    
+    function resetVoiceRecording() {
+        document.getElementById('voice-record-section').style.display = 'block';
+        document.getElementById('voice-playback-section').style.display = 'none';
+        document.getElementById('voice-processing').style.display = 'none';
+        document.getElementById('voice-status').textContent = 'Tap to record';
+        document.getElementById('voice-timer').textContent = '00:00';
+        document.getElementById('voice-record-btn').classList.remove('recording');
+        audioBlob = null;
+    }
+    
+    async function insertVoiceNote() {
+        if (!audioBlob) return;
+        
+        const shouldTranscribe = document.getElementById('voice-transcribe').checked;
+        
+        document.getElementById('voice-playback-section').style.display = 'none';
+        document.getElementById('voice-processing').style.display = 'block';
+        const processingStatus = document.getElementById('voice-processing-status');
+        
+        try {
+            // Upload audio
+            processingStatus.textContent = 'Uploading...';
+            const formData = new FormData();
+            const ext = audioBlob.type.includes('webm') ? 'webm' : 'm4a';
+            formData.append('audio', audioBlob, `recording.${ext}`);
+            
+            const uploadResp = await fetch('/api/upload-audio', { method: 'POST', body: formData });
+            if (!uploadResp.ok) throw new Error('Upload failed');
+            const { path } = await uploadResp.json();
+            
+            let insertText = `[[file:${path}]]`;
+            
+            if (shouldTranscribe) {
+                // Transcribe
+                processingStatus.textContent = 'Transcribing...';
+                const transcribeForm = new FormData();
+                transcribeForm.append('audio', audioBlob);
+                const transcribeResp = await fetch('/api/transcribe', { method: 'POST', body: transcribeForm });
+                
+                if (transcribeResp.ok) {
+                    const { transcript } = await transcribeResp.json();
+                    if (transcript) {
+                        insertText += '\n\n' + transcript;
+                    }
+                }
+            }
+            
+            // Insert at cursor
+            const pos = textarea.selectionStart;
+            textarea.value = textarea.value.substring(0, pos) + insertText + '\n' + textarea.value.substring(pos);
+            textarea.selectionStart = textarea.selectionEnd = pos + insertText.length + 1;
+            updateOverlay();
+            scheduleSave();
+            
+            closeVoiceModal();
+            
+        } catch (err) {
+            processingStatus.textContent = 'Error: ' + err.message;
+            setTimeout(() => {
+                document.getElementById('voice-processing').style.display = 'none';
+                document.getElementById('voice-playback-section').style.display = 'block';
+            }, 2000);
+        }
+    }
+
     // ==================== TAGS AUTOCOMPLETE ====================
     
     let tagDropdownIndex = -1;
