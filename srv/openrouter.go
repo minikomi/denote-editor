@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 const openRouterAPI = "https://openrouter.ai/api/v1/chat/completions"
@@ -237,7 +238,8 @@ func callOpenRouter(apiKey string, req OpenRouterRequest) (string, error) {
 	httpReq.Header.Set("HTTP-Referer", "https://denote.exe.xyz")
 	httpReq.Header.Set("X-Title", "Denote Web")
 
-	resp, err := http.DefaultClient.Do(httpReq)
+	client := &http.Client{Timeout: 60 * time.Second}
+	resp, err := client.Do(httpReq)
 	if err != nil {
 		return "", fmt.Errorf("request failed: %w", err)
 	}

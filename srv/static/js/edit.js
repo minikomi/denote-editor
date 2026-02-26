@@ -187,6 +187,17 @@
     }
     
     function renderInlineFormatting(html) {
+        // Uploading/summarizing placeholders - show with spinner
+        html = html.replace(/\[\[(uploading|summarizing):([^\]]+)\]\]/g, (match, type, rest) => {
+            const label = type === 'uploading' ? `⏳ Uploading ${rest.split(':').pop()}` : '✨ Summarizing...';
+            return `<span class="processing-placeholder">${label}</span>`;
+        });
+        
+        // Failed placeholders
+        html = html.replace(/\[\[(upload failed|summarize failed):([^\]]+)\]\]/g, (match, type, msg) => {
+            return `<span class="failed-placeholder">❌ ${type}: ${msg}</span>`;
+        });
+        
         // Org-mode links: [[url][desc]] or [[url]]
         html = html.replace(/\[\[([^\]]+)\](?:\[([^\]]+)\])?\]/g, (match, url, desc) => {
             const displayText = desc || url;
@@ -2279,22 +2290,38 @@
     
     // ==================== SUMMARIZE ====================
     async function summarizeContent() {
-        const content = editor.value;
-        if (!content.trim()) {
+        // Get selected text or full content
+        const start = textarea.selectionStart;
+        const end = textarea.selectionEnd;
+        const hasSelection = start !== end;
+        const textToSummarize = hasSelection 
+            ? textarea.value.substring(start, end)
+            : textarea.value;
+        
+        if (!textToSummarize.trim()) {
             alert('No content to summarize');
             return;
         }
         
-        // Show loading state
-        const btn = document.querySelector('[data-action="summarize"]');
-        const originalText = btn?.textContent;
-        if (btn) btn.textContent = '⏳ Summarizing...';
+        // Create unique placeholder
+        const placeholderId = Date.now();
+        const placeholder = `[[summarizing:${placeholderId}...]]`;
+        
+        // Insert placeholder at cursor position
+        if (hasSelection) {
+            // Replace selection with placeholder
+            textarea.value = textarea.value.substring(0, start) + placeholder + textarea.value.substring(end);
+        } else {
+            // Insert at cursor
+            textarea.value = textarea.value.substring(0, start) + '\n' + placeholder + '\n' + textarea.value.substring(start);
+        }
+        updateOverlay();
         
         try {
             const response = await fetch('/api/summarize', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ text: content })
+                body: JSON.stringify({ text: textToSummarize })
             });
             
             if (!response.ok) {
@@ -2304,32 +2331,28 @@
             
             const data = await response.json();
             
-            // Ask user what to do with the summary
-            const action = confirm(
-                'Summary generated:\n\n' + data.summary.substring(0, 500) + 
-                (data.summary.length > 500 ? '...' : '') +
-                '\n\nClick OK to replace content, Cancel to append at cursor.'
-            );
-            
-            if (action) {
-                // Replace content
-                editor.value = data.summary;
-                renderContent();
-            } else {
-                // Insert at cursor
-                const pos = editor.selectionStart;
-                const before = editor.value.substring(0, pos);
-                const after = editor.value.substring(pos);
-                editor.value = before + '\n\n' + data.summary + '\n\n' + after;
-                renderContent();
+            // Replace placeholder with summary
+            const placeholderIdx = textarea.value.indexOf(placeholder);
+            if (placeholderIdx !== -1) {
+                const cursorPos = textarea.selectionStart;
+                textarea.value = textarea.value.replace(placeholder, data.summary);
+                // Adjust cursor
+                if (cursorPos > placeholderIdx) {
+                    const delta = data.summary.length - placeholder.length;
+                    textarea.selectionStart = textarea.selectionEnd = cursorPos + delta;
+                }
             }
             
-            triggerSave();
+            updateOverlay();
+            scheduleSave();
             
         } catch (err) {
-            alert('Summarize failed: ' + err.message);
-        } finally {
-            if (btn) btn.textContent = originalText || '✨ Summarize';
+            // Replace placeholder with error
+            const placeholderIdx = textarea.value.indexOf(placeholder);
+            if (placeholderIdx !== -1) {
+                textarea.value = textarea.value.replace(placeholder, `[[summarize failed: ${err.message}]]`);
+                updateOverlay();
+            }
         }
     }
 
