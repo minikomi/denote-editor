@@ -213,6 +213,8 @@ Location: `srv/org/parser.go`
 | Links | `[[url][label]]` | `<a href>` |
 | Internal links | `[[denote:ID]]` | `<a href="/note/ID">` |
 | Images | `[[file:images/x.jpg]]` | `<img>` |
+| Audio | `[[file:audio/x.webm]]` | `<audio controls>` |
+| Video | `[[file:video/x.mp4]]` | `<video controls>` |
 | Attachments | `attachment:file.pdf` | Various media tags |
 | Code blocks | `#+begin_src lang`...`#+end_src` | `<pre><code class="language-lang">` (with highlight.js) |
 | Tables | `\| col1 \| col2 \|` | `<table>` with headers |
@@ -282,6 +284,54 @@ var listStack []int // stack of indent levels
 Where `XX` is the first 2 characters of the org ID.
 
 **Implementation:** Track `currentOrgID` while parsing, use it to resolve `attachment:` links to full paths.
+
+---
+
+## Voice Notes
+
+### Overview
+
+The `/voice` page allows recording voice memos that are automatically transcribed and summarized into notes.
+
+### Flow
+
+1. **Record** - User taps record button, speaks into microphone
+2. **Stop** - User taps stop, audio is saved
+3. **Process** - Audio is uploaded, transcribed, and summarized
+4. **Review** - User sees transcript, summary, suggested title/tags
+5. **Save** - Creates new note with optional embedded audio
+
+### Technical Details
+
+**Recording:**
+- Uses MediaRecorder API (WebM/Opus or MP4/AAC depending on browser)
+- Audio stored in `~/org/notes/audio/`
+
+**Transcription:**
+- Uses OpenRouter API with `openai/gpt-audio-mini` model
+- Converts WebM to MP3 using ffmpeg (GPT Audio only supports wav/mp3)
+- Returns raw transcript
+
+**Summarization:**
+- Uses OpenRouter API with `moonshotai/kimi-k2.5` model
+- Cleans up filler words, fixes grammar
+- Structures content into paragraphs/bullets
+
+**Title/Tags:**
+- AI suggests title and tags based on content
+- User can edit before saving
+
+### Configuration
+
+Requires `OPENROUTER_API_KEY` environment variable or in `~/.config/shelley/secrets.env`:
+
+```
+OPENROUTER_API_KEY=sk-or-...
+```
+
+### Editor Integration
+
+The **Summarize** button in the editor overflow menu uses the same API to clean up/summarize existing note content.
 
 ---
 
@@ -383,6 +433,31 @@ The ☐ TODO button in the overflow menu cycles through TODO states on the curre
 
 - Debounced 1-second delay after changes
 - Status indicator: 🟢 saved, 🟡 saving
+
+### Link Handling
+
+**Plain Text Links:**
+- Links displayed as plain text: `[[url][description]]`
+- No rich rendering or syntax highlighting - avoids contenteditable issues
+- User can directly edit link syntax
+- Link button detects if cursor is inside a `[[...]]` pattern
+
+**Link Button Behavior:**
+- If cursor is inside a link: opens modal to edit that link
+- If cursor is not in a link: opens modal to create new link
+- Delete button in modal removes the link, keeping its description text
+
+**Link Modal:**
+- Two tabs: Page (internal denote links) and URL (external links)
+- Page tab shows search results with "Create new page" always available
+- Pressing Enter in search creates new page if no selection
+
+**Pasted HTML Links:**
+- When HTML is pasted (from web pages, mobile keyboards that auto-linkify, etc.), browsers may insert `<a>` elements
+- `getPlainText()` converts `<a>` elements to org-mode format:
+  - If description equals URL: saves as raw URL (e.g., `https://example.com`)
+  - If description differs: saves as org link (e.g., `[[https://example.com][Example]]`)
+- Other pasted HTML elements have their text content extracted
 
 ### Visual Table Editor
 
@@ -491,6 +566,7 @@ type TodoItem struct {
 | GET | `/capture` | HandleCapturePage | Quick capture form |
 | GET | `/todos` | HandleTodos | Aggregated TODO list view |
 | GET | `/share` | HandleShare | Web Share Target |
+| GET | `/voice` | HandleVoicePage | Voice recording page |
 
 ### Data Routes
 
@@ -513,6 +589,10 @@ type TodoItem struct {
 | GET | `/api/note/{id}/version/{ts}` | HandleGetVersion | Get version content |
 | POST | `/api/note/{id}/restore/{ts}` | HandleRestoreVersion | Restore version |
 | POST | `/api/upload-image` | HandleUploadImage | Upload image |
+| POST | `/api/upload-audio` | HandleUploadAudio | Upload audio file |
+| POST | `/api/transcribe` | HandleTranscribe | Transcribe audio (OpenRouter) |
+| POST | `/api/summarize` | HandleSummarize | Summarize text (OpenRouter) |
+| POST | `/api/suggest-title-tags` | HandleSuggestTitleTags | AI title/tag suggestion |
 | GET | `/api/maps-embed` | HandleMapsEmbed | Resolve maps URL |
 
 ### Static Routes
@@ -522,6 +602,7 @@ type TodoItem struct {
 | `/static/*` | CSS, JS assets |
 | `/images/*` | Note images (auto-resized) |
 | `/.attach/*` | Org attachments (auto-resized) |
+| `/audio/*` | Audio files |
 | `/sw.js` | Service worker |
 | `/manifest.json` | PWA manifest |
 
@@ -676,6 +757,35 @@ sudo systemctl start denote-web
 ---
 
 ## Maintenance Notes
+
+### Debug Event Logging
+
+The editor has a built-in debug logging system that sends events to `/tmp/events/` for troubleshooting.
+
+**Enable in browser console:**
+```javascript
+window.DENOTE_DEBUG = true
+```
+
+**Disable:**
+```javascript
+window.DENOTE_DEBUG = false
+```
+
+**View logs:**
+```bash
+ls -la /tmp/events/
+cat /tmp/events/*.json | jq .
+```
+
+**Clear logs:**
+```bash
+rm /tmp/events/*.json
+```
+
+Logged events include: `Enter-keydown`, `renderContent-start`, `pushUndo`, `performUndo-start`, `performUndo-render`, `performUndo-complete`, `performRedo-*`.
+
+Each event includes: cursor position, editor line state, undo/redo stack lengths.
 
 ### Adding New Org Syntax
 
