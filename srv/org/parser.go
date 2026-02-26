@@ -1475,7 +1475,8 @@ func formatInlineWithOrgID(text string, orgID string) string {
 	isAudio := func(path string) bool {
 		lower := strings.ToLower(path)
 		return strings.HasSuffix(lower, ".mp3") || strings.HasSuffix(lower, ".wav") ||
-			strings.HasSuffix(lower, ".ogg") || strings.HasSuffix(lower, ".m4a")
+			strings.HasSuffix(lower, ".ogg") || strings.HasSuffix(lower, ".m4a") ||
+			strings.HasSuffix(lower, ".webm")
 	}
 
 	// Helper to check if file is a PDF
@@ -1490,18 +1491,19 @@ func formatInlineWithOrgID(text string, orgID string) string {
 		
 		var htmlOut string
 		
-		// Handle file links to images
+		// Handle file links to images and audio
 		if strings.HasPrefix(url, "file:") {
 			filePath := strings.TrimPrefix(url, "file:")
-			lower := strings.ToLower(filePath)
-			if strings.HasSuffix(lower, ".jpg") || strings.HasSuffix(lower, ".jpeg") ||
-				strings.HasSuffix(lower, ".png") || strings.HasSuffix(lower, ".gif") ||
-				strings.HasSuffix(lower, ".webp") {
+			if isImage(filePath) {
 				alt := label
 				if alt == "" {
 					alt = filepath.Base(filePath)
 				}
 				htmlOut = `<img src="/` + html.EscapeString(filePath) + `" alt="` + html.EscapeString(alt) + `" class="org-image">`
+			} else if isAudio(filePath) {
+				htmlOut = `<audio src="/` + html.EscapeString(filePath) + `" controls class="org-audio"></audio>`
+			} else if isVideo(filePath) {
+				htmlOut = `<video src="/` + html.EscapeString(filePath) + `" controls class="org-video"></video>`
 			}
 		} else if strings.HasPrefix(url, "denote:") {
 			// Handle denote: links - internal links to other notes

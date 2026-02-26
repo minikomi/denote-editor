@@ -1,0 +1,332 @@
+.voice-page {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    background: var(--bg-color, #f5f5f5);
+}
+
+.voice-header {
+    display: flex;
+    align-items: center;
+    padding: 12px 16px;
+    background: var(--header-bg, #fff);
+    border-bottom: 1px solid var(--border-color, #e0e0e0);
+    gap: 12px;
+}
+
+.back-btn {
+    font-size: 24px;
+    text-decoration: none;
+    color: var(--text-color, #333);
+    padding: 4px 8px;
+}
+
+.header-title {
+    flex: 1;
+    font-size: 18px;
+    font-weight: 600;
+    margin: 0;
+}
+
+.save-btn {
+    background: var(--accent-color, #007aff);
+    color: white;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 16px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.save-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.voice-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px 16px;
+}
+
+.section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+}
+
+.section.hidden {
+    display: none;
+}
+
+/* Recording Button */
+.record-btn {
+    width: 160px;
+    height: 160px;
+    border-radius: 50%;
+    border: 4px solid var(--border-color, #ddd);
+    background: white;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.record-btn:active {
+    transform: scale(0.95);
+}
+
+.record-btn.recording {
+    border-color: #ff3b30;
+    background: #fff5f5;
+}
+
+.record-icon {
+    font-size: 48px;
+    color: #ff3b30;
+}
+
+.record-btn.recording .record-icon {
+    animation: pulse 1s infinite;
+}
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+}
+
+.record-text {
+    font-size: 14px;
+    color: var(--text-secondary, #666);
+}
+
+.recording-status {
+    font-size: 14px;
+    color: #ff3b30;
+    min-height: 20px;
+}
+
+.timer {
+    font-size: 32px;
+    font-family: monospace;
+    color: var(--text-color, #333);
+}
+
+/* Playback */
+.audio-player {
+    width: 100%;
+    max-width: 400px;
+}
+
+.secondary-btn {
+    background: var(--bg-secondary, #e5e5ea);
+    color: var(--text-color, #333);
+    border: none;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+/* Processing */
+.spinner {
+    width: 48px;
+    height: 48px;
+    border: 4px solid var(--border-color, #ddd);
+    border-top-color: var(--accent-color, #007aff);
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+#processing-status {
+    font-size: 16px;
+    color: var(--text-secondary, #666);
+}
+
+/* Result Form */
+#result-section {
+    align-items: stretch;
+    width: 100%;
+    max-width: 600px;
+    margin: 0 auto;
+}
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 16px;
+}
+
+.form-group label {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-secondary, #666);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.title-input {
+    font-size: 18px;
+    padding: 12px;
+    border: 1px solid var(--border-color, #ddd);
+    border-radius: 8px;
+    background: white;
+}
+
+.tags-wrapper {
+    position: relative;
+}
+
+.tags-input {
+    width: 100%;
+    font-size: 16px;
+    padding: 10px 12px;
+    border: 1px solid var(--border-color, #ddd);
+    border-radius: 8px;
+    background: white;
+    box-sizing: border-box;
+}
+
+.tags-dropdown {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: white;
+    border: 1px solid var(--border-color, #ddd);
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    max-height: 200px;
+    overflow-y: auto;
+    z-index: 100;
+    display: none;
+}
+
+.tags-dropdown.show {
+    display: block;
+}
+
+.tags-dropdown .tag-option {
+    padding: 10px 12px;
+    cursor: pointer;
+}
+
+.tags-dropdown .tag-option:hover {
+    background: var(--bg-hover, #f0f0f0);
+}
+
+.selected-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.selected-tags .tag {
+    background: var(--tag-bg, #e8f0fe);
+    color: var(--tag-color, #1a73e8);
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.selected-tags .tag .remove-tag {
+    cursor: pointer;
+    opacity: 0.7;
+}
+
+.selected-tags .tag .remove-tag:hover {
+    opacity: 1;
+}
+
+.transcript-box {
+    background: var(--bg-secondary, #f0f0f0);
+    padding: 12px;
+    border-radius: 8px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--text-secondary, #666);
+    max-height: 150px;
+    overflow-y: auto;
+}
+
+.summary-input {
+    font-size: 16px;
+    padding: 12px;
+    border: 1px solid var(--border-color, #ddd);
+    border-radius: 8px;
+    background: white;
+    min-height: 150px;
+    resize: vertical;
+    font-family: inherit;
+    line-height: 1.5;
+}
+
+.inline-btn {
+    background: none;
+    border: none;
+    color: var(--accent-color, #007aff);
+    font-size: 12px;
+    cursor: pointer;
+    padding: 2px 6px;
+}
+
+.inline-btn:hover {
+    text-decoration: underline;
+}
+
+.checkbox-label {
+    flex-direction: row !important;
+    align-items: center;
+    cursor: pointer;
+}
+
+.checkbox-label input {
+    width: 18px;
+    height: 18px;
+    margin-right: 8px;
+}
+
+/* Dark mode */
+@media (prefers-color-scheme: dark) {
+    .voice-page {
+        --bg-color: #1c1c1e;
+        --header-bg: #2c2c2e;
+        --border-color: #3a3a3c;
+        --text-color: #fff;
+        --text-secondary: #8e8e93;
+        --bg-secondary: #2c2c2e;
+        --bg-hover: #3a3a3c;
+        --tag-bg: #1c3a5e;
+        --tag-color: #5ac8fa;
+    }
+    
+    .record-btn {
+        background: #2c2c2e;
+    }
+    
+    .title-input,
+    .tags-input,
+    .summary-input {
+        background: #2c2c2e;
+        color: white;
+    }
+    
+    .tags-dropdown {
+        background: #2c2c2e;
+    }
+}

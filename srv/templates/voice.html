@@ -1,0 +1,80 @@
+{{define "title"}}Voice Note{{end}}
+
+{{define "head"}}
+<link rel="stylesheet" href="/static/css/voice.css">
+{{end}}
+
+{{define "body"}}
+<div class="voice-page">
+    <header class="voice-header">
+        <a href="/" class="back-btn">←</a>
+        <h1 class="header-title">Voice Note</h1>
+        <button type="button" id="save-btn" class="save-btn" disabled>Save</button>
+    </header>
+    
+    <div class="voice-content">
+        <!-- Recording Section -->
+        <div id="record-section" class="section">
+            <button id="record-btn" class="record-btn">
+                <span class="record-icon">●</span>
+                <span class="record-text">Tap to Record</span>
+            </button>
+            <div id="recording-status" class="recording-status"></div>
+            <div id="timer" class="timer">00:00</div>
+        </div>
+        
+        <!-- Playback Section (hidden until recorded) -->
+        <div id="playback-section" class="section hidden">
+            <audio id="audio-playback" controls class="audio-player"></audio>
+            <button id="rerecord-btn" class="secondary-btn">Record Again</button>
+        </div>
+        
+        <!-- Processing Section -->
+        <div id="processing-section" class="section hidden">
+            <div class="spinner"></div>
+            <div id="processing-status">Processing...</div>
+        </div>
+        
+        <!-- Result Section -->
+        <div id="result-section" class="section hidden">
+            <div class="form-group">
+                <label for="title-input">Title</label>
+                <input type="text" id="title-input" class="title-input" placeholder="Note title">
+            </div>
+            
+            <div class="form-group">
+                <label>Tags</label>
+                <div class="tags-wrapper">
+                    <input type="text" id="tags-input" class="tags-input" placeholder="Add tags" autocomplete="off">
+                    <div id="tags-dropdown" class="tags-dropdown"></div>
+                </div>
+                <div id="selected-tags" class="selected-tags"></div>
+            </div>
+            
+            <div class="form-group">
+                <label>Transcript</label>
+                <div id="transcript" class="transcript-box"></div>
+            </div>
+            
+            <div class="form-group">
+                <label>Summary <button id="resummarize-btn" class="inline-btn">↻ Redo</button></label>
+                <textarea id="summary" class="summary-input" placeholder="Summary will appear here..."></textarea>
+            </div>
+            
+            <div class="form-group">
+                <label class="checkbox-label">
+                    <input type="checkbox" id="embed-audio" checked>
+                    Embed audio recording in note
+                </label>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const DENOTE_CONFIG = {
+    allTags: {{.Tags | json}}
+};
+</script>
+<script src="/static/js/voice.js"></script>
+{{end}}

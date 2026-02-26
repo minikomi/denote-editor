@@ -2167,6 +2167,190 @@ func (s *Server) HandleKagiSummarize(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// HandleVoicePage renders the voice recording page
+func (s *Server) HandleVoicePage(w http.ResponseWriter, r *http.Request) {
+	data := struct {
+		Tags []string
+	}{
+		Tags: org.GetAllTags(s.notes),
+	}
+	s.renderTemplate(w, "voice.html", data)
+}
+
+// HandleUploadAudio handles audio file uploads
+func (s *Server) HandleUploadAudio(w http.ResponseWriter, r *http.Request) {
+	// Limit upload size to 25MB
+	r.Body = http.MaxBytesReader(w, r.Body, 25<<20)
+
+	file, header, err := r.FormFile("audio")
+	if err != nil {
+		http.Error(w, "Failed to read audio", 400)
+		return
+	}
+	defer file.Close()
+
+	// Determine extension from filename or content type
+	ext := filepath.Ext(header.Filename)
+	if ext == "" {
+		contentType := header.Header.Get("Content-Type")
+		switch {
+		case strings.Contains(contentType, "webm"):
+			ext = ".webm"
+		case strings.Contains(contentType, "mp4"), strings.Contains(contentType, "m4a"):
+			ext = ".m4a"
+		case strings.Contains(contentType, "mp3"), strings.Contains(contentType, "mpeg"):
+			ext = ".mp3"
+		case strings.Contains(contentType, "wav"):
+			ext = ".wav"
+		default:
+			ext = ".webm"
+		}
+	}
+
+	// Create audio directory if needed
+	audioDir := filepath.Join(s.NotesDir, "audio")
+	if err := os.MkdirAll(audioDir, 0755); err != nil {
+		http.Error(w, "Failed to create audio directory", 500)
+		return
+	}
+
+	// Generate unique filename
+	timestamp := time.Now().Format("20060102T150405")
+	randBytes := make([]byte, 4)
+	rand.Read(randBytes)
+	filename := fmt.Sprintf("%s-%x%s", timestamp, randBytes, ext)
+	filePath := filepath.Join(audioDir, filename)
+
+	// Save file
+	dst, err := os.Create(filePath)
+	if err != nil {
+		http.Error(w, "Failed to save audio", 500)
+		return
+	}
+	defer dst.Close()
+
+	if _, err := io.Copy(dst, file); err != nil {
+		http.Error(w, "Failed to write audio", 500)
+		return
+	}
+
+	slog.Info("uploaded audio", "path", filePath)
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]string{
+		"path": "audio/" + filename,
+	})
+}
+
+// HandleTranscribe transcribes audio using OpenRouter
+func (s *Server) HandleTranscribe(w http.ResponseWriter, r *http.Request) {
+	// Limit upload size to 25MB
+	r.Body = http.MaxBytesReader(w, r.Body, 25<<20)
+
+	file, header, err := r.FormFile("audio")
+	if err != nil {
+		http.Error(w, "Failed to read audio", 400)
+		return
+	}
+	defer file.Close()
+
+	// Read audio data
+	audioData, err := io.ReadAll(file)
+	if err != nil {
+		http.Error(w, "Failed to read audio data", 400)
+		return
+	}
+
+	// Determine format
+	format := "webm"
+	contentType := header.Header.Get("Content-Type")
+	if strings.Contains(contentType, "mp3") || strings.Contains(contentType, "mpeg") {
+		format = "mp3"
+	} else if strings.Contains(contentType, "wav") {
+		format = "wav"
+	} else if strings.Contains(contentType, "mp4") || strings.Contains(contentType, "m4a") {
+		format = "mp4"
+	}
+
+	slog.Info("transcribing audio", "size", len(audioData), "format", format)
+
+	transcript, err := Transcribe(audioData, format)
+	if err != nil {
+		slog.Error("transcription failed", "error", err)
+		http.Error(w, "Transcription failed: "+err.Error(), 500)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]string{
+		"transcript": transcript,
+	})
+}
+
+// HandleSummarize summarizes text using OpenRouter
+func (s *Server) HandleSummarize(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Text string `json:"text"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request", 400)
+		return
+	}
+
+	if req.Text == "" {
+		http.Error(w, "No text provided", 400)
+		return
+	}
+
+	slog.Info("summarizing text", "length", len(req.Text))
+
+	summary, err := Summarize(req.Text)
+	if err != nil {
+		slog.Error("summarization failed", "error", err)
+		http.Error(w, "Summarization failed: "+err.Error(), 500)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]string{
+		"summary": summary,
+	})
+}
+
+// HandleSuggestTitleTags suggests title and tags for text
+func (s *Server) HandleSuggestTitleTags(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Text string `json:"text"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request", 400)
+		return
+	}
+
+	if req.Text == "" {
+		http.Error(w, "No text provided", 400)
+		return
+	}
+
+	title, tags, err := SuggestTitleAndTags(req.Text)
+	if err != nil {
+		slog.Error("suggest title/tags failed", "error", err)
+		// Return empty rather than error - it's not critical
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]any{
+			"title": "",
+			"tags":  []string{},
+		})
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]any{
+		"title": title,
+		"tags":  tags,
+	})
+}
+
 // Serve starts the HTTP server
 func (s *Server) Serve(addr string, publishedDir string) error {
 	// Main app mux
@@ -2198,6 +2382,11 @@ func (s *Server) Serve(addr string, publishedDir string) error {
 	mux.HandleFunc("GET /api/maps-embed", s.HandleMapsEmbed)
 	mux.HandleFunc("GET /api/kagi-summarize", s.HandleKagiSummarize)
 	mux.HandleFunc("POST /api/upload-image", s.HandleUploadImage)
+	mux.HandleFunc("POST /api/upload-audio", s.HandleUploadAudio)
+	mux.HandleFunc("POST /api/transcribe", s.HandleTranscribe)
+	mux.HandleFunc("POST /api/summarize", s.HandleSummarize)
+	mux.HandleFunc("POST /api/suggest-title-tags", s.HandleSuggestTitleTags)
+	mux.HandleFunc("GET /voice", s.HandleVoicePage)
 	mux.HandleFunc("POST /api/debug-log", s.HandleDebugLog)
 	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir(s.StaticDir))))
 	// Service worker must be served from root for proper scope
@@ -2215,6 +2404,9 @@ func (s *Server) Serve(addr string, publishedDir string) error {
 	mux.HandleFunc("/images/", func(w http.ResponseWriter, r *http.Request) {
 		serveResizedImage(w, r, imagesDir, "/images/")
 	})
+	// Serve audio files
+	audioDir := filepath.Join(s.NotesDir, "audio")
+	mux.Handle("/audio/", http.StripPrefix("/audio/", http.FileServer(http.Dir(audioDir))))
 	// .attach is typically in the parent of notes dir (org/.attach not org/notes/.attach)
 	attachDir := filepath.Join(filepath.Dir(s.NotesDir), ".attach")
 	mux.HandleFunc("/.attach/", func(w http.ResponseWriter, r *http.Request) {

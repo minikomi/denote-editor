@@ -1086,6 +1086,7 @@
             case 'properties': openPropertiesModal(); break;
             case 'toggle-images': toggleImages(); break;
             case 'versions': openVersionsModal(); break;
+            case 'summarize': summarizeContent(); break;
         }
         // Don't close menu for move actions (user may want to move multiple times)
         if (action !== 'move-up' && action !== 'move-down') {
@@ -2276,6 +2277,62 @@
     
     // ==================== VERSIONS MODAL ====================
     
+    // ==================== SUMMARIZE ====================
+    async function summarizeContent() {
+        const content = editor.value;
+        if (!content.trim()) {
+            alert('No content to summarize');
+            return;
+        }
+        
+        // Show loading state
+        const btn = document.querySelector('[data-action="summarize"]');
+        const originalText = btn?.textContent;
+        if (btn) btn.textContent = '⏳ Summarizing...';
+        
+        try {
+            const response = await fetch('/api/summarize', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text: content })
+            });
+            
+            if (!response.ok) {
+                const err = await response.text();
+                throw new Error(err);
+            }
+            
+            const data = await response.json();
+            
+            // Ask user what to do with the summary
+            const action = confirm(
+                'Summary generated:\n\n' + data.summary.substring(0, 500) + 
+                (data.summary.length > 500 ? '...' : '') +
+                '\n\nClick OK to replace content, Cancel to append at cursor.'
+            );
+            
+            if (action) {
+                // Replace content
+                editor.value = data.summary;
+                renderContent();
+            } else {
+                // Insert at cursor
+                const pos = editor.selectionStart;
+                const before = editor.value.substring(0, pos);
+                const after = editor.value.substring(pos);
+                editor.value = before + '\n\n' + data.summary + '\n\n' + after;
+                renderContent();
+            }
+            
+            triggerSave();
+            
+        } catch (err) {
+            alert('Summarize failed: ' + err.message);
+        } finally {
+            if (btn) btn.textContent = originalText || '✨ Summarize';
+        }
+    }
+
     const versionsModal = document.getElementById('versions-modal');
     const versionsList = document.getElementById('versions-list');
     const versionPreview = document.getElementById('version-preview');

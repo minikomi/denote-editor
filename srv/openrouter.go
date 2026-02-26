@@ -1,0 +1,265 @@
+package srv
+
+import (
+	"bytes"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+)
+
+const openRouterAPI = "https://openrouter.ai/api/v1/chat/completions"
+
+// loadOpenRouterAPIKey reads from env or secrets file
+func loadOpenRouterAPIKey() string {
+	if key := os.Getenv("OPENROUTER_API_KEY"); key != "" {
+		return key
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	data, err := os.ReadFile(filepath.Join(home, ".config/shelley/secrets.env"))
+	if err != nil {
+		return ""
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		if strings.HasPrefix(line, "OPENROUTER_API_KEY=") {
+			return strings.TrimPrefix(line, "OPENROUTER_API_KEY=")
+		}
+	}
+	return ""
+}
+
+// OpenRouterMessage represents a chat message
+type OpenRouterMessage struct {
+	Role    string `json:"role"`
+	Content any    `json:"content"` // string or []ContentPart
+}
+
+// ContentPart for multimodal messages
+type ContentPart struct {
+	Type       string          `json:"type"`
+	Text       string          `json:"text,omitempty"`
+	InputAudio *InputAudioPart `json:"input_audio,omitempty"`
+}
+
+type InputAudioPart struct {
+	Data   string `json:"data"`   // base64
+	Format string `json:"format"` // "wav", "mp3", "webm"
+}
+
+// OpenRouterRequest is the API request
+type OpenRouterRequest struct {
+	Model    string              `json:"model"`
+	Messages []OpenRouterMessage `json:"messages"`
+}
+
+// OpenRouterResponse is the API response
+type OpenRouterResponse struct {
+	Choices []struct {
+		Message struct {
+			Content string `json:"content"`
+		} `json:"message"`
+	} `json:"choices"`
+	Error *struct {
+		Message string `json:"message"`
+	} `json:"error"`
+}
+
+// Transcribe sends audio to GPT Audio Mini for transcription
+func Transcribe(audioData []byte, format string) (string, error) {
+	apiKey := loadOpenRouterAPIKey()
+	if apiKey == "" {
+		return "", fmt.Errorf("OPENROUTER_API_KEY not set")
+	}
+
+	// GPT Audio only supports wav and mp3, convert if needed
+	if format != "wav" && format != "mp3" {
+		converted, err := convertToMp3(audioData)
+		if err != nil {
+			return "", fmt.Errorf("failed to convert audio: %w", err)
+		}
+		audioData = converted
+		format = "mp3"
+	}
+
+	// Build multimodal message with audio
+	messages := []OpenRouterMessage{
+		{
+			Role: "user",
+			Content: []ContentPart{
+				{Type: "text", Text: "Transcribe this audio. Return only the transcription, no commentary."},
+				{
+					Type: "input_audio",
+					InputAudio: &InputAudioPart{
+						Data:   base64.StdEncoding.EncodeToString(audioData),
+						Format: format,
+					},
+				},
+			},
+		},
+	}
+
+	req := OpenRouterRequest{
+		Model:    "openai/gpt-audio-mini",
+		Messages: messages,
+	}
+
+	return callOpenRouter(apiKey, req)
+}
+
+// convertToMp3 converts audio data to mp3 using ffmpeg
+func convertToMp3(audioData []byte) ([]byte, error) {
+	// Write input to temp file
+	inFile, err := os.CreateTemp("", "audio-in-*")
+	if err != nil {
+		return nil, err
+	}
+	defer os.Remove(inFile.Name())
+	
+	if _, err := inFile.Write(audioData); err != nil {
+		inFile.Close()
+		return nil, err
+	}
+	inFile.Close()
+	
+	// Create output temp file
+	outFile, err := os.CreateTemp("", "audio-out-*.mp3")
+	if err != nil {
+		return nil, err
+	}
+	outFile.Close()
+	defer os.Remove(outFile.Name())
+	
+	// Convert using ffmpeg
+	cmd := exec.Command("ffmpeg", "-i", inFile.Name(), "-y", "-vn", "-ar", "16000", "-ac", "1", "-b:a", "64k", outFile.Name())
+	if output, err := cmd.CombinedOutput(); err != nil {
+		return nil, fmt.Errorf("ffmpeg failed: %w (output: %s)", err, string(output))
+	}
+	
+	// Read converted file
+	return os.ReadFile(outFile.Name())
+}
+
+// Summarize cleans up and structures text using Kimi
+func Summarize(text string) (string, error) {
+	apiKey := loadOpenRouterAPIKey()
+	if apiKey == "" {
+		return "", fmt.Errorf("OPENROUTER_API_KEY not set")
+	}
+
+	prompt := `Clean up and improve this text. Remove filler words (um, uh, like), fix grammar, and structure it nicely as paragraphs or bullet points as appropriate. Keep the original meaning and tone. Return only the cleaned text, no commentary.
+
+Text to clean:
+` + text
+
+	messages := []OpenRouterMessage{
+		{Role: "user", Content: prompt},
+	}
+
+	req := OpenRouterRequest{
+		Model:    "moonshotai/kimi-k2.5",
+		Messages: messages,
+	}
+
+	return callOpenRouter(apiKey, req)
+}
+
+// SuggestTitleAndTags suggests a title and tags for the content
+func SuggestTitleAndTags(text string) (title string, tags []string, err error) {
+	apiKey := loadOpenRouterAPIKey()
+	if apiKey == "" {
+		return "", nil, fmt.Errorf("OPENROUTER_API_KEY not set")
+	}
+
+	prompt := `Based on this text, suggest a short title (3-6 words) and 1-3 relevant tags.
+
+Respond in this exact JSON format:
+{"title": "Your Title Here", "tags": ["tag1", "tag2"]}
+
+Text:
+` + text
+
+	messages := []OpenRouterMessage{
+		{Role: "user", Content: prompt},
+	}
+
+	req := OpenRouterRequest{
+		Model:    "moonshotai/kimi-k2.5",
+		Messages: messages,
+	}
+
+	resp, err := callOpenRouter(apiKey, req)
+	if err != nil {
+		return "", nil, err
+	}
+
+	// Parse JSON response
+	var result struct {
+		Title string   `json:"title"`
+		Tags  []string `json:"tags"`
+	}
+	
+	// Try to extract JSON from response (might have markdown code blocks)
+	jsonStr := resp
+	if idx := strings.Index(resp, "{"); idx >= 0 {
+		if endIdx := strings.LastIndex(resp, "}"); endIdx > idx {
+			jsonStr = resp[idx : endIdx+1]
+		}
+	}
+	
+	if err := json.Unmarshal([]byte(jsonStr), &result); err != nil {
+		return "", nil, fmt.Errorf("failed to parse response: %w", err)
+	}
+
+	return result.Title, result.Tags, nil
+}
+
+func callOpenRouter(apiKey string, req OpenRouterRequest) (string, error) {
+	reqBody, err := json.Marshal(req)
+	if err != nil {
+		return "", fmt.Errorf("marshal request: %w", err)
+	}
+
+	httpReq, err := http.NewRequest("POST", openRouterAPI, bytes.NewReader(reqBody))
+	if err != nil {
+		return "", fmt.Errorf("create request: %w", err)
+	}
+
+	httpReq.Header.Set("Authorization", "Bearer "+apiKey)
+	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("HTTP-Referer", "https://denote.exe.xyz")
+	httpReq.Header.Set("X-Title", "Denote Web")
+
+	resp, err := http.DefaultClient.Do(httpReq)
+	if err != nil {
+		return "", fmt.Errorf("request failed: %w", err)
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return "", fmt.Errorf("read response: %w", err)
+	}
+
+	var orResp OpenRouterResponse
+	if err := json.Unmarshal(body, &orResp); err != nil {
+		return "", fmt.Errorf("unmarshal response: %w (body: %s)", err, string(body))
+	}
+
+	if orResp.Error != nil {
+		return "", fmt.Errorf("API error: %s (body: %s)", orResp.Error.Message, string(body))
+	}
+
+	if len(orResp.Choices) == 0 {
+		return "", fmt.Errorf("no response choices")
+	}
+
+	return orResp.Choices[0].Message.Content, nil
+}
