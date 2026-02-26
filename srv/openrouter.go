@@ -59,7 +59,7 @@ type InputAudioPart struct {
 type OpenRouterRequest struct {
 	Model     string              `json:"model"`
 	Messages  []OpenRouterMessage `json:"messages"`
-	Reasoning *ReasoningConfig    `json:"reasoning,omitempty"`
+
 }
 
 // OpenRouterResponse is the API response
@@ -166,17 +166,11 @@ Text to clean:
 	}
 
 	req := OpenRouterRequest{
-		Model:     "moonshotai/kimi-k2.5",
-		Messages:  messages,
-		Reasoning: &ReasoningConfig{Exclude: true},
+		Model:    "deepseek/deepseek-v3.2",
+		Messages: messages,
 	}
 
 	return callOpenRouter(apiKey, req)
-}
-
-// ReasoningConfig controls reasoning behavior
-type ReasoningConfig struct {
-	Exclude bool `json:"exclude"`
 }
 
 // SuggestTitleAndTags suggests a title and tags for the content
@@ -199,9 +193,8 @@ Text:
 	}
 
 	req := OpenRouterRequest{
-		Model:     "moonshotai/kimi-k2.5",
-		Messages:  messages,
-		Reasoning: &ReasoningConfig{Exclude: true},
+		Model:    "deepseek/deepseek-v3.2",
+		Messages: messages,
 	}
 
 	resp, err := callOpenRouter(apiKey, req)
