@@ -312,7 +312,7 @@ func BuildNoteWithLLM(prompt string) (string, error) {
 	}
 
 	req := OpenRouterRequest{
-		Model:    "z-ai/glm-4.7-flash",
+		Model:    "z-ai/glm-5",
 		Messages: messages,
 	}
 
