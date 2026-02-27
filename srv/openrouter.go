@@ -300,8 +300,8 @@ func callOpenRouter(apiKey string, req OpenRouterRequest) (string, error) {
 	return orResp.Choices[0].Message.Content, nil
 }
 
-// BuildNoteWithKimi uses Kimi 2.5 (no reasoning) to synthesize research into a document
-func BuildNoteWithKimi(prompt string) (string, error) {
+// BuildNoteWithLLM uses GLM-4.7 Flash for fast research synthesis
+func BuildNoteWithLLM(prompt string) (string, error) {
 	apiKey := loadOpenRouterAPIKey()
 	if apiKey == "" {
 		return "", fmt.Errorf("OPENROUTER_API_KEY not set")
@@ -312,9 +312,8 @@ func BuildNoteWithKimi(prompt string) (string, error) {
 	}
 
 	req := OpenRouterRequest{
-		Model:    "moonshotai/kimi-k2",
+		Model:    "z-ai/glm-4.7-flash",
 		Messages: messages,
-		Reasoning: &ReasoningConfig{Effort: "none"},
 	}
 
 	return callOpenRouter(apiKey, req)

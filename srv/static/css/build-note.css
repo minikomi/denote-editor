@@ -64,7 +64,7 @@ main {
     flex-direction: column;
     padding: 16px;
     gap: 16px;
-    max-width: 800px;
+    max-width: 900px;
     margin: 0 auto;
     width: 100%;
 }
@@ -117,27 +117,140 @@ main {
     display: none;
 }
 
-.status {
+/* Steps panel */
+.steps {
+    background: #1a1a1a;
+    border: 1px solid #333;
+    border-radius: 8px;
+    padding: 12px;
     font-size: 13px;
-    color: #888;
+}
+
+.steps:empty {
+    display: none;
+}
+
+.step {
     padding: 8px 0;
+    border-bottom: 1px solid #2a2a2a;
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
 }
 
-.workspace.loading .status {
-    color: #2563eb;
+.step:last-child {
+    border-bottom: none;
 }
 
+.step-icon {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.step-icon.searching {
+    color: #f59e0b;
+}
+
+.step-icon.done {
+    color: #22c55e;
+}
+
+.step-icon.thinking {
+    color: #60a5fa;
+}
+
+.step-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.step-title {
+    font-weight: 500;
+    color: #e0e0e0;
+    margin-bottom: 4px;
+}
+
+.step-detail {
+    color: #888;
+    font-size: 12px;
+}
+
+.step-sources {
+    margin-top: 6px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.step-source {
+    background: #2a2a2a;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    color: #888;
+    text-decoration: none;
+    max-width: 200px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.step-source:hover {
+    background: #333;
+    color: #60a5fa;
+}
+
+/* Spinner */
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+.spinner {
+    width: 16px;
+    height: 16px;
+    border: 2px solid #333;
+    border-top-color: #60a5fa;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+}
+
+/* Document */
 .document-container {
     flex: 1;
     background: #1a1a1a;
     border: 1px solid #333;
     border-radius: 8px;
-    overflow: auto;
-    min-height: 300px;
+    overflow: hidden;
+    min-height: 200px;
+    display: flex;
+    flex-direction: column;
+}
+
+.document-header {
+    padding: 8px 12px;
+    background: #222;
+    border-bottom: 1px solid #333;
+    font-size: 12px;
+    font-weight: 600;
+    color: #888;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
 }
 
 .document {
+    flex: 1;
     padding: 16px;
+    overflow: auto;
+}
+
+.document:empty::after {
+    content: 'Document will appear here...';
+    color: #555;
+    font-style: italic;
 }
 
 .doc-preview {
@@ -199,17 +312,33 @@ main {
     cursor: pointer;
 }
 
-.sources {
+/* Sources */
+.sources-container {
     background: #1a1a1a;
     border: 1px solid #333;
     border-radius: 8px;
+    overflow: hidden;
+}
+
+.sources-container.hidden {
+    display: none;
+}
+
+.sources-header {
+    padding: 8px 12px;
+    background: #222;
+    border-bottom: 1px solid #333;
+    font-size: 12px;
+    font-weight: 600;
+    color: #888;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.sources {
     padding: 12px;
     max-height: 150px;
     overflow-y: auto;
-}
-
-.sources:empty {
-    display: none;
 }
 
 .source {
@@ -236,6 +365,7 @@ main {
     color: #60a5fa;
 }
 
+/* Refine form */
 .refine-form {
     display: flex;
     gap: 8px;

@@ -2441,7 +2441,7 @@ func (s *Server) HandleKagiFastGPT(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(result)
 }
 
-// HandleBuildNoteAgent handles research agent requests with Kagi + Kimi
+// HandleBuildNoteAgent handles research agent requests - LLM drives searches
 func (s *Server) HandleBuildNoteAgent(w http.ResponseWriter, r *http.Request) {
 	if s.KagiAPIKey == "" {
 		http.Error(w, "Kagi API key not configured", http.StatusServiceUnavailable)
@@ -2449,8 +2449,7 @@ func (s *Server) HandleBuildNoteAgent(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req struct {
-		Action   string `json:"action"`   // "research", "refine", "expand"
-		Query    string `json:"query"`    // user's question/instruction
+		Message  string `json:"message"`  // user's message/instruction
 		Document string `json:"document"` // current document content
 		Sources  []struct {
 			Title string `json:"title"`
@@ -2482,93 +2481,175 @@ func (s *Server) HandleBuildNoteAgent(w http.ResponseWriter, r *http.Request) {
 		sendEvent(event, string(data))
 	}
 
-	// Step 1: Research with Kagi FastGPT
-	sendEvent("status", "Researching with Kagi...")
+	// Collect all search results
+	var allReferences []struct {
+		Title   string `json:"title"`
+		URL     string `json:"url"`
+		Snippet string `json:"snippet"`
+	}
+	var searchResults strings.Builder
 
-	apiURL := "https://kagi.com/api/v0/fastgpt"
-	reqBody, _ := json.Marshal(map[string]string{"query": req.Query})
-	httpReq, _ := http.NewRequest("POST", apiURL, bytes.NewReader(reqBody))
-	httpReq.Header.Set("Authorization", "Bot "+s.KagiAPIKey)
-	httpReq.Header.Set("Content-Type", "application/json")
+	// Helper to do a Kagi search
+	doSearch := func(query string) error {
+		sendJSON("search", map[string]string{"query": query})
 
-	client := &http.Client{Timeout: 60 * time.Second}
-	resp, err := client.Do(httpReq)
+		apiURL := "https://kagi.com/api/v0/fastgpt"
+		reqBody, _ := json.Marshal(map[string]string{"query": query})
+		httpReq, _ := http.NewRequest("POST", apiURL, bytes.NewReader(reqBody))
+		httpReq.Header.Set("Authorization", "Bot "+s.KagiAPIKey)
+		httpReq.Header.Set("Content-Type", "application/json")
+
+		client := &http.Client{Timeout: 60 * time.Second}
+		resp, err := client.Do(httpReq)
+		if err != nil {
+			return err
+		}
+		defer resp.Body.Close()
+
+		body, _ := io.ReadAll(resp.Body)
+		var kagiResp struct {
+			Data struct {
+				Output     string `json:"output"`
+				References []struct {
+					Title   string `json:"title"`
+					URL     string `json:"url"`
+					Snippet string `json:"snippet"`
+				} `json:"references"`
+			} `json:"data"`
+			Error []struct {
+				Msg string `json:"msg"`
+			} `json:"error"`
+		}
+		if err := json.Unmarshal(body, &kagiResp); err != nil {
+			return err
+		}
+		if len(kagiResp.Error) > 0 {
+			return fmt.Errorf(kagiResp.Error[0].Msg)
+		}
+
+		// Append results
+		searchResults.WriteString(fmt.Sprintf("\n=== Search: %s ===\n", query))
+		searchResults.WriteString(kagiResp.Data.Output)
+		searchResults.WriteString("\n")
+
+		// Collect references
+		for _, ref := range kagiResp.Data.References {
+			allReferences = append(allReferences, ref)
+		}
+
+		sendJSON("search_done", map[string]interface{}{
+			"query":      query,
+			"references": kagiResp.Data.References,
+		})
+		return nil
+	}
+
+	// Step 1: Ask LLM what to search for
+	sendEvent("thinking", "Planning research...")
+
+	planPrompt := fmt.Sprintf(`You are a research assistant. The user wants to build a note about a topic.
+
+Current document:
+%s
+
+User's request: %s
+
+What web searches should be done to gather information? Output 1-3 search queries, one per line.
+If the user is just asking for edits/reorganization and no new research is needed, output: NO_SEARCH_NEEDED
+
+Search queries:`,
+		func() string {
+			if req.Document == "" {
+				return "(empty - starting fresh)"
+			}
+			return req.Document
+		}(),
+		req.Message)
+
+	searches, err := BuildNoteWithLLM(planPrompt)
 	if err != nil {
-		sendEvent("error", "Kagi API failed: "+err.Error())
-		return
-	}
-	defer resp.Body.Close()
-
-	body, _ := io.ReadAll(resp.Body)
-	var kagiResp struct {
-		Data struct {
-			Output     string `json:"output"`
-			References []struct {
-				Title   string `json:"title"`
-				URL     string `json:"url"`
-				Snippet string `json:"snippet"`
-			} `json:"references"`
-		} `json:"data"`
-		Error []struct {
-			Msg string `json:"msg"`
-		} `json:"error"`
-	}
-	if err := json.Unmarshal(body, &kagiResp); err != nil {
-		sendEvent("error", "Failed to parse Kagi response")
-		return
-	}
-	if len(kagiResp.Error) > 0 {
-		sendEvent("error", kagiResp.Error[0].Msg)
+		sendEvent("error", "Planning failed: "+err.Error())
 		return
 	}
 
-	// Send Kagi results
-	sendJSON("kagi", map[string]interface{}{
-		"output":     kagiResp.Data.Output,
-		"references": kagiResp.Data.References,
-	})
+	// Parse search queries
+	queries := []string{}
+	for _, line := range strings.Split(searches, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "NO_SEARCH") {
+			continue
+		}
+		// Clean up numbered lists like "1. query" or "- query"
+		line = strings.TrimPrefix(line, "1. ")
+		line = strings.TrimPrefix(line, "2. ")
+		line = strings.TrimPrefix(line, "3. ")
+		line = strings.TrimPrefix(line, "- ")
+		if line != "" && len(line) > 3 {
+			queries = append(queries, line)
+		}
+	}
 
-	// Step 2: Synthesize with Kimi 2.5
-	sendEvent("status", "Synthesizing with Kimi...")
+	// Step 2: Do the searches
+	if len(queries) > 0 {
+		for _, q := range queries {
+			if err := doSearch(q); err != nil {
+				sendEvent("error", "Search failed: "+err.Error())
+				return
+			}
+		}
+	}
 
-	// Build prompt for Kimi
-	var prompt strings.Builder
-	prompt.WriteString("You are a research assistant helping build a comprehensive note about a topic.\n\n")
+	// Step 3: Synthesize with full context
+	sendEvent("thinking", "Updating document...")
+
+	var synthesizePrompt strings.Builder
+	synthesizePrompt.WriteString("You are a research assistant building a comprehensive document.\n\n")
 
 	if req.Document != "" {
-		prompt.WriteString("Here is the current document:\n```\n")
-		prompt.WriteString(req.Document)
-		prompt.WriteString("\n```\n\n")
+		synthesizePrompt.WriteString("=== CURRENT DOCUMENT ===\n")
+		synthesizePrompt.WriteString(req.Document)
+		synthesizePrompt.WriteString("\n\n")
 	}
 
-	prompt.WriteString("The user asked: ")
-	prompt.WriteString(req.Query)
-	prompt.WriteString("\n\nHere is new research from Kagi:\n")
-	prompt.WriteString(kagiResp.Data.Output)
-	prompt.WriteString("\n\nSources:\n")
-	for _, ref := range kagiResp.Data.References {
-		fmt.Fprintf(&prompt, "- %s: %s\n", ref.Title, ref.URL)
+	if len(req.Sources) > 0 {
+		synthesizePrompt.WriteString("=== EXISTING SOURCES ===\n")
+		for i, src := range req.Sources {
+			fmt.Fprintf(&synthesizePrompt, "[%d] %s: %s\n", i+1, src.Title, src.URL)
+		}
+		synthesizePrompt.WriteString("\n")
 	}
 
-	if req.Document != "" {
-		prompt.WriteString("\nPlease update the document by integrating this new information. ")
-		prompt.WriteString("Maintain the existing structure where appropriate, add new sections if needed. ")
-	} else {
-		prompt.WriteString("\nPlease create a well-structured document about this topic. ")
-	}
-	prompt.WriteString("Use org-mode format with * headings. Include inline citations like [1] and list sources at the end.")
+	synthesizePrompt.WriteString("=== USER REQUEST ===\n")
+	synthesizePrompt.WriteString(req.Message)
+	synthesizePrompt.WriteString("\n\n")
 
-	// Call Kimi via OpenRouter
-	document, err := BuildNoteWithKimi(prompt.String())
+	if searchResults.Len() > 0 {
+		synthesizePrompt.WriteString("=== NEW RESEARCH ===\n")
+		synthesizePrompt.WriteString(searchResults.String())
+		synthesizePrompt.WriteString("\n")
+	}
+
+	synthesizePrompt.WriteString(`=== INSTRUCTIONS ===
+Update the document based on the user's request and any new research.
+Output the COMPLETE updated document in org-mode format:
+- * for h1, ** for h2, *** for h3
+- *bold* for emphasis
+- - for bullet lists  
+- [1] [2] for citations
+- End with * Sources section
+
+Output ONLY the document, no commentary.`)
+
+	document, err := BuildNoteWithLLM(synthesizePrompt.String())
 	if err != nil {
-		sendEvent("error", "Kimi synthesis failed: "+err.Error())
+		sendEvent("error", "Synthesis failed: "+err.Error())
 		return
 	}
 
 	// Send final document
 	sendJSON("document", map[string]interface{}{
 		"content":    document,
-		"references": kagiResp.Data.References,
+		"references": allReferences,
 	})
 
 	sendEvent("done", "")

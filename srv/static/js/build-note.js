@@ -1,11 +1,12 @@
-// Build Note - Web research to build a single document
+// Build Note - LLM-driven research to build a document
 (function() {
     const topicForm = document.getElementById('topic-form');
     const topicInput = document.getElementById('topic-input');
     const startBtn = document.getElementById('start-btn');
     const workspace = document.getElementById('workspace');
-    const statusEl = document.getElementById('status');
+    const stepsEl = document.getElementById('steps');
     const documentEl = document.getElementById('document');
+    const sourcesContainer = document.getElementById('sources-container');
     const sourcesEl = document.getElementById('sources');
     const refineForm = document.getElementById('refine-form');
     const refineInput = document.getElementById('refine-input');
@@ -15,6 +16,7 @@
     let currentDocument = '';
     let currentSources = [];
     let currentTopic = '';
+    let stepCounter = 0;
 
     // Start research
     topicForm.addEventListener('submit', async (e) => {
@@ -25,12 +27,14 @@
         currentTopic = topic;
         currentDocument = '';
         currentSources = [];
+        stepCounter = 0;
         
         workspace.classList.remove('hidden');
-        setLoading(true);
-        statusEl.textContent = 'Starting research...';
+        stepsEl.innerHTML = '';
         documentEl.innerHTML = '';
         sourcesEl.innerHTML = '';
+        sourcesContainer.classList.add('hidden');
+        setLoading(true);
 
         await doResearch(topic);
     });
@@ -43,19 +47,65 @@
 
         refineInput.value = '';
         setLoading(true);
-        statusEl.textContent = 'Researching...';
 
         await doResearch(instruction);
     });
 
-    async function doResearch(query) {
+    function addStep(type, title, detail = '') {
+        stepCounter++;
+        const stepId = 'step-' + stepCounter;
+        const iconHTML = type === 'searching' 
+            ? '<div class="spinner"></div>'
+            : type === 'thinking'
+            ? '<div class="spinner"></div>'
+            : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>';
+        
+        const stepHTML = `
+            <div class="step" id="${stepId}">
+                <div class="step-icon ${type}">${iconHTML}</div>
+                <div class="step-content">
+                    <div class="step-title">${title}</div>
+                    <div class="step-detail">${detail}</div>
+                    <div class="step-sources"></div>
+                </div>
+            </div>
+        `;
+        stepsEl.insertAdjacentHTML('beforeend', stepHTML);
+        return stepId;
+    }
+
+    function updateStep(stepId, updates) {
+        const step = document.getElementById(stepId);
+        if (!step) return;
+        
+        if (updates.type) {
+            const icon = step.querySelector('.step-icon');
+            icon.className = 'step-icon ' + updates.type;
+            if (updates.type === 'done') {
+                icon.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>';
+            }
+        }
+        if (updates.detail !== undefined) {
+            step.querySelector('.step-detail').textContent = updates.detail;
+        }
+        if (updates.sources) {
+            const sourcesDiv = step.querySelector('.step-sources');
+            sourcesDiv.innerHTML = updates.sources.map(s => 
+                `<a href="${s.url}" target="_blank" class="step-source" title="${s.title}">${s.title || new URL(s.url).hostname}</a>`
+            ).join('');
+        }
+    }
+
+    async function doResearch(message) {
+        let currentSearchStep = null;
+        let thinkingStep = null;
+        
         try {
             const response = await fetch('/api/build-note/agent', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    action: currentDocument ? 'refine' : 'research',
-                    query: query,
+                    message: message,
                     document: currentDocument,
                     sources: currentSources
                 })
@@ -76,7 +126,7 @@
 
                 buffer += decoder.decode(value, { stream: true });
                 const lines = buffer.split('\n');
-                buffer = lines.pop(); // Keep incomplete line in buffer
+                buffer = lines.pop();
 
                 let currentEvent = '';
                 for (const line of lines) {
@@ -89,70 +139,121 @@
                 }
             }
         } catch (err) {
-            statusEl.textContent = 'Error: ' + err.message;
+            addStep('done', 'Error', err.message);
             console.error(err);
         } finally {
             setLoading(false);
         }
     }
-
+    
+    let currentSearchStepId = null;
+    let thinkingStepId = null;
+    
     function handleEvent(event, data) {
         switch (event) {
-            case 'status':
-                statusEl.textContent = data;
+            case 'thinking':
+                thinkingStepId = addStep('thinking', 'Thinking', data);
                 break;
-            case 'kagi':
-                const kagi = JSON.parse(data);
-                statusEl.textContent = `Found ${kagi.references?.length || 0} sources...`;
+                
+            case 'search':
+                const searchData = JSON.parse(data);
+                if (thinkingStepId) {
+                    updateStep(thinkingStepId, { type: 'done', detail: 'Planning complete' });
+                    thinkingStepId = null;
+                }
+                currentSearchStepId = addStep('searching', 'Searching', searchData.query);
                 break;
+                
+            case 'search_done':
+                const searchResult = JSON.parse(data);
+                if (currentSearchStepId) {
+                    updateStep(currentSearchStepId, {
+                        type: 'done',
+                        detail: `Found ${searchResult.references?.length || 0} sources`,
+                        sources: searchResult.references || []
+                    });
+                }
+                // Add to accumulated sources
+                if (searchResult.references) {
+                    for (const ref of searchResult.references) {
+                        if (!currentSources.find(s => s.url === ref.url)) {
+                            currentSources.push({ title: ref.title, url: ref.url });
+                        }
+                    }
+                }
+                break;
+                
             case 'document':
                 const doc = JSON.parse(data);
                 currentDocument = doc.content;
                 renderDocument(doc.content);
                 
-                // Merge sources
+                // Update thinking step if still active
+                if (thinkingStepId) {
+                    updateStep(thinkingStepId, { type: 'done', detail: 'Document updated' });
+                    thinkingStepId = null;
+                }
+                
+                // Merge any new references
                 if (doc.references) {
                     for (const ref of doc.references) {
                         if (!currentSources.find(s => s.url === ref.url)) {
                             currentSources.push({ title: ref.title, url: ref.url });
                         }
                     }
-                    renderSources();
                 }
+                renderSources();
                 break;
+                
             case 'error':
-                statusEl.textContent = 'Error: ' + data;
+                addStep('done', 'Error', data);
                 break;
+                
             case 'done':
-                statusEl.textContent = 'Ready';
+                // All done
                 break;
         }
     }
 
     function renderDocument(content) {
-        // Convert org-mode to simple HTML for preview
-        // Process line by line to handle headings properly
         const lines = content.split('\n');
         let html = '';
         let inList = false;
         
         for (let line of lines) {
-            // Headings (must be at start of line)
-            if (line.match(/^\*\*\* /)) {
+            let match;
+            // Org-mode headings: *, **, ***
+            if ((match = line.match(/^\*\*\*\s+(.+)$/))) {
                 if (inList) { html += '</ul>'; inList = false; }
-                html += '<h4>' + formatInline(line.slice(4)) + '</h4>';
-            } else if (line.match(/^\*\* /)) {
+                html += '<h4>' + formatInline(match[1]) + '</h4>';
+            } else if ((match = line.match(/^\*\*\s+(.+)$/))) {
                 if (inList) { html += '</ul>'; inList = false; }
-                html += '<h3>' + formatInline(line.slice(3)) + '</h3>';
-            } else if (line.match(/^\* /)) {
+                html += '<h3>' + formatInline(match[1]) + '</h3>';
+            } else if ((match = line.match(/^\*\s+(.+)$/))) {
                 if (inList) { html += '</ul>'; inList = false; }
-                html += '<h2>' + formatInline(line.slice(2)) + '</h2>';
-            } else if (line.match(/^- /)) {
+                html += '<h2>' + formatInline(match[1]) + '</h2>';
+            // Markdown headings: #, ##, ###
+            } else if ((match = line.match(/^###\s+(.+)$/))) {
+                if (inList) { html += '</ul>'; inList = false; }
+                html += '<h4>' + formatInline(match[1]) + '</h4>';
+            } else if ((match = line.match(/^##\s+(.+)$/))) {
+                if (inList) { html += '</ul>'; inList = false; }
+                html += '<h3>' + formatInline(match[1]) + '</h3>';
+            } else if ((match = line.match(/^#\s+(.+)$/))) {
+                if (inList) { html += '</ul>'; inList = false; }
+                html += '<h2>' + formatInline(match[1]) + '</h2>';
+            // Lists
+            } else if (line.match(/^[-*]\s/)) {
                 if (!inList) { html += '<ul>'; inList = true; }
                 html += '<li>' + formatInline(line.slice(2)) + '</li>';
+            // Horizontal rule
+            } else if (line.match(/^---+$/)) {
+                if (inList) { html += '</ul>'; inList = false; }
+                html += '<hr>';
+            // Empty line
             } else if (line.trim() === '') {
                 if (inList) { html += '</ul>'; inList = false; }
-                html += '<br>';
+            // Regular paragraph
             } else {
                 if (inList) { html += '</ul>'; inList = false; }
                 html += '<p>' + formatInline(line) + '</p>';
@@ -165,15 +266,24 @@
     
     function formatInline(text) {
         return text
-            .replace(/\*([^*]+)\*/g, '<strong>$1</strong>')  // *bold*
-            .replace(/\/([^\/]+)\//g, '<em>$1</em>')          // /italic/
-            .replace(/=([^=]+)=/g, '<code>$1</code>')         // =code=
-            .replace(/~([^~]+)~/g, '<code>$1</code>')         // ~verbatim~
-            .replace(/\[\[(https?:\/\/[^\]]+)\]\[([^\]]+)\]\]/g, '<a href="$1" target="_blank">$2</a>') // [[url][text]]
-            .replace(/\[(\d+)\]/g, '<sup class="citation">[$1]</sup>'); // [1] citations
+            .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')  // **bold** (markdown)
+            .replace(/\*([^*]+)\*/g, '<strong>$1</strong>')       // *bold* (org)
+            .replace(/\/([^\/]+)\//g, '<em>$1</em>')              // /italic/ (org)
+            .replace(/_([^_]+)_/g, '<em>$1</em>')                 // _italic_ (markdown)
+            .replace(/=([^=]+)=/g, '<code>$1</code>')             // =code= (org)
+            .replace(/~([^~]+)~/g, '<code>$1</code>')             // ~verbatim~ (org)
+            .replace(/`([^`]+)`/g, '<code>$1</code>')             // `code` (markdown)
+            .replace(/\[\[(https?:\/\/[^\]]+)\]\[([^\]]+)\]\]/g, '<a href="$1" target="_blank">$2</a>') // [[url][text]] (org)
+            .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '<a href="$2" target="_blank">$1</a>')     // [text](url) (markdown)
+            .replace(/\[(\d+)\]/g, '<sup class="citation">[$1]</sup>');  // [1] citations
     }
 
     function renderSources() {
+        if (currentSources.length === 0) {
+            sourcesContainer.classList.add('hidden');
+            return;
+        }
+        sourcesContainer.classList.remove('hidden');
         sourcesEl.innerHTML = currentSources.map((s, i) => 
             `<div class="source">
                 <span class="source-num">[${i + 1}]</span>
@@ -186,27 +296,20 @@
         startBtn.disabled = loading;
         refineBtn.disabled = loading;
         saveBtn.disabled = loading || !currentDocument;
-        if (loading) {
-            workspace.classList.add('loading');
-        } else {
-            workspace.classList.remove('loading');
-        }
     }
 
     // Save note
     saveBtn.addEventListener('click', async () => {
         if (!currentDocument) return;
 
-        // Ask for title
         const title = prompt('Note title:', currentTopic);
         if (!title) return;
 
-        // Ask for tags
         const tagsStr = prompt('Tags (comma-separated):', 'research');
         const tags = tagsStr ? tagsStr.split(',').map(t => t.trim()).filter(Boolean) : ['research'];
 
         setLoading(true);
-        statusEl.textContent = 'Saving note...';
+        const saveStep = addStep('thinking', 'Saving note...', title);
 
         try {
             const response = await fetch('/api/capture', {
@@ -224,14 +327,13 @@
             }
 
             const result = await response.json();
-            statusEl.textContent = 'Saved!';
+            updateStep(saveStep, { type: 'done', detail: 'Saved!' });
             
-            // Navigate to the new note
             if (result.id) {
                 window.location.href = '/note/' + result.id;
             }
         } catch (err) {
-            statusEl.textContent = 'Save failed: ' + err.message;
+            updateStep(saveStep, { type: 'done', detail: 'Failed: ' + err.message });
         } finally {
             setLoading(false);
         }

@@ -25,14 +25,22 @@
         </form>
 
         <div id="workspace" class="workspace hidden">
-            <div id="status" class="status">Ready</div>
+            <!-- Steps panel -->
+            <div id="steps" class="steps"></div>
             
+            <!-- Document -->
             <div class="document-container">
+                <div class="document-header">Document</div>
                 <div id="document" class="document"></div>
             </div>
 
-            <div id="sources" class="sources"></div>
+            <!-- Sources -->
+            <div id="sources-container" class="sources-container hidden">
+                <div class="sources-header">Sources</div>
+                <div id="sources" class="sources"></div>
+            </div>
 
+            <!-- Follow-up -->
             <form id="refine-form" class="refine-form">
                 <input type="text" id="refine-input" placeholder="Ask a follow-up or request changes..." autocomplete="off">
                 <button type="submit" id="refine-btn">Ask</button>
