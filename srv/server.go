@@ -2352,6 +2352,16 @@ func (s *Server) HandleSuggestTitleTags(w http.ResponseWriter, r *http.Request) 
 }
 
 // Serve starts the HTTP server
+// noCacheHandler wraps a handler to add no-cache headers for development
+func noCacheHandler(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
+		w.Header().Set("Pragma", "no-cache")
+		w.Header().Set("Expires", "0")
+		h.ServeHTTP(w, r)
+	})
+}
+
 func (s *Server) Serve(addr string, publishedDir string) error {
 	// Main app mux
 	mux := http.NewServeMux()
@@ -2388,7 +2398,7 @@ func (s *Server) Serve(addr string, publishedDir string) error {
 	mux.HandleFunc("POST /api/suggest-title-tags", s.HandleSuggestTitleTags)
 	mux.HandleFunc("GET /voice", s.HandleVoicePage)
 	mux.HandleFunc("POST /api/debug-log", s.HandleDebugLog)
-	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir(s.StaticDir))))
+	mux.Handle("/static/", http.StripPrefix("/static/", noCacheHandler(http.FileServer(http.Dir(s.StaticDir)))))
 	// Service worker must be served from root for proper scope
 	mux.HandleFunc("GET /sw.js", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/javascript")

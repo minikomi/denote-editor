@@ -330,8 +330,9 @@ html, body {
 .editor-wrapper {
     display: flex;
     width: 100%;
-    max-width: 680px;
+    max-width: 100%;
     margin: 0 auto;
+    padding: 0 20px;
 }
 
 .editor-gutter {
@@ -352,6 +353,7 @@ html, body {
     min-height: 60vh;
     position: relative;
     padding-bottom: 50vh; /* Extra scroll space for mobile keyboard */
+    overflow-x: auto;
 }
 
 .editor-textarea {
@@ -374,7 +376,7 @@ html, body {
     white-space: pre-wrap;
     word-wrap: break-word;
     overflow-wrap: break-word;
-    overflow: hidden; /* No internal scroll - let the page scroll */
+    overflow: hidden;
     z-index: 2;
 }
 
@@ -395,7 +397,7 @@ html, body {
     white-space: pre-wrap;
     word-wrap: break-word;
     overflow-wrap: break-word;
-    overflow: hidden; /* No internal scroll - let the page scroll */
+    overflow: hidden;
     z-index: 1;
 }
 
