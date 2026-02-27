@@ -2720,33 +2720,41 @@ Update the existing document based on the user's request.
 Keep all existing content and ADD/MODIFY as requested.
 Output the COMPLETE updated document.
 
-FORMAT (plain text org-mode):
+FORMAT (org-mode plain text):
 * Title
 ** Section
 - bullet item
-[[url][text]] for links
+
+LINK FORMAT - use exactly this syntax:
+[[https://example.com][Link Text]]
+
+NEVER use HTML like <a href>. NEVER use markdown like [text](url).
 
 RULES:
-- Plain text only. NO HTML tags. NO bold/italic markup.
-- Only use URLs from research provided
-- No references section
+- Plain text only, no HTML tags
+- No "References" or "Resources" section at the end
+- Only include URLs from the research provided
 
 Output the complete updated note:`)
 	} else {
 		synthesizePrompt.WriteString(`=== INSTRUCTIONS ===
 Write a concise note about the user's topic.
 
-FORMAT (plain text org-mode):
+FORMAT (org-mode plain text):
 * Title
-** Section
+** Section  
 - bullet item
-[[url][text]] for links
+
+LINK FORMAT - use exactly this syntax:
+[[https://example.com][Link Text]]
+
+NEVER use HTML like <a href>. NEVER use markdown like [text](url).
 
 RULES:
-- Plain text only. NO HTML tags. NO bold/italic markup.
+- Plain text only, no HTML tags
 - Brief: 3-6 paragraphs
-- Only use URLs from research provided
-- No references section
+- No "References" or "Resources" section at the end
+- Only include URLs from the research provided
 
 Output the note:`)
 	}

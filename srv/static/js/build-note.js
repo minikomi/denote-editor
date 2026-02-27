@@ -253,6 +253,10 @@
     }
 
     function renderDocument(content) {
+        // Pre-process: strip malformed Gemini links before any other processing
+        // Pattern: "https:/url" target"blank">Text<a> -> just Text
+        content = content.replace(/"https?:[^"]*"\s*target[^>]*>([^<]+)<\/?a?>/gi, '$1');
+        
         const lines = content.split('\n');
         let html = '';
         let inList = false;
@@ -294,11 +298,26 @@
         }
 
         if (inList) html += '</ul>';
+        
+        // Final cleanup: remove malformed link garbage from Gemini
+        // Remove patterns like: "https:/..." target"blank">Text or "_blank">Text
+        html = html.replace(/"https?:[^"]*"\s*target[^>]*>/gi, '');
+        html = html.replace(/"_?blank"?>/gi, '');
+        html = html.replace(/target"_?blank"?>/gi, '');
+        // Remove stray <a> and </a> tags
+        html = html.replace(/<\/?a>/gi, '');
+        
         docContent.innerHTML = `<div class="doc-preview">${html}</div>`;
     }
 
     function formatInline(text) {
-        // Process org-mode links first: [[url][text]]
+        // Clean up malformed link garbage that Gemini outputs
+        // Pattern: "https:/url" target"blank">Text<a> -> just keep the text
+        text = text.replace(/"https?:[^"]*"\s*target[^>]*>([^<]+)<\/?a?>/gi, '$1');
+        // Standard HTML links: <a href="url">text</a> -> keep as link
+        text = text.replace(/<a\s+href="([^"]+)"[^>]*>([^<]+)<\/a>/gi, '<a href="$1" target="_blank">$2</a>');
+        
+        // Process org-mode links: [[url][text]]
         text = text.replace(/\[\[([^\]]+)\]\[([^\]]+)\]\]/g, '<a href="$1" target="_blank">$2</a>');
         // Simple org links: [[url]]
         text = text.replace(/\[\[([^\]]+)\]\]/g, '<a href="$1" target="_blank">$1</a>');
@@ -307,8 +326,7 @@
         // Bold: **text** or *text*
         text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
         text = text.replace(/\*([^*]+)\*/g, '<strong>$1</strong>');
-        // Italic: /text/ or _text_
-        text = text.replace(/\/([^\/]+)\//g, '<em>$1</em>');
+        // Italic: _text_ only (not /text/ as it breaks URLs)
         text = text.replace(/_([^_]+)_/g, '<em>$1</em>');
         // Code: =text= or `text`
         text = text.replace(/=([^=]+)=/g, '<code>$1</code>');
