@@ -623,26 +623,8 @@
             updateOverlay();
             scheduleSave();
         } else if (key === 't') {
-            // Use words on current line as headers, or default
-            const lineText = text.replace(',', '').trim();
-            let headers = ['Col1', 'Col2'];
-            if (lineText) {
-                headers = lineText.split(/\s+/).filter(w => w);
-                if (headers.length < 2) headers.push('Col2');
-            }
-            const colWidths = headers.map(h => Math.max(h.length, 3));
-            const headerRow = '| ' + headers.map((h, i) => h.padEnd(colWidths[i])).join(' | ') + ' |';
-            const sepRow = '|' + colWidths.map(w => '-'.repeat(w + 2)).join('+') + '|';
-            const dataRow = '| ' + colWidths.map(w => ' '.repeat(w)).join(' | ') + ' |';
-            const table = '\n' + headerRow + '\n' + sepRow + '\n' + dataRow;
-            // Replace current line content, add table
-            const lineStartPos = before.lastIndexOf('\n') + 1;
-            textarea.value = textarea.value.substring(0, lineStartPos) + table + after.substring(lineEnd - cursorPos);
-            // Position cursor in first cell of data row
-            const dataRowStart = lineStartPos + headerRow.length + 1 + sepRow.length + 1 + 2;
-            textarea.selectionStart = textarea.selectionEnd = dataRowStart + 2;
-            updateOverlay();
-            scheduleSave();
+            // Open table editor (handles both new and existing tables)
+            openTableEditor();
         } else if (key === 'd') {
             // Open link modal
             openLinkModal('', '', null);
@@ -1114,6 +1096,7 @@
         
         const action = btn.dataset.tableAction || btn.dataset.action;
         switch (action) {
+            case 'edit': openTableEditor(); return; // Don't refocus textarea
             case 'nav-left': navTableCell(-1, 0); break;
             case 'nav-right': navTableCell(1, 0); break;
             case 'nav-up': navTableCell(0, -1); break;
@@ -2212,80 +2195,266 @@
         textarea.focus();
     });
     
-    // ==================== TABLE MODAL ====================
+    // ==================== TABLE EDITOR MODAL ====================
     
-    const tableModal = document.getElementById('table-modal');
-    const tableColsList = document.getElementById('table-cols-list');
-    let tableInsertPos = { start: 0, end: 0 };
+    const tableEditorModal = document.getElementById('table-editor-modal');
+    const tableEditorGrid = document.getElementById('table-editor-grid');
+    const tableEditorTitle = document.getElementById('table-editor-title');
+    let tableEditorData = { rows: [], bounds: null, isNew: false };
+    let selectedCell = { row: 0, col: 0 };
     
-    function openTableModal() {
-        const { lineStart, lineEnd } = getLineAtCursor();
-        tableInsertPos = { start: lineStart, end: lineEnd };
+    function openTableEditor() {
+        const { lineIndex } = getLineAtCursor();
+        const lines = textarea.value.split('\n');
         
-        // Start with 3 default columns
-        renderTableColsList(['Column 1', 'Column 2', 'Column 3']);
-        tableModal.classList.add('open');
-        
-        // Focus first input
-        const firstInput = tableColsList.querySelector('.table-col-input');
-        if (firstInput) firstInput.focus();
-    }
-    
-    function renderTableColsList(cols) {
-        tableColsList.innerHTML = '';
-        if (cols.length === 0) {
-            tableColsList.innerHTML = '<div class="table-cols-empty">No columns. Click + to add.</div>';
-            return;
+        // Check if cursor is in a table
+        if (/^\s*\|.*\|\s*$/.test(lines[lineIndex])) {
+            // Edit existing table
+            const bounds = findTableBounds(lineIndex);
+            const tableData = parseTableToData(lines, bounds.start, bounds.end);
+            tableEditorData = { rows: tableData, bounds, isNew: false };
+            tableEditorTitle.textContent = 'Edit Table';
+        } else {
+            // Create new table
+            tableEditorData = {
+                rows: [
+                    ['Column 1', 'Column 2', 'Column 3'],
+                    ['', '', '']
+                ],
+                bounds: { start: lineIndex, end: lineIndex },
+                isNew: true
+            };
+            tableEditorTitle.textContent = 'New Table';
         }
-        cols.forEach((col, i) => {
-            addTableColRow(col);
-        });
+        
+        renderTableEditorGrid();
+        tableEditorModal.classList.add('open');
+        
+        // Focus first cell
+        setTimeout(() => {
+            const firstInput = tableEditorGrid.querySelector('input');
+            if (firstInput) firstInput.focus();
+        }, 50);
     }
     
-    function addTableColRow(value = '') {
-        const emptyMsg = tableColsList.querySelector('.table-cols-empty');
-        if (emptyMsg) emptyMsg.remove();
+    function parseTableToData(lines, start, end) {
+        const rows = [];
+        for (let i = start; i <= end; i++) {
+            const line = lines[i];
+            // Skip separator rows
+            if (/^\s*\|[-+]+\|\s*$/.test(line)) continue;
+            const cells = line.trim().slice(1, -1).split('|').map(c => c.trim());
+            rows.push(cells);
+        }
+        return rows;
+    }
+    
+    function renderTableEditorGrid() {
+        const tbody = tableEditorGrid.querySelector('tbody');
+        tbody.innerHTML = '';
         
-        const row = document.createElement('div');
-        row.className = 'table-col-row';
-        row.innerHTML = `
-            <input type="text" class="table-col-input" value="${escapeHtml(value)}" placeholder="Column name">
-            <button type="button" class="table-col-delete-btn">×</button>
-        `;
-        row.querySelector('.table-col-delete-btn').addEventListener('click', () => {
-            row.remove();
-            if (tableColsList.querySelectorAll('.table-col-row').length === 0) {
-                tableColsList.innerHTML = '<div class="table-cols-empty">No columns. Click + to add.</div>';
+        tableEditorData.rows.forEach((row, ri) => {
+            const tr = document.createElement('tr');
+            row.forEach((cell, ci) => {
+                const td = document.createElement('td');
+                if (ri === 0) td.classList.add('header-cell');
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.value = cell;
+                input.dataset.row = ri;
+                input.dataset.col = ci;
+                
+                input.addEventListener('input', (e) => {
+                    tableEditorData.rows[ri][ci] = e.target.value;
+                });
+                
+                input.addEventListener('focus', () => {
+                    selectedCell = { row: ri, col: ci };
+                    updateSelectedCell();
+                });
+                
+                input.addEventListener('keydown', (e) => {
+                    handleTableEditorKey(e, ri, ci);
+                });
+                
+                td.appendChild(input);
+                tr.appendChild(td);
+            });
+            tbody.appendChild(tr);
+        });
+        
+        updateSelectedCell();
+    }
+    
+    function updateSelectedCell() {
+        tableEditorGrid.querySelectorAll('td').forEach(td => td.classList.remove('selected'));
+        const input = tableEditorGrid.querySelector(`input[data-row="${selectedCell.row}"][data-col="${selectedCell.col}"]`);
+        if (input) input.closest('td').classList.add('selected');
+    }
+    
+    function handleTableEditorKey(e, row, col) {
+        const maxRow = tableEditorData.rows.length - 1;
+        const maxCol = tableEditorData.rows[0].length - 1;
+        
+        if (e.key === 'Tab') {
+            e.preventDefault();
+            if (e.shiftKey) {
+                if (col > 0) focusCell(row, col - 1);
+                else if (row > 0) focusCell(row - 1, maxCol);
+            } else {
+                if (col < maxCol) focusCell(row, col + 1);
+                else if (row < maxRow) focusCell(row + 1, 0);
+                else {
+                    // Add new row at end
+                    addTableEditorRow();
+                    focusCell(row + 1, 0);
+                }
+            }
+        } else if (e.key === 'Enter') {
+            e.preventDefault();
+            if (row < maxRow) focusCell(row + 1, col);
+            else {
+                addTableEditorRow();
+                focusCell(row + 1, col);
+            }
+        } else if (e.key === 'ArrowUp' && e.ctrlKey) {
+            e.preventDefault();
+            if (row > 0) focusCell(row - 1, col);
+        } else if (e.key === 'ArrowDown' && e.ctrlKey) {
+            e.preventDefault();
+            if (row < maxRow) focusCell(row + 1, col);
+        }
+    }
+    
+    function focusCell(row, col) {
+        const input = tableEditorGrid.querySelector(`input[data-row="${row}"][data-col="${col}"]`);
+        if (input) {
+            input.focus();
+            input.select();
+        }
+    }
+    
+    function addTableEditorRow() {
+        const colCount = tableEditorData.rows[0].length;
+        tableEditorData.rows.push(new Array(colCount).fill(''));
+        renderTableEditorGrid();
+    }
+    
+    function addTableEditorCol() {
+        tableEditorData.rows.forEach((row, i) => {
+            row.push(i === 0 ? 'New' : '');
+        });
+        renderTableEditorGrid();
+    }
+    
+    function deleteTableEditorRow() {
+        if (tableEditorData.rows.length <= 1) return;
+        const row = selectedCell.row;
+        tableEditorData.rows.splice(row, 1);
+        if (selectedCell.row >= tableEditorData.rows.length) {
+            selectedCell.row = tableEditorData.rows.length - 1;
+        }
+        renderTableEditorGrid();
+        focusCell(selectedCell.row, selectedCell.col);
+    }
+    
+    function deleteTableEditorCol() {
+        if (tableEditorData.rows[0].length <= 1) return;
+        const col = selectedCell.col;
+        tableEditorData.rows.forEach(row => row.splice(col, 1));
+        if (selectedCell.col >= tableEditorData.rows[0].length) {
+            selectedCell.col = tableEditorData.rows[0].length - 1;
+        }
+        renderTableEditorGrid();
+        focusCell(selectedCell.row, selectedCell.col);
+    }
+    
+    function moveTableEditorRow(dir) {
+        const row = selectedCell.row;
+        const newRow = row + dir;
+        // Don't move header row (index 0), and stay in bounds
+        if (row === 0 || newRow < 1 || newRow >= tableEditorData.rows.length) return;
+        
+        const temp = tableEditorData.rows[row];
+        tableEditorData.rows[row] = tableEditorData.rows[newRow];
+        tableEditorData.rows[newRow] = temp;
+        selectedCell.row = newRow;
+        renderTableEditorGrid();
+        focusCell(selectedCell.row, selectedCell.col);
+    }
+    
+    function moveTableEditorCol(dir) {
+        const col = selectedCell.col;
+        const newCol = col + dir;
+        if (newCol < 0 || newCol >= tableEditorData.rows[0].length) return;
+        
+        tableEditorData.rows.forEach(row => {
+            const temp = row[col];
+            row[col] = row[newCol];
+            row[newCol] = temp;
+        });
+        selectedCell.col = newCol;
+        renderTableEditorGrid();
+        focusCell(selectedCell.row, selectedCell.col);
+    }
+    
+    function tableDataToOrg(rows) {
+        // Calculate column widths
+        const colWidths = [];
+        const colCount = Math.max(...rows.map(r => r.length));
+        for (let c = 0; c < colCount; c++) {
+            colWidths[c] = Math.max(3, ...rows.map(r => displayWidth(r[c] || '')));
+        }
+        
+        const lines = [];
+        rows.forEach((row, ri) => {
+            const cells = colWidths.map((w, ci) => padEndDisplay(row[ci] || '', w));
+            lines.push('| ' + cells.join(' | ') + ' |');
+            // Add separator after header row
+            if (ri === 0) {
+                lines.push('|' + colWidths.map(w => '-'.repeat(w + 2)).join('+') + '|');
             }
         });
-        tableColsList.appendChild(row);
-        return row;
+        return lines.join('\n');
     }
     
-    document.getElementById('table-add-col-btn').addEventListener('click', () => {
-        const row = addTableColRow();
-        row.querySelector('.table-col-input').focus();
-    });
-    
-    document.getElementById('table-modal-close').addEventListener('click', () => tableModal.classList.remove('open'));
-    document.getElementById('table-modal-cancel').addEventListener('click', () => tableModal.classList.remove('open'));
-    
-    document.getElementById('table-modal-save').addEventListener('click', () => {
-        const rows = tableColsList.querySelectorAll('.table-col-row');
-        const cols = [];
-        rows.forEach(row => {
-            const input = row.querySelector('.table-col-input');
-            const val = input.value.trim();
-            if (val) cols.push(val);
-        });
+    function saveTableEditor() {
+        const orgTable = tableDataToOrg(tableEditorData.rows);
+        const lines = textarea.value.split('\n');
+        const { start, end } = tableEditorData.bounds;
         
-        if (cols.length === 0) {
-            cols.push('Column 1', 'Column 2', 'Column 3');
+        if (tableEditorData.isNew) {
+            // Insert new table
+            const currentLine = lines[start];
+            if (currentLine.trim() === '') {
+                lines[start] = orgTable;
+            } else {
+                lines.splice(start + 1, 0, '', orgTable);
+            }
+        } else {
+            // Replace existing table
+            lines.splice(start, end - start + 1, orgTable);
         }
         
-        insertTableFromColumns(cols, tableInsertPos.start, tableInsertPos.end);
-        tableModal.classList.remove('open');
-    });
+        textarea.value = lines.join('\n');
+        updateOverlay();
+        scheduleSave();
+        tableEditorModal.classList.remove('open');
+        textarea.focus();
+    }
+    
+    // Table editor event listeners
+    document.getElementById('table-add-row').addEventListener('click', addTableEditorRow);
+    document.getElementById('table-add-col').addEventListener('click', addTableEditorCol);
+    document.getElementById('table-del-row').addEventListener('click', deleteTableEditorRow);
+    document.getElementById('table-del-col').addEventListener('click', deleteTableEditorCol);
+    document.getElementById('table-move-row-up').addEventListener('click', () => moveTableEditorRow(-1));
+    document.getElementById('table-move-row-down').addEventListener('click', () => moveTableEditorRow(1));
+    document.getElementById('table-move-col-left').addEventListener('click', () => moveTableEditorCol(-1));
+    document.getElementById('table-move-col-right').addEventListener('click', () => moveTableEditorCol(1));
+    document.getElementById('table-editor-close').addEventListener('click', () => tableEditorModal.classList.remove('open'));
+    document.getElementById('table-editor-cancel').addEventListener('click', () => tableEditorModal.classList.remove('open'));
+    document.getElementById('table-editor-save').addEventListener('click', saveTableEditor);
     
     // ==================== VERSIONS MODAL ====================
     
