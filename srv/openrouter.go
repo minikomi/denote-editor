@@ -59,7 +59,12 @@ type InputAudioPart struct {
 type OpenRouterRequest struct {
 	Model     string              `json:"model"`
 	Messages  []OpenRouterMessage `json:"messages"`
+	Reasoning *ReasoningConfig    `json:"reasoning,omitempty"`
+}
 
+// ReasoningConfig controls extended thinking
+type ReasoningConfig struct {
+	Effort string `json:"effort,omitempty"` // "none", "low", "medium", "high"
 }
 
 // OpenRouterResponse is the API response
@@ -149,7 +154,7 @@ func convertToMp3(audioData []byte) ([]byte, error) {
 	return os.ReadFile(outFile.Name())
 }
 
-// Summarize cleans up and structures text using GLM-4.7 Flash
+// Summarize cleans up and structures text using GLM-4.7 Flash (no reasoning)
 func Summarize(text string) (string, error) {
 	apiKey := loadOpenRouterAPIKey()
 	if apiKey == "" {
@@ -186,8 +191,9 @@ We stayed for about two hours and got some work done. The wifi was fast enough f
 	}
 
 	req := OpenRouterRequest{
-		Model:    "z-ai/glm-4.7-flash",
-		Messages: messages,
+		Model:     "z-ai/glm-4.7-flash",
+		Messages:  messages,
+		Reasoning: &ReasoningConfig{Effort: "none"},
 	}
 
 	return callOpenRouter(apiKey, req)
