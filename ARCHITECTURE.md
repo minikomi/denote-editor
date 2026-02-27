@@ -287,6 +287,40 @@ Where `XX` is the first 2 characters of the org ID.
 
 ---
 
+## Build Note (Web Research)
+
+### Overview
+
+The `/build-note` page allows users to research a topic using Kagi FastGPT and build a note from the results.
+
+### Flow
+
+1. User enters a topic (e.g., "Japanese woodworking joints")
+2. Topic is sent to Kagi FastGPT API
+3. Results displayed with:
+   - Formatted answer with citations
+   - List of source links
+4. User can ask follow-up questions to expand research
+5. "+ More" button to get additional details
+6. Save button creates a Denote note with all research compiled
+
+### Technical Details
+
+- **API**: Kagi FastGPT (`/api/kagi-fastgpt`)
+- **Auth**: Kagi API key from `~/.authinfo` (line: `machine kagi.com login apikey password YOUR_KEY`)
+- **Output**: Answers with citation markers 【1】【2】 and references array
+- **Conversion**: Citations stripped, markdown bold converted to org-mode bold
+- **Sources**: Compiled into org-mode links section
+
+### Files
+
+- `srv/templates/build-note.html` - Page template
+- `srv/static/css/build-note.css` - Styles
+- `srv/static/js/build-note.js` - Client logic
+- `srv/server.go` - `HandleBuildNotePage`, `HandleKagiFastGPT`
+
+---
+
 ## Voice Notes
 
 ### Overview
@@ -567,6 +601,8 @@ type TodoItem struct {
 | GET | `/todos` | HandleTodos | Aggregated TODO list view |
 | GET | `/share` | HandleShare | Web Share Target |
 | GET | `/voice` | HandleVoicePage | Voice recording page |
+| GET | `/research` | HandleResearchPage | Research your notes (LLM chat) |
+| GET | `/build-note` | HandleBuildNotePage | Build note from web research |
 
 ### Data Routes
 
@@ -594,6 +630,9 @@ type TodoItem struct {
 | POST | `/api/summarize` | HandleSummarize | Summarize text (OpenRouter) |
 | POST | `/api/suggest-title-tags` | HandleSuggestTitleTags | AI title/tag suggestion |
 | GET | `/api/maps-embed` | HandleMapsEmbed | Resolve maps URL |
+| GET | `/api/kagi-summarize` | HandleKagiSummarize | Summarize URL via Kagi |
+| POST | `/api/kagi-fastgpt` | HandleKagiFastGPT | Web research via Kagi FastGPT |
+| POST | `/api/research` | HandleResearchAPI | Research notes with LLM |
 
 ### Static Routes
 
