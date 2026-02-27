@@ -2554,10 +2554,19 @@ Current document:
 
 User's request: %s
 
-What web searches should be done to gather information? Output 1-3 search queries, one per line.
-If the user is just asking for edits/reorganization and no new research is needed, output: NO_SEARCH_NEEDED
+Based on the user's request, do we need NEW web research?
 
-Search queries:`,
+If the request is about:
+- Formatting, reorganizing, or restructuring the document
+- Making text more/less detailed from existing content
+- Fixing typos or style
+- Changing how sources are listed
+
+Then output ONLY: NO_SEARCH_NEEDED
+
+If the request asks for NEW information not in the document, output 1-3 search queries, one per line.
+
+Output:`,
 		func() string {
 			if req.Document == "" {
 				return "(empty - starting fresh)"
