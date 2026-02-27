@@ -1,267 +1,239 @@
-// Build Note - Web research to build a note
+// Build Note - Web research to build a single document
 (function() {
     const topicForm = document.getElementById('topic-form');
     const topicInput = document.getElementById('topic-input');
-    const researchBtn = document.getElementById('research-btn');
-    const researchOutput = document.getElementById('research-output');
-    const outputTitle = document.getElementById('output-title');
-    const outputContent = document.getElementById('output-content');
-    const sourcesList = document.getElementById('sources-list');
-    const expandBtn = document.getElementById('expand-btn');
-    const followUpSection = document.getElementById('follow-up-section');
-    const followUpForm = document.getElementById('follow-up-form');
-    const followUpInput = document.getElementById('follow-up-input');
+    const startBtn = document.getElementById('start-btn');
+    const workspace = document.getElementById('workspace');
+    const statusEl = document.getElementById('status');
+    const documentEl = document.getElementById('document');
+    const sourcesEl = document.getElementById('sources');
+    const refineForm = document.getElementById('refine-form');
+    const refineInput = document.getElementById('refine-input');
+    const refineBtn = document.getElementById('refine-btn');
     const saveBtn = document.getElementById('save-btn');
-    
+
+    let currentDocument = '';
+    let currentSources = [];
     let currentTopic = '';
-    let researchHistory = []; // Array of { query, content, sources }
-    let isLoading = false;
-    
-    // Main topic research
+
+    // Start research
     topicForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const topic = topicInput.value.trim();
-        if (!topic || isLoading) return;
-        
+        if (!topic) return;
+
         currentTopic = topic;
-        researchHistory = [];
-        await doResearch(topic, true);
+        currentDocument = '';
+        currentSources = [];
+        
+        workspace.classList.remove('hidden');
+        setLoading(true);
+        statusEl.textContent = 'Starting research...';
+        documentEl.innerHTML = '';
+        sourcesEl.innerHTML = '';
+
+        await doResearch(topic);
     });
-    
-    // Follow-up questions
-    followUpForm.addEventListener('submit', async (e) => {
+
+    // Refine/expand document
+    refineForm.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const query = followUpInput.value.trim();
-        if (!query || isLoading) return;
-        
-        followUpInput.value = '';
-        await doResearch(query, false);
+        const instruction = refineInput.value.trim();
+        if (!instruction) return;
+
+        refineInput.value = '';
+        setLoading(true);
+        statusEl.textContent = 'Researching...';
+
+        await doResearch(instruction);
     });
-    
-    // Expand research
-    expandBtn.addEventListener('click', async () => {
-        if (isLoading) return;
-        await doResearch(`Tell me more details about ${currentTopic}`, false);
-    });
-    
-    // Save as note
-    saveBtn.addEventListener('click', async () => {
-        if (researchHistory.length === 0) return;
-        
-        // Build org-mode content
-        let orgContent = '';
-        const allSources = [];
-        
-        for (const entry of researchHistory) {
-            if (entry.query !== currentTopic) {
-                orgContent += `\n** ${entry.query}\n\n`;
-            }
-            orgContent += convertToOrg(entry.content) + '\n';
-            
-            // Collect unique sources
-            for (const src of entry.sources) {
-                if (!allSources.find(s => s.url === src.url)) {
-                    allSources.push(src);
-                }
-            }
-        }
-        
-        // Add sources section
-        if (allSources.length > 0) {
-            orgContent += '\n** Sources\n\n';
-            for (let i = 0; i < allSources.length; i++) {
-                orgContent += `- [[${allSources[i].url}][${allSources[i].title}]]\n`;
-            }
-        }
-        
-        // Generate tags from topic
-        const tags = currentTopic.toLowerCase()
-            .replace(/[^a-z0-9\s]/g, '')
-            .split(/\s+/)
-            .filter(w => w.length > 2)
-            .slice(0, 3);
-        
-        // Create note via API
+
+    async function doResearch(query) {
         try {
-            const resp = await fetch('/api/create-note', {
+            const response = await fetch('/api/build-note/agent', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    title: currentTopic,
-                    tags: tags,
-                    body: orgContent.trim()
+                    action: currentDocument ? 'refine' : 'research',
+                    query: query,
+                    document: currentDocument,
+                    sources: currentSources
                 })
             });
-            
-            if (!resp.ok) throw new Error(await resp.text());
-            
-            const data = await resp.json();
-            // Redirect to edit the new note
-            window.location.href = `/note/${data.id}/edit`;
-        } catch (err) {
-            alert('Failed to save note: ' + err.message);
-        }
-    });
-    
-    async function doResearch(query, isNewTopic) {
-        isLoading = true;
-        researchBtn.disabled = true;
-        expandBtn.disabled = true;
-        
-        // Show output section
-        researchOutput.classList.remove('hidden');
-        
-        if (isNewTopic) {
-            outputTitle.textContent = currentTopic;
-            outputContent.innerHTML = `
-                <div class="loading">
-                    <div class="loading-spinner"></div>
-                    <span>Researching...</span>
-                </div>
-            `;
-            sourcesList.innerHTML = '';
-        } else {
-            // Add loading indicator for follow-up
-            outputContent.innerHTML += `
-                <div class="loading" id="loading-indicator">
-                    <div class="loading-spinner"></div>
-                    <span>Researching...</span>
-                </div>
-            `;
-        }
-        
-        try {
-            const resp = await fetch('/api/kagi-fastgpt', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ query })
-            });
-            
-            if (!resp.ok) throw new Error(await resp.text());
-            
-            const data = await resp.json();
-            
-            // Store in history
-            researchHistory.push({
-                query: query,
-                content: data.output,
-                sources: data.references || []
-            });
-            
-            // Render all history
-            renderHistory();
-            
-            // Show follow-up section
-            followUpSection.classList.remove('hidden');
-            
-            // Enable save
-            saveBtn.disabled = false;
-            
-        } catch (err) {
-            const loadingEl = document.getElementById('loading-indicator');
-            if (loadingEl) loadingEl.remove();
-            
-            outputContent.innerHTML += `<p style="color: #c00;">Error: ${escapeHtml(err.message)}</p>`;
-        } finally {
-            isLoading = false;
-            researchBtn.disabled = false;
-            expandBtn.disabled = false;
-        }
-    }
-    
-    function renderHistory() {
-        let html = '';
-        const allSources = [];
-        
-        for (let i = 0; i < researchHistory.length; i++) {
-            const entry = researchHistory[i];
-            const isFirst = i === 0;
-            
-            html += `<div class="research-entry">`;
-            if (!isFirst) {
-                html += `<div class="research-query">${escapeHtml(entry.query)}</div>`;
+
+            if (!response.ok) {
+                throw new Error(await response.text());
             }
-            html += formatContent(entry.content);
-            html += `</div>`;
-            
-            // Collect sources
-            for (const src of entry.sources) {
-                if (!allSources.find(s => s.url === src.url)) {
-                    allSources.push(src);
+
+            // Handle SSE stream
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = '';
+
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+
+                buffer += decoder.decode(value, { stream: true });
+                const lines = buffer.split('\n');
+                buffer = lines.pop(); // Keep incomplete line in buffer
+
+                let currentEvent = '';
+                for (const line of lines) {
+                    if (line.startsWith('event: ')) {
+                        currentEvent = line.slice(7);
+                    } else if (line.startsWith('data: ')) {
+                        const data = line.slice(6);
+                        handleEvent(currentEvent, data);
+                    }
                 }
             }
-        }
-        
-        outputContent.innerHTML = html;
-        
-        // Render sources
-        if (allSources.length > 0) {
-            let sourcesHtml = '<h3>Sources</h3>';
-            for (let i = 0; i < allSources.length; i++) {
-                const src = allSources[i];
-                const domain = new URL(src.url).hostname.replace('www.', '');
-                sourcesHtml += `
-                    <div class="source-item">
-                        <span class="source-num">${i + 1}</span>
-                        <div class="source-info">
-                            <a href="${escapeHtml(src.url)}" class="source-title" target="_blank">
-                                ${escapeHtml(src.title)}
-                            </a>
-                            <div class="source-domain">${escapeHtml(domain)}</div>
-                        </div>
-                    </div>
-                `;
-            }
-            sourcesList.innerHTML = sourcesHtml;
+        } catch (err) {
+            statusEl.textContent = 'Error: ' + err.message;
+            console.error(err);
+        } finally {
+            setLoading(false);
         }
     }
-    
-    function formatContent(text) {
-        // Convert Kagi markdown-ish output to HTML
-        let html = escapeHtml(text);
-        
-        // Bold **text**
-        html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-        
-        // References 【1】【2】 - make smaller
-        html = html.replace(/【(\d+)】/g, '<sup style="font-size:11px;color:#888;">[$1]</sup>');
-        
-        // Line breaks to paragraphs
-        html = html.split(/\n\n+/).map(p => {
-            p = p.trim();
-            if (!p) return '';
-            // Check if it's a list
-            if (p.match(/^- /m)) {
-                const items = p.split(/\n/).map(line => {
-                    if (line.startsWith('- ')) {
-                        return `<li>${line.slice(2)}</li>`;
+
+    function handleEvent(event, data) {
+        switch (event) {
+            case 'status':
+                statusEl.textContent = data;
+                break;
+            case 'kagi':
+                const kagi = JSON.parse(data);
+                statusEl.textContent = `Found ${kagi.references?.length || 0} sources...`;
+                break;
+            case 'document':
+                const doc = JSON.parse(data);
+                currentDocument = doc.content;
+                renderDocument(doc.content);
+                
+                // Merge sources
+                if (doc.references) {
+                    for (const ref of doc.references) {
+                        if (!currentSources.find(s => s.url === ref.url)) {
+                            currentSources.push({ title: ref.title, url: ref.url });
+                        }
                     }
-                    return line;
-                }).join('');
-                return `<ul>${items}</ul>`;
+                    renderSources();
+                }
+                break;
+            case 'error':
+                statusEl.textContent = 'Error: ' + data;
+                break;
+            case 'done':
+                statusEl.textContent = 'Ready';
+                break;
+        }
+    }
+
+    function renderDocument(content) {
+        // Convert org-mode to simple HTML for preview
+        // Process line by line to handle headings properly
+        const lines = content.split('\n');
+        let html = '';
+        let inList = false;
+        
+        for (let line of lines) {
+            // Headings (must be at start of line)
+            if (line.match(/^\*\*\* /)) {
+                if (inList) { html += '</ul>'; inList = false; }
+                html += '<h4>' + formatInline(line.slice(4)) + '</h4>';
+            } else if (line.match(/^\*\* /)) {
+                if (inList) { html += '</ul>'; inList = false; }
+                html += '<h3>' + formatInline(line.slice(3)) + '</h3>';
+            } else if (line.match(/^\* /)) {
+                if (inList) { html += '</ul>'; inList = false; }
+                html += '<h2>' + formatInline(line.slice(2)) + '</h2>';
+            } else if (line.match(/^- /)) {
+                if (!inList) { html += '<ul>'; inList = true; }
+                html += '<li>' + formatInline(line.slice(2)) + '</li>';
+            } else if (line.trim() === '') {
+                if (inList) { html += '</ul>'; inList = false; }
+                html += '<br>';
+            } else {
+                if (inList) { html += '</ul>'; inList = false; }
+                html += '<p>' + formatInline(line) + '</p>';
             }
-            return `<p>${p.replace(/\n/g, '<br>')}</p>`;
-        }).join('');
+        }
+        if (inList) html += '</ul>';
         
-        return html;
+        documentEl.innerHTML = '<div class="doc-preview">' + html + '</div>';
     }
     
-    function convertToOrg(text) {
-        // Convert Kagi output to org-mode
-        let org = text;
-        
-        // Remove citation markers 【1】
-        org = org.replace(/【\d+】/g, '');
-        
-        // Bold **text** -> *text*
-        org = org.replace(/\*\*([^*]+)\*\*/g, '*$1*');
-        
-        return org;
+    function formatInline(text) {
+        return text
+            .replace(/\*([^*]+)\*/g, '<strong>$1</strong>')  // *bold*
+            .replace(/\/([^\/]+)\//g, '<em>$1</em>')          // /italic/
+            .replace(/=([^=]+)=/g, '<code>$1</code>')         // =code=
+            .replace(/~([^~]+)~/g, '<code>$1</code>')         // ~verbatim~
+            .replace(/\[\[(https?:\/\/[^\]]+)\]\[([^\]]+)\]\]/g, '<a href="$1" target="_blank">$2</a>') // [[url][text]]
+            .replace(/\[(\d+)\]/g, '<sup class="citation">[$1]</sup>'); // [1] citations
     }
-    
-    function escapeHtml(str) {
-        const div = document.createElement('div');
-        div.textContent = str;
-        return div.innerHTML;
+
+    function renderSources() {
+        sourcesEl.innerHTML = currentSources.map((s, i) => 
+            `<div class="source">
+                <span class="source-num">[${i + 1}]</span>
+                <a href="${s.url}" target="_blank">${s.title || s.url}</a>
+            </div>`
+        ).join('');
     }
+
+    function setLoading(loading) {
+        startBtn.disabled = loading;
+        refineBtn.disabled = loading;
+        saveBtn.disabled = loading || !currentDocument;
+        if (loading) {
+            workspace.classList.add('loading');
+        } else {
+            workspace.classList.remove('loading');
+        }
+    }
+
+    // Save note
+    saveBtn.addEventListener('click', async () => {
+        if (!currentDocument) return;
+
+        // Ask for title
+        const title = prompt('Note title:', currentTopic);
+        if (!title) return;
+
+        // Ask for tags
+        const tagsStr = prompt('Tags (comma-separated):', 'research');
+        const tags = tagsStr ? tagsStr.split(',').map(t => t.trim()).filter(Boolean) : ['research'];
+
+        setLoading(true);
+        statusEl.textContent = 'Saving note...';
+
+        try {
+            const response = await fetch('/api/capture', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    title: title,
+                    tags: tags,
+                    body: currentDocument
+                })
+            });
+
+            if (!response.ok) {
+                throw new Error(await response.text());
+            }
+
+            const result = await response.json();
+            statusEl.textContent = 'Saved!';
+            
+            // Navigate to the new note
+            if (result.id) {
+                window.location.href = '/note/' + result.id;
+            }
+        } catch (err) {
+            statusEl.textContent = 'Save failed: ' + err.message;
+        } finally {
+            setLoading(false);
+        }
+    });
 })();

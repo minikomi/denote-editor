@@ -2441,6 +2441,139 @@ func (s *Server) HandleKagiFastGPT(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(result)
 }
 
+// HandleBuildNoteAgent handles research agent requests with Kagi + Kimi
+func (s *Server) HandleBuildNoteAgent(w http.ResponseWriter, r *http.Request) {
+	if s.KagiAPIKey == "" {
+		http.Error(w, "Kagi API key not configured", http.StatusServiceUnavailable)
+		return
+	}
+
+	var req struct {
+		Action   string `json:"action"`   // "research", "refine", "expand"
+		Query    string `json:"query"`    // user's question/instruction
+		Document string `json:"document"` // current document content
+		Sources  []struct {
+			Title string `json:"title"`
+			URL   string `json:"url"`
+		} `json:"sources"` // accumulated sources
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	// Set up SSE streaming
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Connection", "keep-alive")
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		http.Error(w, "Streaming not supported", http.StatusInternalServerError)
+		return
+	}
+
+	sendEvent := func(event, data string) {
+		fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event, data)
+		flusher.Flush()
+	}
+
+	sendJSON := func(event string, v interface{}) {
+		data, _ := json.Marshal(v)
+		sendEvent(event, string(data))
+	}
+
+	// Step 1: Research with Kagi FastGPT
+	sendEvent("status", "Researching with Kagi...")
+
+	apiURL := "https://kagi.com/api/v0/fastgpt"
+	reqBody, _ := json.Marshal(map[string]string{"query": req.Query})
+	httpReq, _ := http.NewRequest("POST", apiURL, bytes.NewReader(reqBody))
+	httpReq.Header.Set("Authorization", "Bot "+s.KagiAPIKey)
+	httpReq.Header.Set("Content-Type", "application/json")
+
+	client := &http.Client{Timeout: 60 * time.Second}
+	resp, err := client.Do(httpReq)
+	if err != nil {
+		sendEvent("error", "Kagi API failed: "+err.Error())
+		return
+	}
+	defer resp.Body.Close()
+
+	body, _ := io.ReadAll(resp.Body)
+	var kagiResp struct {
+		Data struct {
+			Output     string `json:"output"`
+			References []struct {
+				Title   string `json:"title"`
+				URL     string `json:"url"`
+				Snippet string `json:"snippet"`
+			} `json:"references"`
+		} `json:"data"`
+		Error []struct {
+			Msg string `json:"msg"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal(body, &kagiResp); err != nil {
+		sendEvent("error", "Failed to parse Kagi response")
+		return
+	}
+	if len(kagiResp.Error) > 0 {
+		sendEvent("error", kagiResp.Error[0].Msg)
+		return
+	}
+
+	// Send Kagi results
+	sendJSON("kagi", map[string]interface{}{
+		"output":     kagiResp.Data.Output,
+		"references": kagiResp.Data.References,
+	})
+
+	// Step 2: Synthesize with Kimi 2.5
+	sendEvent("status", "Synthesizing with Kimi...")
+
+	// Build prompt for Kimi
+	var prompt strings.Builder
+	prompt.WriteString("You are a research assistant helping build a comprehensive note about a topic.\n\n")
+
+	if req.Document != "" {
+		prompt.WriteString("Here is the current document:\n```\n")
+		prompt.WriteString(req.Document)
+		prompt.WriteString("\n```\n\n")
+	}
+
+	prompt.WriteString("The user asked: ")
+	prompt.WriteString(req.Query)
+	prompt.WriteString("\n\nHere is new research from Kagi:\n")
+	prompt.WriteString(kagiResp.Data.Output)
+	prompt.WriteString("\n\nSources:\n")
+	for _, ref := range kagiResp.Data.References {
+		fmt.Fprintf(&prompt, "- %s: %s\n", ref.Title, ref.URL)
+	}
+
+	if req.Document != "" {
+		prompt.WriteString("\nPlease update the document by integrating this new information. ")
+		prompt.WriteString("Maintain the existing structure where appropriate, add new sections if needed. ")
+	} else {
+		prompt.WriteString("\nPlease create a well-structured document about this topic. ")
+	}
+	prompt.WriteString("Use org-mode format with * headings. Include inline citations like [1] and list sources at the end.")
+
+	// Call Kimi via OpenRouter
+	document, err := BuildNoteWithKimi(prompt.String())
+	if err != nil {
+		sendEvent("error", "Kimi synthesis failed: "+err.Error())
+		return
+	}
+
+	// Send final document
+	sendJSON("document", map[string]interface{}{
+		"content":    document,
+		"references": kagiResp.Data.References,
+	})
+
+	sendEvent("done", "")
+}
+
 // HandleResearchPage serves the research agent page
 func (s *Server) HandleResearchPage(w http.ResponseWriter, r *http.Request) {
 	tmpl, err := template.ParseFiles(filepath.Join(s.TemplatesDir, "research.html"))
@@ -2540,6 +2673,7 @@ func (s *Server) Serve(addr string, publishedDir string) error {
 	mux.HandleFunc("POST /api/suggest-title-tags", s.HandleSuggestTitleTags)
 	mux.HandleFunc("GET /research", s.HandleResearchPage)
 	mux.HandleFunc("GET /build-note", s.HandleBuildNotePage)
+	mux.HandleFunc("POST /api/build-note/agent", s.HandleBuildNoteAgent)
 	mux.HandleFunc("POST /api/kagi-fastgpt", s.HandleKagiFastGPT)
 	mux.HandleFunc("POST /api/research", s.HandleResearchAPI)
 	mux.HandleFunc("GET /voice", s.HandleVoicePage)
