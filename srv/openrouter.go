@@ -149,24 +149,44 @@ func convertToMp3(audioData []byte) ([]byte, error) {
 	return os.ReadFile(outFile.Name())
 }
 
-// Summarize cleans up and structures text using Kimi
+// Summarize cleans up and structures text using GLM-5
 func Summarize(text string) (string, error) {
 	apiKey := loadOpenRouterAPIKey()
 	if apiKey == "" {
 		return "", fmt.Errorf("OPENROUTER_API_KEY not set")
 	}
 
-	prompt := `Clean up and improve this text. Remove filler words (um, uh, like), fix grammar, and structure it nicely as paragraphs or bullet points as appropriate. Keep the original meaning and tone. Return only the cleaned text, no commentary.
+	systemPrompt := `You are a note-taking assistant. Clean up and structure the input text into org-mode format.
 
-Text to clean:
+Style guidelines:
+- Use lowercase for headings (e.g., "* description" not "* Description")
+- Use simple unordered lists with hyphens for bullet points
+- Keep prose casual and conversational, like personal notes
+- Preserve the original meaning and tone
+- Remove filler words (um, uh, like) and fix grammar
+- Use short, direct sentences
+- Don't add commentary or meta-text, just output the cleaned content
+- Don't wrap in code blocks, output raw org-mode text
+
+Example output style:
+* description
+- went to the coffee shop near the station
+- they had a really good flat white
+- the atmosphere was relaxed, good for working
+
+We stayed for about two hours and got some work done. The wifi was fast enough for video calls.`
+
+	userPrompt := `Clean up this text into org-mode format:
+
 ` + text
 
 	messages := []OpenRouterMessage{
-		{Role: "user", Content: prompt},
+		{Role: "system", Content: systemPrompt},
+		{Role: "user", Content: userPrompt},
 	}
 
 	req := OpenRouterRequest{
-		Model:    "deepseek/deepseek-v3.2",
+		Model:    "z-ai/glm-5",
 		Messages: messages,
 	}
 
