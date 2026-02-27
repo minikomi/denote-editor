@@ -312,7 +312,7 @@ func BuildNoteWithLLM(prompt string) (string, error) {
 	}
 
 	req := OpenRouterRequest{
-		Model:    "anthropic/claude-sonnet-4",
+		Model:    "google/gemini-3-flash-preview",
 		Messages: messages,
 	}
 
