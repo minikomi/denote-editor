@@ -2352,6 +2352,59 @@ func (s *Server) HandleSuggestTitleTags(w http.ResponseWriter, r *http.Request) 
 }
 
 // Serve starts the HTTP server
+// HandleResearchPage serves the research agent page
+func (s *Server) HandleResearchPage(w http.ResponseWriter, r *http.Request) {
+	tmpl, err := template.ParseFiles(filepath.Join(s.TemplatesDir, "research.html"))
+	if err != nil {
+		http.Error(w, err.Error(), 500)
+		return
+	}
+	tmpl.Execute(w, nil)
+}
+
+// HandleResearchAPI handles the research agent API with streaming
+func (s *Server) HandleResearchAPI(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Messages []struct {
+			Role    string `json:"role"`
+			Content string `json:"content"`
+		} `json:"messages"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, err.Error(), 400)
+		return
+	}
+
+	// Set up SSE
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Connection", "keep-alive")
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		http.Error(w, "streaming not supported", 500)
+		return
+	}
+
+	sendEvent := func(data interface{}) {
+		jsonData, _ := json.Marshal(data)
+		fmt.Fprintf(w, "data: %s\n\n", jsonData)
+		flusher.Flush()
+	}
+
+	// Run the research agent
+	agent := &ResearchAgent{
+		server:    s,
+		sendEvent: sendEvent,
+	}
+
+	if err := agent.Run(req.Messages); err != nil {
+		sendEvent(map[string]string{"type": "error", "message": err.Error()})
+	}
+
+	fmt.Fprintf(w, "data: [DONE]\n\n")
+	flusher.Flush()
+}
+
 // noCacheHandler wraps a handler to add no-cache headers for development
 func noCacheHandler(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -2396,6 +2449,8 @@ func (s *Server) Serve(addr string, publishedDir string) error {
 	mux.HandleFunc("POST /api/transcribe", s.HandleTranscribe)
 	mux.HandleFunc("POST /api/summarize", s.HandleSummarize)
 	mux.HandleFunc("POST /api/suggest-title-tags", s.HandleSuggestTitleTags)
+	mux.HandleFunc("GET /research", s.HandleResearchPage)
+	mux.HandleFunc("POST /api/research", s.HandleResearchAPI)
 	mux.HandleFunc("GET /voice", s.HandleVoicePage)
 	mux.HandleFunc("POST /api/debug-log", s.HandleDebugLog)
 	mux.Handle("/static/", http.StripPrefix("/static/", noCacheHandler(http.FileServer(http.Dir(s.StaticDir)))))

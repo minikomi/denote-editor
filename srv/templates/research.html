@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Research - Denote</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/icon-32.png">
+    <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#f5f3e8">
+    <link rel="stylesheet" href="/static/css/research.css?v=1">
+</head>
+<body>
+    <div class="research-container">
+        <header class="research-header">
+            <a href="/" class="back-btn">←</a>
+            <h1>Research</h1>
+            <button id="clear-btn" class="clear-btn" title="Clear conversation">⟳</button>
+        </header>
+        
+        <main class="research-main">
+            <div id="messages" class="messages">
+                <div class="message assistant">
+                    <div class="message-content">
+                        <p>I can search through your notes to answer questions. What would you like to know?</p>
+                    </div>
+                </div>
+            </div>
+        </main>
+        
+        <footer class="research-footer">
+            <form id="input-form" class="input-form">
+                <textarea id="input" placeholder="Ask about your notes..." rows="1"></textarea>
+                <button type="submit" id="send-btn">↑</button>
+            </form>
+        </footer>
+    </div>
+    
+    <script src="/static/js/research.js?v=1"></script>
+</body>
+</html>
