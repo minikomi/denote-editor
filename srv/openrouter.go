@@ -149,7 +149,7 @@ func convertToMp3(audioData []byte) ([]byte, error) {
 	return os.ReadFile(outFile.Name())
 }
 
-// Summarize cleans up and structures text using GLM-5
+// Summarize cleans up and structures text using GLM-4.7 Flash
 func Summarize(text string) (string, error) {
 	apiKey := loadOpenRouterAPIKey()
 	if apiKey == "" {
@@ -186,7 +186,7 @@ We stayed for about two hours and got some work done. The wifi was fast enough f
 	}
 
 	req := OpenRouterRequest{
-		Model:    "z-ai/glm-5",
+		Model:    "z-ai/glm-4.7-flash",
 		Messages: messages,
 	}
 
