@@ -2396,7 +2396,7 @@
     
     async function showVersionPreview(version) {
         try {
-            const response = await fetch(`/api/note/${noteId}/versions/${version.id}`);
+            const response = await fetch(`/api/note/${noteId}/version/${version.timestamp}`);
             const data = await response.json();
             
             versionPreviewDate.textContent = version.date;
