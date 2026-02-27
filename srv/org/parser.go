@@ -94,7 +94,7 @@ func ParseFile(path string) (*Note, error) {
 	if matches := denoteFileRe.FindStringSubmatch(note.Filename); matches != nil {
 		note.Identifier = matches[1]
 		if matches[4] != "" {
-			note.Tags = strings.Split(matches[4], "_")
+			note.Tags = normalizeTags(strings.Split(matches[4], "_"))
 		}
 	}
 
@@ -119,7 +119,7 @@ func ParseFile(path string) (*Note, error) {
 				continue
 			}
 			if m := filetagsRe.FindStringSubmatch(line); m != nil {
-				note.Tags = strings.Split(m[1], ":")
+				note.Tags = normalizeTags(strings.Split(m[1], ":"))
 				contentLines = append(contentLines, line)
 				continue
 			}
@@ -375,6 +375,20 @@ type TodoItem struct {
 	DeadlineStr  string     `json:"deadlineStr,omitempty"` // Raw deadline string
 	Scheduled    *time.Time `json:"scheduled,omitempty"`    // SCHEDULED timestamp
 	ScheduledStr string     `json:"scheduledStr,omitempty"` // Raw scheduled string
+}
+
+// normalizeTags lowercases all tags
+func normalizeTags(tags []string) []string {
+	result := make([]string, len(tags))
+	for i, t := range tags {
+		result[i] = strings.ToLower(t)
+	}
+	return result
+}
+
+// NormalizeTags is exported for use in server.go
+func NormalizeTags(tags []string) []string {
+	return normalizeTags(tags)
 }
 
 // GetAllTags returns all unique tags from notes

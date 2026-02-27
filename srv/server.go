@@ -294,10 +294,10 @@ func (s *Server) HandleSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Parse tags
+	// Parse tags (normalize to lowercase)
 	var tags []string
 	for _, t := range strings.Split(req.Tags, ",") {
-		t = strings.TrimSpace(t)
+		t = strings.TrimSpace(strings.ToLower(t))
 		if t != "" {
 			tags = append(tags, t)
 		}
@@ -471,10 +471,10 @@ func (s *Server) HandleCreateNote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Parse tags
+	// Parse tags (normalize to lowercase)
 	var tags []string
 	for _, t := range strings.Split(req.Tags, ",") {
-		t = strings.TrimSpace(t)
+		t = strings.TrimSpace(strings.ToLower(t))
 		if t != "" {
 			tags = append(tags, t)
 		}
@@ -771,10 +771,10 @@ func (s *Server) HandleQuickCapture(w http.ResponseWriter, r *http.Request) {
 	now := time.Now()
 	identifier := now.Format("20060102T150405")
 
-	// Parse tags from request, default to refile if none
+	// Parse tags from request, default to refile if none (normalize to lowercase)
 	var tags []string
 	for _, t := range strings.Split(req.Tags, ",") {
-		t = strings.TrimSpace(t)
+		t = strings.TrimSpace(strings.ToLower(t))
 		if t != "" {
 			tags = append(tags, t)
 		}

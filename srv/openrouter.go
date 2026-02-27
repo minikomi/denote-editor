@@ -246,6 +246,11 @@ Text:
 		return "", nil, fmt.Errorf("failed to parse response: %w", err)
 	}
 
+	// Normalize tags to lowercase
+	for i, t := range result.Tags {
+		result.Tags[i] = strings.ToLower(t)
+	}
+
 	return result.Title, result.Tags, nil
 }
 
