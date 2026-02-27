@@ -21,6 +21,7 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/minikomi/denote-web/srv/org"
@@ -2471,77 +2472,18 @@ func (s *Server) HandleBuildNoteAgent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Mutex for SSE writes (needed for parallel searches)
+	var sseMu sync.Mutex
 	sendEvent := func(event, data string) {
+		sseMu.Lock()
 		fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event, data)
 		flusher.Flush()
+		sseMu.Unlock()
 	}
 
 	sendJSON := func(event string, v interface{}) {
 		data, _ := json.Marshal(v)
 		sendEvent(event, string(data))
-	}
-
-	// Collect all search results
-	var allReferences []struct {
-		Title   string `json:"title"`
-		URL     string `json:"url"`
-		Snippet string `json:"snippet"`
-	}
-	var searchResults strings.Builder
-
-	// Helper to do a Kagi search
-	doSearch := func(query string) error {
-		sendJSON("search", map[string]string{"query": query})
-
-		apiURL := "https://kagi.com/api/v0/fastgpt"
-		reqBody, _ := json.Marshal(map[string]string{"query": query})
-		httpReq, _ := http.NewRequest("POST", apiURL, bytes.NewReader(reqBody))
-		httpReq.Header.Set("Authorization", "Bot "+s.KagiAPIKey)
-		httpReq.Header.Set("Content-Type", "application/json")
-
-		client := &http.Client{Timeout: 60 * time.Second}
-		resp, err := client.Do(httpReq)
-		if err != nil {
-			return err
-		}
-		defer resp.Body.Close()
-
-		body, _ := io.ReadAll(resp.Body)
-		var kagiResp struct {
-			Data struct {
-				Output     string `json:"output"`
-				References []struct {
-					Title   string `json:"title"`
-					URL     string `json:"url"`
-					Snippet string `json:"snippet"`
-				} `json:"references"`
-			} `json:"data"`
-			Error []struct {
-				Msg string `json:"msg"`
-			} `json:"error"`
-		}
-		if err := json.Unmarshal(body, &kagiResp); err != nil {
-			return err
-		}
-		if len(kagiResp.Error) > 0 {
-			return fmt.Errorf(kagiResp.Error[0].Msg)
-		}
-
-		// Append results
-		searchResults.WriteString(fmt.Sprintf("\n=== Search: %s ===\n", query))
-		searchResults.WriteString(kagiResp.Data.Output)
-		searchResults.WriteString("\n")
-
-		// Collect references
-		for _, ref := range kagiResp.Data.References {
-			allReferences = append(allReferences, ref)
-		}
-
-		sendJSON("search_done", map[string]interface{}{
-			"query":      query,
-			"references": kagiResp.Data.References,
-		})
-		return nil
 	}
 
 	// Step 1: Ask LLM what to search for
@@ -2581,6 +2523,9 @@ Output:`,
 		return
 	}
 
+	// Send the planning result to UI
+	sendJSON("plan", map[string]string{"content": searches})
+
 	// Parse search queries
 	queries := []string{}
 	for _, line := range strings.Split(searches, "\n") {
@@ -2598,18 +2543,118 @@ Output:`,
 		}
 	}
 
-	// Step 2: Do the searches
+	// Collect all search results (protected by mutex for parallel access)
+	type searchResult struct {
+		Query      string
+		Output     string
+		References []struct {
+			Title   string `json:"title"`
+			URL     string `json:"url"`
+			Snippet string `json:"snippet"`
+		}
+	}
+	var resultsMu sync.Mutex
+	var searchResultsList []searchResult
+	var allReferences []struct {
+		Title   string `json:"title"`
+		URL     string `json:"url"`
+		Snippet string `json:"snippet"`
+	}
+
+	// Step 2: Do the searches in parallel
 	if len(queries) > 0 {
+		// Notify UI that searches are starting
 		for _, q := range queries {
-			if err := doSearch(q); err != nil {
+			sendJSON("search", map[string]string{"query": q})
+		}
+
+		var wg sync.WaitGroup
+		errorsCh := make(chan error, len(queries))
+
+		for _, query := range queries {
+			wg.Add(1)
+			go func(q string) {
+				defer wg.Done()
+
+				apiURL := "https://kagi.com/api/v0/fastgpt"
+				reqBody, _ := json.Marshal(map[string]string{"query": q})
+				httpReq, _ := http.NewRequest("POST", apiURL, bytes.NewReader(reqBody))
+				httpReq.Header.Set("Authorization", "Bot "+s.KagiAPIKey)
+				httpReq.Header.Set("Content-Type", "application/json")
+
+				client := &http.Client{Timeout: 60 * time.Second}
+				resp, err := client.Do(httpReq)
+				if err != nil {
+					errorsCh <- fmt.Errorf("search '%s': %w", q, err)
+					return
+				}
+				defer resp.Body.Close()
+
+				body, _ := io.ReadAll(resp.Body)
+				var kagiResp struct {
+					Data struct {
+						Output     string `json:"output"`
+						References []struct {
+							Title   string `json:"title"`
+							URL     string `json:"url"`
+							Snippet string `json:"snippet"`
+						} `json:"references"`
+					} `json:"data"`
+					Error []struct {
+						Msg string `json:"msg"`
+					} `json:"error"`
+				}
+				if err := json.Unmarshal(body, &kagiResp); err != nil {
+					errorsCh <- fmt.Errorf("search '%s' parse: %w", q, err)
+					return
+				}
+				if len(kagiResp.Error) > 0 {
+					errorsCh <- fmt.Errorf("search '%s': %s", q, kagiResp.Error[0].Msg)
+					return
+				}
+
+				// Store result
+				resultsMu.Lock()
+				searchResultsList = append(searchResultsList, searchResult{
+					Query:      q,
+					Output:     kagiResp.Data.Output,
+					References: kagiResp.Data.References,
+				})
+				for _, ref := range kagiResp.Data.References {
+					allReferences = append(allReferences, ref)
+				}
+				resultsMu.Unlock()
+
+				// Notify UI
+				sendJSON("search_done", map[string]interface{}{
+					"query":      q,
+					"references": kagiResp.Data.References,
+				})
+			}(query)
+		}
+
+		wg.Wait()
+		close(errorsCh)
+
+		// Check for errors
+		for err := range errorsCh {
+			if err != nil {
 				sendEvent("error", "Search failed: "+err.Error())
 				return
 			}
 		}
 	}
 
+	// Build search results text
+	var searchResults strings.Builder
+	for _, sr := range searchResultsList {
+		searchResults.WriteString(fmt.Sprintf("\n=== Search: %s ===\n", sr.Query))
+		searchResults.WriteString(sr.Output)
+		searchResults.WriteString("\n")
+	}
+
 	// Step 3: Synthesize with full context
-	sendEvent("thinking", "Updating document...")
+	sendEvent("thinking", "Synthesizing document...")
 
 	var synthesizePrompt strings.Builder
 	synthesizePrompt.WriteString("You are a research assistant building a comprehensive document.\n\n")
@@ -2640,14 +2685,32 @@ Output:`,
 
 	synthesizePrompt.WriteString(`=== INSTRUCTIONS ===
 Update the document based on the user's request and any new research.
-Output the COMPLETE updated document in org-mode format:
-- * for h1, ** for h2, *** for h3
-- *bold* for emphasis
-- - for bullet lists  
-- [1] [2] for citations
-- End with * Sources section
 
-Output ONLY the document, no commentary.`)
+IMPORTANT: Output in org-mode format (NOT markdown). Use:
+- * Title (one asterisk for h1)
+- ** Section (two asterisks for h2)  
+- *** Subsection (three asterisks for h3)
+- *bold text* for emphasis
+- /italic text/ for italics
+- - item for bullet lists
+- [1] [2] for inline citations
+
+Example format:
+* Main Title
+Introduction paragraph with *bold* and /italic/ text [1].
+
+** First Section
+Content here [2].
+
+*** Subsection
+- Bullet point one
+- Bullet point two
+
+* Sources
+[1] Source description
+[2] Source description
+
+Output ONLY the document, no commentary or markdown.`)
 
 	document, err := BuildNoteWithLLM(synthesizePrompt.String())
 	if err != nil {

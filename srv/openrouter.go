@@ -300,7 +300,7 @@ func callOpenRouter(apiKey string, req OpenRouterRequest) (string, error) {
 	return orResp.Choices[0].Message.Content, nil
 }
 
-// BuildNoteWithLLM uses GLM-4.7 Flash for fast research synthesis
+// BuildNoteWithLLM uses GLM-5 with minimal reasoning for fast research synthesis
 func BuildNoteWithLLM(prompt string) (string, error) {
 	apiKey := loadOpenRouterAPIKey()
 	if apiKey == "" {
@@ -314,6 +314,9 @@ func BuildNoteWithLLM(prompt string) (string, error) {
 	req := OpenRouterRequest{
 		Model:    "z-ai/glm-5",
 		Messages: messages,
+		Reasoning: &ReasoningConfig{
+			Effort: "none",
+		},
 	}
 
 	return callOpenRouter(apiKey, req)

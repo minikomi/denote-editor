@@ -146,28 +146,46 @@
         }
     }
     
-    let currentSearchStepId = null;
     let thinkingStepId = null;
+    let searchSteps = {};  // Map query -> stepId for parallel searches
     
     function handleEvent(event, data) {
         switch (event) {
             case 'thinking':
                 thinkingStepId = addStep('thinking', 'Thinking', data);
                 break;
+            
+            case 'plan':
+                // Show what the LLM decided to do
+                const planData = JSON.parse(data);
+                if (thinkingStepId) {
+                    const planContent = planData.content.trim();
+                    if (planContent.startsWith('NO_SEARCH')) {
+                        updateStep(thinkingStepId, { type: 'done', detail: 'Editing existing content' });
+                    } else {
+                        // Show the planned queries
+                        const queries = planContent.split('\n').filter(q => q.trim());
+                        updateStep(thinkingStepId, { 
+                            type: 'done', 
+                            detail: `Planning: ${queries.length} search${queries.length > 1 ? 'es' : ''}` 
+                        });
+                    }
+                }
+                thinkingStepId = null;
+                break;
                 
             case 'search':
+                // All searches start at once (parallel)
                 const searchData = JSON.parse(data);
-                if (thinkingStepId) {
-                    updateStep(thinkingStepId, { type: 'done', detail: 'Planning complete' });
-                    thinkingStepId = null;
-                }
-                currentSearchStepId = addStep('searching', 'Searching', searchData.query);
+                const stepId = addStep('searching', 'Searching', searchData.query);
+                searchSteps[searchData.query] = stepId;
                 break;
                 
             case 'search_done':
                 const searchResult = JSON.parse(data);
-                if (currentSearchStepId) {
-                    updateStep(currentSearchStepId, {
+                const resultStepId = searchSteps[searchResult.query];
+                if (resultStepId) {
+                    updateStep(resultStepId, {
                         type: 'done',
                         detail: `Found ${searchResult.references?.length || 0} sources`,
                         sources: searchResult.references || []
@@ -203,6 +221,8 @@
                     }
                 }
                 renderSources();
+                // Clear search steps for next round
+                searchSteps = {};
                 break;
                 
             case 'error':
@@ -312,7 +332,7 @@
         const saveStep = addStep('thinking', 'Saving note...', title);
 
         try {
-            const response = await fetch('/api/capture', {
+            const response = await fetch('/quick-capture', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
