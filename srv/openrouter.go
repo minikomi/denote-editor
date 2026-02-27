@@ -312,11 +312,8 @@ func BuildNoteWithLLM(prompt string) (string, error) {
 	}
 
 	req := OpenRouterRequest{
-		Model:    "z-ai/glm-5",
+		Model:    "anthropic/claude-sonnet-4",
 		Messages: messages,
-		Reasoning: &ReasoningConfig{
-			Effort: "none",
-		},
 	}
 
 	return callOpenRouter(apiKey, req)

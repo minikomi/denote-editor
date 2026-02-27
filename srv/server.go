@@ -854,6 +854,48 @@ func (s *Server) HandleAPITags(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(tags)
 }
 
+// HandleAPINotes returns all notes (for build-note modal)
+func (s *Server) HandleAPINotes(w http.ResponseWriter, r *http.Request) {
+	type noteInfo struct {
+		ID    string   `json:"id"`
+		Title string   `json:"title"`
+		Tags  []string `json:"tags"`
+	}
+	notes := make([]noteInfo, 0, len(s.notes))
+	for _, n := range s.notes {
+		notes = append(notes, noteInfo{
+			ID:    n.Identifier,
+			Title: n.Title,
+			Tags:  n.Tags,
+		})
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(notes)
+}
+
+// HandleAPIGetNote returns a single note's content
+func (s *Server) HandleAPIGetNote(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	var note *org.Note
+	for _, n := range s.notes {
+		if n.Identifier == id {
+			note = n
+			break
+		}
+	}
+	if note == nil {
+		http.Error(w, "Note not found", http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"id":    note.Identifier,
+		"title": note.Title,
+		"tags":  note.Tags,
+		"body":  note.BodyOnly,
+	})
+}
+
 // TodoGroup represents todos grouped by note
 type TodoGroup struct {
 	NoteID    string
@@ -2487,41 +2529,30 @@ func (s *Server) HandleBuildNoteAgent(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Step 1: Ask LLM what to search for
-	sendEvent("thinking", "Planning research...")
+	sendJSON("status", map[string]string{"message": "Planning research..."})
 
-	planPrompt := fmt.Sprintf(`You are a research assistant. The user wants to build a note about a topic.
+	planPrompt := fmt.Sprintf(`Generate 1-3 web search queries for: "%s"
 
-Current document:
-%s
-
-User's request: %s
-
-Based on the user's request, do we need NEW web research?
-
-If the request is about:
-- Formatting, reorganizing, or restructuring the document
-- Making text more/less detailed from existing content
-- Fixing typos or style
-- Changing how sources are listed
-
-Then output ONLY: NO_SEARCH_NEEDED
-
-If the request asks for NEW information not in the document, output 1-3 search queries, one per line.
-
-Output:`,
-		func() string {
-			if req.Document == "" {
-				return "(empty - starting fresh)"
-			}
-			return req.Document
-		}(),
+Output only the search queries, one per line:`,
 		req.Message)
+
+	// If there's already a document, check if we need search or just editing
+	if req.Document != "" {
+		planPrompt = fmt.Sprintf(`Document exists. User says: "%s"
+
+Is this an edit (reformat/shorten/fix) or need new info?
+For edits output: NO_SEARCH_NEEDED
+For new info output 1-3 search queries, one per line:`,
+			req.Message)
+	}
 
 	searches, err := BuildNoteWithLLM(planPrompt)
 	if err != nil {
-		sendEvent("error", "Planning failed: "+err.Error())
+		sendJSON("error", map[string]string{"message": "Planning failed: " + err.Error()})
 		return
 	}
+
+	slog.Info("Build Note planning result", "searches", searches)
 
 	// Send the planning result to UI
 	sendJSON("plan", map[string]string{"content": searches})
@@ -2639,7 +2670,7 @@ Output:`,
 		// Check for errors
 		for err := range errorsCh {
 			if err != nil {
-				sendEvent("error", "Search failed: "+err.Error())
+				sendJSON("error", map[string]string{"message": "Search failed: " + err.Error()})
 				return
 			}
 		}
@@ -2654,7 +2685,7 @@ Output:`,
 	}
 
 	// Step 3: Synthesize with full context
-	sendEvent("thinking", "Synthesizing document...")
+	sendJSON("status", map[string]string{"message": "Synthesizing document..."})
 
 	var synthesizePrompt strings.Builder
 	synthesizePrompt.WriteString("You are a research assistant building a comprehensive document.\n\n")
@@ -2683,25 +2714,49 @@ Output:`,
 		synthesizePrompt.WriteString("\n")
 	}
 
-	synthesizePrompt.WriteString(`=== INSTRUCTIONS ===
-Write a concise note based on the user's request and research provided.
+	if req.Document != "" {
+		synthesizePrompt.WriteString(`=== INSTRUCTIONS ===
+Update the existing document based on the user's request.
+Keep all existing content and ADD/MODIFY as requested.
+Output the COMPLETE updated document.
+
+FORMAT (plain text org-mode):
+* Title
+** Section
+- bullet item
+[[url][text]] for links
 
 RULES:
-1. Keep it short (3-6 paragraphs). Get to the point.
-2. Use org-mode headings: lines starting with "* " for title, "** " for sections.
-3. Use "- " for bullet lists.
-4. Include links to sources using: [[https://url.com][link text]]
-5. Use ONLY real URLs from the research - never make up URLs.
-6. Do NOT use footnote citations like [1] [2].
-7. Do NOT add a References section at the end.
+- Plain text only. NO HTML tags. NO bold/italic markup.
+- Only use URLs from research provided
+- No references section
 
-Output the note directly, no other text.`)
+Output the complete updated note:`)
+	} else {
+		synthesizePrompt.WriteString(`=== INSTRUCTIONS ===
+Write a concise note about the user's topic.
+
+FORMAT (plain text org-mode):
+* Title
+** Section
+- bullet item
+[[url][text]] for links
+
+RULES:
+- Plain text only. NO HTML tags. NO bold/italic markup.
+- Brief: 3-6 paragraphs
+- Only use URLs from research provided
+- No references section
+
+Output the note:`)
+	}
+
 
 
 
 	document, err := BuildNoteWithLLM(synthesizePrompt.String())
 	if err != nil {
-		sendEvent("error", "Synthesis failed: "+err.Error())
+		sendJSON("error", map[string]string{"message": "Synthesis failed: " + err.Error()})
 		return
 	}
 
@@ -2711,7 +2766,7 @@ Output the note directly, no other text.`)
 		"references": allReferences,
 	})
 
-	sendEvent("done", "")
+	sendJSON("done", map[string]string{})
 }
 
 // HandleResearchPage serves the research agent page
@@ -2801,6 +2856,8 @@ func (s *Server) Serve(addr string, publishedDir string) error {
 	mux.HandleFunc("POST /reload", s.HandleReload)
 	mux.HandleFunc("POST /api/publish", s.HandlePublish)
 	mux.HandleFunc("GET /api/search", s.HandleAPISearch)
+	mux.HandleFunc("GET /api/notes", s.HandleAPINotes)
+	mux.HandleFunc("GET /api/note/{id}", s.HandleAPIGetNote)
 	mux.HandleFunc("GET /api/tags", s.HandleAPITags)
 	mux.HandleFunc("GET /api/todos", s.HandleAPITodos)
 	mux.HandleFunc("POST /api/note/{id}/toggle-todo", s.HandleToggleTodo)

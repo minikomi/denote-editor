@@ -1,124 +1,149 @@
-// Build Note - LLM-driven research to build a document
 (function() {
-    const topicForm = document.getElementById('topic-form');
-    const topicInput = document.getElementById('topic-input');
-    const startBtn = document.getElementById('start-btn');
-    const workspace = document.getElementById('workspace');
-    const stepsEl = document.getElementById('steps');
-    const documentEl = document.getElementById('document');
-    const sourcesContainer = document.getElementById('sources-container');
-    const sourcesEl = document.getElementById('sources');
-    const refineForm = document.getElementById('refine-form');
-    const refineInput = document.getElementById('refine-input');
-    const refineBtn = document.getElementById('refine-btn');
-    const saveBtn = document.getElementById('save-btn');
+    'use strict';
 
+    // State
     let currentDocument = '';
     let currentSources = [];
-    let currentTopic = '';
-    let stepCounter = 0;
+    let allNotes = [];
+    let loading = false;
 
-    // Start research
-    topicForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const topic = topicInput.value.trim();
-        if (!topic) return;
+    // Elements
+    const chat = document.getElementById('chat');
+    const chatForm = document.getElementById('chat-form');
+    const chatInput = document.getElementById('chat-input');
+    const sendBtn = document.getElementById('send-btn');
+    const saveBtn = document.getElementById('save-btn');
+    const loadBtn = document.getElementById('load-btn');
+    const docPanel = document.getElementById('doc-panel');
+    const docToggle = document.getElementById('doc-toggle');
+    const docContent = document.getElementById('doc-content');
+    const sourcesPanel = document.getElementById('sources-panel');
+    const sourcesEl = document.getElementById('sources');
+    const noteModal = document.getElementById('note-modal');
+    const noteSearch = document.getElementById('note-search');
+    const noteList = document.getElementById('note-list');
+    const modalClose = document.getElementById('modal-close');
 
-        currentTopic = topic;
-        currentDocument = '';
-        currentSources = [];
-        stepCounter = 0;
-        
-        workspace.classList.remove('hidden');
-        stepsEl.innerHTML = '';
-        documentEl.innerHTML = '';
-        sourcesEl.innerHTML = '';
-        sourcesContainer.classList.add('hidden');
-        setLoading(true);
+    // Initialize
+    init();
 
-        await doResearch(topic);
-    });
+    function init() {
+        chatForm.addEventListener('submit', handleSubmit);
+        saveBtn.addEventListener('click', handleSave);
+        loadBtn.addEventListener('click', openNoteModal);
+        docToggle.addEventListener('click', toggleDoc);
+        modalClose.addEventListener('click', closeNoteModal);
+        noteSearch.addEventListener('input', filterNotes);
+        noteModal.addEventListener('click', (e) => {
+            if (e.target === noteModal) closeNoteModal();
+        });
 
-    // Refine/expand document
-    refineForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const instruction = refineInput.value.trim();
-        if (!instruction) return;
+        // Load notes list for modal
+        fetchNotes();
+    }
 
-        refineInput.value = '';
-        setLoading(true);
+    async function fetchNotes() {
+        try {
+            const res = await fetch('/api/notes');
+            allNotes = await res.json();
+        } catch (e) {
+            console.error('Failed to fetch notes:', e);
+        }
+    }
 
-        await doResearch(instruction);
-    });
+    function openNoteModal() {
+        noteModal.classList.remove('hidden');
+        noteSearch.value = '';
+        renderNoteList(allNotes.slice(0, 50));
+        noteSearch.focus();
+    }
 
-    function addStep(type, title, detail = '') {
-        stepCounter++;
-        const stepId = 'step-' + stepCounter;
-        const iconHTML = type === 'searching' 
-            ? '<div class="spinner"></div>'
-            : type === 'thinking'
-            ? '<div class="spinner"></div>'
-            : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>';
-        
-        const stepHTML = `
-            <div class="step" id="${stepId}">
-                <div class="step-icon ${type}">${iconHTML}</div>
-                <div class="step-content">
-                    <div class="step-title">${title}</div>
-                    <div class="step-detail">${detail}</div>
-                    <div class="step-sources"></div>
+    function closeNoteModal() {
+        noteModal.classList.add('hidden');
+    }
+
+    function filterNotes() {
+        const q = noteSearch.value.toLowerCase();
+        const filtered = allNotes.filter(n => 
+            n.title.toLowerCase().includes(q) ||
+            (n.tags && n.tags.some(t => t.toLowerCase().includes(q)))
+        ).slice(0, 50);
+        renderNoteList(filtered);
+    }
+
+    function renderNoteList(notes) {
+        noteList.innerHTML = notes.map(n => `
+            <div class="note-item" data-id="${n.id}">
+                <div class="note-title">${escapeHtml(n.title)}</div>
+                <div class="note-tags">
+                    ${(n.tags || []).map(t => `<span class="note-tag">${escapeHtml(t)}</span>`).join('')}
                 </div>
             </div>
-        `;
-        stepsEl.insertAdjacentHTML('beforeend', stepHTML);
-        return stepId;
+        `).join('');
+
+        // Add click handlers
+        noteList.querySelectorAll('.note-item').forEach(el => {
+            el.addEventListener('click', () => loadNote(el.dataset.id));
+        });
     }
 
-    function updateStep(stepId, updates) {
-        const step = document.getElementById(stepId);
-        if (!step) return;
-        
-        if (updates.type) {
-            const icon = step.querySelector('.step-icon');
-            icon.className = 'step-icon ' + updates.type;
-            if (updates.type === 'done') {
-                icon.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>';
-            }
-        }
-        if (updates.detail !== undefined) {
-            step.querySelector('.step-detail').textContent = updates.detail;
-        }
-        if (updates.sources) {
-            const sourcesDiv = step.querySelector('.step-sources');
-            sourcesDiv.innerHTML = updates.sources.map(s => 
-                `<a href="${s.url}" target="_blank" class="step-source" title="${s.title}">${s.title || new URL(s.url).hostname}</a>`
-            ).join('');
-        }
-    }
+    async function loadNote(id) {
+        closeNoteModal();
+        setLoading(true);
 
-    async function doResearch(message) {
-        let currentSearchStep = null;
-        let thinkingStep = null;
-        
         try {
-            const response = await fetch('/api/build-note/agent', {
+            const res = await fetch(`/api/note/${id}`);
+            if (!res.ok) throw new Error('Failed to load note');
+            const data = await res.json();
+
+            // Set as current document
+            currentDocument = data.body || '';
+            currentSources = [];
+
+            // Add system message
+            addMessage('system', `Loaded: ${data.title}`);
+
+            // Show document
+            renderDocument(currentDocument);
+            docPanel.classList.remove('hidden');
+            sourcesPanel.classList.add('hidden');
+
+            updateUI();
+        } catch (e) {
+            addMessage('system', 'Failed to load note: ' + e.message);
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    async function handleSubmit(e) {
+        e.preventDefault();
+        const query = chatInput.value.trim();
+        if (!query || loading) return;
+
+        // Add user message
+        addMessage('user', query);
+        chatInput.value = '';
+        setLoading(true);
+
+        // Create status message that we'll update
+        const statusEl = addMessage('status', '<span class="spinner"></span>Thinking...');
+        let searchChips = null;
+
+        try {
+            const res = await fetch('/api/build-note/agent', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    message: message,
-                    document: currentDocument,
-                    sources: currentSources
+                    message: query,
+                    document: currentDocument
                 })
             });
 
-            if (!response.ok) {
-                throw new Error(await response.text());
-            }
-
-            // Handle SSE stream
-            const reader = response.body.getReader();
+            const reader = res.body.getReader();
             const decoder = new TextDecoder();
             let buffer = '';
+            let currentEvent = 'message';
 
             while (true) {
                 const { done, value } = await reader.read();
@@ -128,236 +153,233 @@
                 const lines = buffer.split('\n');
                 buffer = lines.pop();
 
-                let currentEvent = '';
                 for (const line of lines) {
                     if (line.startsWith('event: ')) {
-                        currentEvent = line.slice(7);
+                        currentEvent = line.slice(7).trim();
                     } else if (line.startsWith('data: ')) {
-                        const data = line.slice(6);
-                        handleEvent(currentEvent, data);
+                        try {
+                            const data = JSON.parse(line.slice(6));
+                            data.type = currentEvent;
+                            handleEvent(data, statusEl);
+                        } catch (e) {
+                            console.warn('Failed to parse SSE:', line);
+                        }
+                        currentEvent = 'message';
                     }
                 }
             }
-        } catch (err) {
-            addStep('done', 'Error', err.message);
-            console.error(err);
+        } catch (e) {
+            statusEl.innerHTML = 'Error: ' + e.message;
+            statusEl.classList.remove('status');
+            statusEl.classList.add('system');
         } finally {
             setLoading(false);
         }
     }
-    
-    let thinkingStepId = null;
-    let searchSteps = {};  // Map query -> stepId for parallel searches
-    
-    function handleEvent(event, data) {
-        switch (event) {
-            case 'thinking':
-                thinkingStepId = addStep('thinking', 'Thinking', data);
+
+    function handleEvent(data, statusEl) {
+        switch (data.type) {
+            case 'status':
+                statusEl.innerHTML = `<span class="spinner"></span>${escapeHtml(data.message)}`;
                 break;
-            
+
             case 'plan':
-                // Show what the LLM decided to do
-                const planData = JSON.parse(data);
-                if (thinkingStepId) {
-                    const planContent = planData.content.trim();
-                    if (planContent.startsWith('NO_SEARCH')) {
-                        updateStep(thinkingStepId, { type: 'done', detail: 'Editing existing content' });
-                    } else {
-                        // Show the planned queries
-                        const queries = planContent.split('\n').filter(q => q.trim());
-                        updateStep(thinkingStepId, { 
-                            type: 'done', 
-                            detail: `Planning: ${queries.length} search${queries.length > 1 ? 'es' : ''}` 
-                        });
-                    }
-                }
-                thinkingStepId = null;
+                statusEl.innerHTML = `<span class="spinner"></span>${escapeHtml(data.content)}`;
                 break;
-                
+
             case 'search':
-                // All searches start at once (parallel)
-                const searchData = JSON.parse(data);
-                const stepId = addStep('searching', 'Searching', searchData.query);
-                searchSteps[searchData.query] = stepId;
+                // Show search queries as chips
+                if (!statusEl.querySelector('.search-chips')) {
+                    statusEl.innerHTML = 'Searching...<div class="search-chips"></div>';
+                }
+                const chips = statusEl.querySelector('.search-chips');
+                chips.innerHTML += `<span class="search-chip" data-query="${escapeHtml(data.query)}">${escapeHtml(data.query)}</span>`;
                 break;
-                
+
             case 'search_done':
-                const searchResult = JSON.parse(data);
-                const resultStepId = searchSteps[searchResult.query];
-                if (resultStepId) {
-                    updateStep(resultStepId, {
-                        type: 'done',
-                        detail: `Found ${searchResult.references?.length || 0} sources`,
-                        sources: searchResult.references || []
-                    });
-                }
-                // Add to accumulated sources
-                if (searchResult.references) {
-                    for (const ref of searchResult.references) {
-                        if (!currentSources.find(s => s.url === ref.url)) {
-                            currentSources.push({ title: ref.title, url: ref.url });
-                        }
-                    }
-                }
+                const chip = statusEl.querySelector(`.search-chip[data-query="${CSS.escape(data.query)}"]`);
+                if (chip) chip.classList.add('done');
                 break;
-                
+
+            case 'sources':
+                currentSources = data.sources || [];
+                break;
+
             case 'document':
-                const doc = JSON.parse(data);
-                currentDocument = doc.content;
-                renderDocument(doc.content);
-                
-                // Update thinking step if still active
-                if (thinkingStepId) {
-                    updateStep(thinkingStepId, { type: 'done', detail: 'Document updated' });
-                    thinkingStepId = null;
+                const doc = data.content;
+                currentDocument = doc;
+                renderDocument(doc);
+                docPanel.classList.remove('hidden');
+
+                // Update status to done
+                statusEl.innerHTML = 'Document updated';
+                statusEl.classList.remove('status');
+                statusEl.classList.add('system');
+
+                // Show sources if any
+                if (currentSources.length > 0) {
+                    renderSources(currentSources);
+                    sourcesPanel.classList.remove('hidden');
                 }
-                
-                // Merge any new references
-                if (doc.references) {
-                    for (const ref of doc.references) {
-                        if (!currentSources.find(s => s.url === ref.url)) {
-                            currentSources.push({ title: ref.title, url: ref.url });
-                        }
-                    }
-                }
-                renderSources();
-                // Clear search steps for next round
-                searchSteps = {};
+
+                updateUI();
                 break;
-                
+
             case 'error':
-                addStep('done', 'Error', data);
+                statusEl.innerHTML = 'Error: ' + escapeHtml(data.message);
+                statusEl.classList.remove('status');
+                statusEl.classList.add('system');
                 break;
-                
+
             case 'done':
-                // All done
+                // Final cleanup if needed
                 break;
         }
+
+        scrollToBottom();
+    }
+
+    function addMessage(type, content) {
+        const msg = document.createElement('div');
+        msg.className = `message ${type}`;
+        msg.innerHTML = `<div class="message-content">${type === 'user' ? escapeHtml(content) : content}</div>`;
+        chat.appendChild(msg);
+        scrollToBottom();
+        return msg.querySelector('.message-content');
+    }
+
+    function scrollToBottom() {
+        chat.scrollTop = chat.scrollHeight;
     }
 
     function renderDocument(content) {
         const lines = content.split('\n');
         let html = '';
         let inList = false;
-        
+
         for (let line of lines) {
             let match;
+
             // Org-mode headings: *, **, ***
-            if ((match = line.match(/^\*\*\*\s+(.+)$/))) {
+            if (match = line.match(/^(\*{1,3})\s+(.+)$/)) {
                 if (inList) { html += '</ul>'; inList = false; }
-                html += '<h4>' + formatInline(match[1]) + '</h4>';
-            } else if ((match = line.match(/^\*\*\s+(.+)$/))) {
-                if (inList) { html += '</ul>'; inList = false; }
-                html += '<h3>' + formatInline(match[1]) + '</h3>';
-            } else if ((match = line.match(/^\*\s+(.+)$/))) {
-                if (inList) { html += '</ul>'; inList = false; }
-                html += '<h2>' + formatInline(match[1]) + '</h2>';
+                const level = match[1].length;
+                html += `<h${level + 1}>${formatInline(match[2])}</h${level + 1}>`;
+            }
             // Markdown headings: #, ##, ###
-            } else if ((match = line.match(/^###\s+(.+)$/))) {
+            else if (match = line.match(/^(#{1,3})\s+(.+)$/)) {
                 if (inList) { html += '</ul>'; inList = false; }
-                html += '<h4>' + formatInline(match[1]) + '</h4>';
-            } else if ((match = line.match(/^##\s+(.+)$/))) {
-                if (inList) { html += '</ul>'; inList = false; }
-                html += '<h3>' + formatInline(match[1]) + '</h3>';
-            } else if ((match = line.match(/^#\s+(.+)$/))) {
-                if (inList) { html += '</ul>'; inList = false; }
-                html += '<h2>' + formatInline(match[1]) + '</h2>';
-            // Lists
-            } else if (line.match(/^[-*]\s/)) {
+                const level = match[1].length;
+                html += `<h${level + 1}>${formatInline(match[2])}</h${level + 1}>`;
+            }
+            // List items
+            else if (match = line.match(/^[-*+]\s+(.+)$/)) {
                 if (!inList) { html += '<ul>'; inList = true; }
-                html += '<li>' + formatInline(line.slice(2)) + '</li>';
-            // Horizontal rule
-            } else if (line.match(/^---+$/)) {
+                html += `<li>${formatInline(match[1])}</li>`;
+            }
+            // Numbered list
+            else if (match = line.match(/^\d+\.\s+(.+)$/)) {
+                if (!inList) { html += '<ul>'; inList = true; }
+                html += `<li>${formatInline(match[1])}</li>`;
+            }
+            // Blank line
+            else if (line.trim() === '') {
                 if (inList) { html += '</ul>'; inList = false; }
-                html += '<hr>';
-            // Empty line
-            } else if (line.trim() === '') {
-                if (inList) { html += '</ul>'; inList = false; }
+            }
             // Regular paragraph
-            } else {
+            else {
                 if (inList) { html += '</ul>'; inList = false; }
-                html += '<p>' + formatInline(line) + '</p>';
+                html += `<p>${formatInline(line)}</p>`;
             }
         }
+
         if (inList) html += '</ul>';
-        
-        documentEl.innerHTML = '<div class="doc-preview">' + html + '</div>';
+        docContent.innerHTML = `<div class="doc-preview">${html}</div>`;
     }
-    
+
     function formatInline(text) {
-        // Process links FIRST to protect URLs from bold/italic processing
-        text = text
-            .replace(/\[\[(https?:\/\/[^\]\[]+)\]\[([^\]]+)\]\]/g, '<a href="$1" target="_blank">$2</a>') // [[url][text]] (org)
-            .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '<a href="$2" target="_blank">$1</a>');     // [text](url) (markdown)
-        
-        // Then process formatting
-        return text
-            .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')  // **bold** (markdown)
-            .replace(/\*([^*]+)\*/g, '<strong>$1</strong>')       // *bold* (org)
-            .replace(/\/([^\/]+)\//g, '<em>$1</em>')              // /italic/ (org)
-            .replace(/_([^_]+)_/g, '<em>$1</em>')                 // _italic_ (markdown)
-            .replace(/=([^=]+)=/g, '<code>$1</code>')             // =code= (org)
-            .replace(/~([^~]+)~/g, '<code>$1</code>')             // ~verbatim~ (org)
-            .replace(/`([^`]+)`/g, '<code>$1</code>');            // `code` (markdown)
+        // Process org-mode links first: [[url][text]]
+        text = text.replace(/\[\[([^\]]+)\]\[([^\]]+)\]\]/g, '<a href="$1" target="_blank">$2</a>');
+        // Simple org links: [[url]]
+        text = text.replace(/\[\[([^\]]+)\]\]/g, '<a href="$1" target="_blank">$1</a>');
+        // Markdown links: [text](url)
+        text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank">$1</a>');
+        // Bold: **text** or *text*
+        text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+        text = text.replace(/\*([^*]+)\*/g, '<strong>$1</strong>');
+        // Italic: /text/ or _text_
+        text = text.replace(/\/([^\/]+)\//g, '<em>$1</em>');
+        text = text.replace(/_([^_]+)_/g, '<em>$1</em>');
+        // Code: =text= or `text`
+        text = text.replace(/=([^=]+)=/g, '<code>$1</code>');
+        text = text.replace(/`([^`]+)`/g, '<code>$1</code>');
+        return text;
     }
 
-    function renderSources() {
-        if (currentSources.length === 0) {
-            sourcesContainer.classList.add('hidden');
-            return;
+    function renderSources(sources) {
+        sourcesEl.innerHTML = sources.map(s => `
+            <div class="source-item">
+                <a href="${escapeHtml(s.url)}" target="_blank">${escapeHtml(s.title)}</a>
+                ${s.snippet ? `<div class="source-snippet">${escapeHtml(s.snippet.substring(0, 100))}...</div>` : ''}
+            </div>
+        `).join('');
+    }
+
+    function toggleDoc() {
+        docPanel.classList.toggle('collapsed');
+    }
+
+    async function handleSave() {
+        if (!currentDocument || loading) return;
+
+        // Extract title from first heading or first line
+        let title = 'Research Note';
+        const lines = currentDocument.split('\n');
+        for (const line of lines) {
+            const match = line.match(/^[*#]+\s+(.+)$/) || line.match(/^(.+)$/);
+            if (match && match[1].trim()) {
+                title = match[1].trim();
+                break;
+            }
         }
-        sourcesContainer.classList.remove('hidden');
-        sourcesEl.innerHTML = currentSources.map((s, i) => 
-            `<div class="source">
-                <span class="source-num">[${i + 1}]</span>
-                <a href="${s.url}" target="_blank">${s.title || s.url}</a>
-            </div>`
-        ).join('');
-    }
-
-    function setLoading(loading) {
-        startBtn.disabled = loading;
-        refineBtn.disabled = loading;
-        saveBtn.disabled = loading || !currentDocument;
-    }
-
-    // Save note
-    saveBtn.addEventListener('click', async () => {
-        if (!currentDocument) return;
-
-        const title = prompt('Note title:', currentTopic);
-        if (!title) return;
-
-        const tagsStr = prompt('Tags (comma-separated):', 'research') || 'research';
 
         setLoading(true);
-        const saveStep = addStep('thinking', 'Saving note...', title);
-
         try {
-            const response = await fetch('/quick-capture', {
+            const res = await fetch('/quick-capture', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     title: title,
-                    tags: tagsStr,
+                    tags: 'research',
                     body: currentDocument
                 })
             });
 
-            if (!response.ok) {
-                throw new Error(await response.text());
-            }
+            if (!res.ok) throw new Error('Save failed');
+            const data = await res.json();
 
-            const result = await response.json();
-            updateStep(saveStep, { type: 'done', detail: 'Saved!' });
-            
-            if (result.id) {
-                window.location.href = '/note/' + result.id;
-            }
-        } catch (err) {
-            updateStep(saveStep, { type: 'done', detail: 'Failed: ' + err.message });
+            addMessage('system', `Saved as: ${data.filename || title}`);
+        } catch (e) {
+            addMessage('system', 'Failed to save: ' + e.message);
         } finally {
             setLoading(false);
         }
-    });
+    }
+
+    function setLoading(state) {
+        loading = state;
+        sendBtn.disabled = state;
+        chatInput.disabled = state;
+        updateUI();
+    }
+
+    function updateUI() {
+        saveBtn.disabled = loading || !currentDocument;
+    }
+
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
 })();

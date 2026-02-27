@@ -19,34 +19,60 @@
     </header>
 
     <main>
-        <form id="topic-form" class="topic-form">
-            <input type="text" id="topic-input" placeholder="What do you want to research?" autocomplete="off">
-            <button type="submit" id="start-btn">Research</button>
-        </form>
-
-        <div id="workspace" class="workspace hidden">
-            <!-- Steps panel -->
-            <div id="steps" class="steps"></div>
-            
-            <!-- Document -->
-            <div class="document-container">
-                <div class="document-header">Document</div>
-                <div id="document" class="document"></div>
+        <!-- Chat thread -->
+        <div id="chat" class="chat">
+            <!-- Welcome message -->
+            <div class="message system">
+                <div class="message-content">
+                    Start a new research topic, or load an existing note to refine.
+                </div>
             </div>
+        </div>
 
-            <!-- Sources -->
-            <div id="sources-container" class="sources-container hidden">
+        <!-- Current document (collapsible) -->
+        <div id="doc-panel" class="doc-panel hidden">
+            <div class="doc-header" id="doc-toggle">
+                <span>Document</span>
+                <svg class="chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M6 9l6 6 6-6"/>
+                </svg>
+            </div>
+            <div id="doc-content" class="doc-content"></div>
+            <div id="sources-panel" class="sources-panel hidden">
                 <div class="sources-header">Sources</div>
                 <div id="sources" class="sources"></div>
             </div>
+        </div>
 
-            <!-- Follow-up -->
-            <form id="refine-form" class="refine-form">
-                <input type="text" id="refine-input" placeholder="Ask a follow-up or request changes..." autocomplete="off">
-                <button type="submit" id="refine-btn">Ask</button>
+        <!-- Input area -->
+        <div class="input-area">
+            <button id="load-btn" class="load-btn" title="Load existing note">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/>
+                </svg>
+            </button>
+            <form id="chat-form" class="chat-form">
+                <input type="text" id="chat-input" placeholder="Research topic or refinement..." autocomplete="off">
+                <button type="submit" id="send-btn">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/>
+                    </svg>
+                </button>
             </form>
         </div>
     </main>
+
+    <!-- Note picker modal -->
+    <div id="note-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Load Note</h2>
+                <button id="modal-close" class="modal-close">&times;</button>
+            </div>
+            <input type="text" id="note-search" placeholder="Search notes..." autocomplete="off">
+            <div id="note-list" class="note-list"></div>
+        </div>
+    </div>
 
     <script src="/static/js/build-note.js"></script>
 </body>
