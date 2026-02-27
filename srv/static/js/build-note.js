@@ -285,6 +285,12 @@
     }
     
     function formatInline(text) {
+        // Process links FIRST to protect URLs from bold/italic processing
+        text = text
+            .replace(/\[\[(https?:\/\/[^\]\[]+)\]\[([^\]]+)\]\]/g, '<a href="$1" target="_blank">$2</a>') // [[url][text]] (org)
+            .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '<a href="$2" target="_blank">$1</a>');     // [text](url) (markdown)
+        
+        // Then process formatting
         return text
             .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')  // **bold** (markdown)
             .replace(/\*([^*]+)\*/g, '<strong>$1</strong>')       // *bold* (org)
@@ -292,10 +298,7 @@
             .replace(/_([^_]+)_/g, '<em>$1</em>')                 // _italic_ (markdown)
             .replace(/=([^=]+)=/g, '<code>$1</code>')             // =code= (org)
             .replace(/~([^~]+)~/g, '<code>$1</code>')             // ~verbatim~ (org)
-            .replace(/`([^`]+)`/g, '<code>$1</code>')             // `code` (markdown)
-            .replace(/\[\[(https?:\/\/[^\]]+)\]\[([^\]]+)\]\]/g, '<a href="$1" target="_blank">$2</a>') // [[url][text]] (org)
-            .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '<a href="$2" target="_blank">$1</a>')     // [text](url) (markdown)
-            .replace(/\[(\d+)\]/g, '<sup class="citation">[$1]</sup>');  // [1] citations
+            .replace(/`([^`]+)`/g, '<code>$1</code>');            // `code` (markdown)
     }
 
     function renderSources() {
@@ -325,8 +328,7 @@
         const title = prompt('Note title:', currentTopic);
         if (!title) return;
 
-        const tagsStr = prompt('Tags (comma-separated):', 'research');
-        const tags = tagsStr ? tagsStr.split(',').map(t => t.trim()).filter(Boolean) : ['research'];
+        const tagsStr = prompt('Tags (comma-separated):', 'research') || 'research';
 
         setLoading(true);
         const saveStep = addStep('thinking', 'Saving note...', title);
@@ -337,7 +339,7 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     title: title,
-                    tags: tags,
+                    tags: tagsStr,
                     body: currentDocument
                 })
             });

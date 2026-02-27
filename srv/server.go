@@ -2684,33 +2684,20 @@ Output:`,
 	}
 
 	synthesizePrompt.WriteString(`=== INSTRUCTIONS ===
-Update the document based on the user's request and any new research.
+Write a concise note based on the user's request and research provided.
 
-IMPORTANT: Output in org-mode format (NOT markdown). Use:
-- * Title (one asterisk for h1)
-- ** Section (two asterisks for h2)  
-- *** Subsection (three asterisks for h3)
-- *bold text* for emphasis
-- /italic text/ for italics
-- - item for bullet lists
-- [1] [2] for inline citations
+RULES:
+1. Keep it short (3-6 paragraphs). Get to the point.
+2. Use org-mode headings: lines starting with "* " for title, "** " for sections.
+3. Use "- " for bullet lists.
+4. Include links to sources using: [[https://url.com][link text]]
+5. Use ONLY real URLs from the research - never make up URLs.
+6. Do NOT use footnote citations like [1] [2].
+7. Do NOT add a References section at the end.
 
-Example format:
-* Main Title
-Introduction paragraph with *bold* and /italic/ text [1].
+Output the note directly, no other text.`)
 
-** First Section
-Content here [2].
 
-*** Subsection
-- Bullet point one
-- Bullet point two
-
-* Sources
-[1] Source description
-[2] Source description
-
-Output ONLY the document, no commentary or markdown.`)
 
 	document, err := BuildNoteWithLLM(synthesizePrompt.String())
 	if err != nil {
