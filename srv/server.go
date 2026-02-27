@@ -1,6 +1,7 @@
 package srv
 
 import (
+	"bytes"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -2352,6 +2353,94 @@ func (s *Server) HandleSuggestTitleTags(w http.ResponseWriter, r *http.Request) 
 }
 
 // Serve starts the HTTP server
+// HandleBuildNotePage serves the build-note page for web research
+func (s *Server) HandleBuildNotePage(w http.ResponseWriter, r *http.Request) {
+	tmpl, err := template.ParseFiles(filepath.Join(s.TemplatesDir, "build-note.html"))
+	if err != nil {
+		http.Error(w, err.Error(), 500)
+		return
+	}
+	tmpl.Execute(w, nil)
+}
+
+// HandleKagiFastGPT calls Kagi FastGPT API for web research
+func (s *Server) HandleKagiFastGPT(w http.ResponseWriter, r *http.Request) {
+	if s.KagiAPIKey == "" {
+		http.Error(w, "Kagi API key not configured", http.StatusServiceUnavailable)
+		return
+	}
+
+	var req struct {
+		Query string `json:"query"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	if req.Query == "" {
+		http.Error(w, "missing query", http.StatusBadRequest)
+		return
+	}
+
+	// Call Kagi FastGPT API
+	apiURL := "https://kagi.com/api/v0/fastgpt"
+	reqBody, _ := json.Marshal(map[string]string{"query": req.Query})
+	httpReq, err := http.NewRequest("POST", apiURL, bytes.NewReader(reqBody))
+	if err != nil {
+		http.Error(w, "failed to create request", http.StatusInternalServerError)
+		return
+	}
+	httpReq.Header.Set("Authorization", "Bot "+s.KagiAPIKey)
+	httpReq.Header.Set("Content-Type", "application/json")
+
+	client := &http.Client{Timeout: 60 * time.Second}
+	resp, err := client.Do(httpReq)
+	if err != nil {
+		http.Error(w, "failed to call Kagi API: "+err.Error(), http.StatusBadGateway)
+		return
+	}
+	defer resp.Body.Close()
+
+	body, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != 200 {
+		http.Error(w, "Kagi API error: "+string(body), resp.StatusCode)
+		return
+	}
+
+	// Parse Kagi response
+	var kagiResp struct {
+		Data struct {
+			Output     string `json:"output"`
+			References []struct {
+				Title   string `json:"title"`
+				URL     string `json:"url"`
+				Snippet string `json:"snippet"`
+			} `json:"references"`
+		} `json:"data"`
+		Error []struct {
+			Msg string `json:"msg"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal(body, &kagiResp); err != nil {
+		http.Error(w, "failed to parse Kagi response", http.StatusInternalServerError)
+		return
+	}
+
+	if len(kagiResp.Error) > 0 {
+		http.Error(w, kagiResp.Error[0].Msg, http.StatusBadGateway)
+		return
+	}
+
+	// Return formatted response
+	result := map[string]interface{}{
+		"output":     kagiResp.Data.Output,
+		"references": kagiResp.Data.References,
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(result)
+}
+
 // HandleResearchPage serves the research agent page
 func (s *Server) HandleResearchPage(w http.ResponseWriter, r *http.Request) {
 	tmpl, err := template.ParseFiles(filepath.Join(s.TemplatesDir, "research.html"))
@@ -2450,6 +2539,8 @@ func (s *Server) Serve(addr string, publishedDir string) error {
 	mux.HandleFunc("POST /api/summarize", s.HandleSummarize)
 	mux.HandleFunc("POST /api/suggest-title-tags", s.HandleSuggestTitleTags)
 	mux.HandleFunc("GET /research", s.HandleResearchPage)
+	mux.HandleFunc("GET /build-note", s.HandleBuildNotePage)
+	mux.HandleFunc("POST /api/kagi-fastgpt", s.HandleKagiFastGPT)
 	mux.HandleFunc("POST /api/research", s.HandleResearchAPI)
 	mux.HandleFunc("GET /voice", s.HandleVoicePage)
 	mux.HandleFunc("POST /api/debug-log", s.HandleDebugLog)

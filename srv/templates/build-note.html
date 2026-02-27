@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Build Note - Denote</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/icon-32.png">
+    <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#f5f3e8">
+    <link rel="stylesheet" href="/static/css/build-note.css?v=1">
+</head>
+<body>
+    <div class="build-container">
+        <header class="build-header">
+            <a href="/" class="back-btn">←</a>
+            <h1>Build Note</h1>
+            <button id="save-btn" class="save-btn" disabled title="Save as note">💾</button>
+        </header>
+        
+        <main class="build-main">
+            <section class="topic-section">
+                <form id="topic-form" class="topic-form">
+                    <input type="text" id="topic-input" placeholder="Enter a topic to research..." autocomplete="off">
+                    <button type="submit" id="research-btn">Research</button>
+                </form>
+            </section>
+            
+            <section id="research-output" class="research-output hidden">
+                <div class="output-header">
+                    <h2 id="output-title">Research Results</h2>
+                    <button id="expand-btn" class="expand-btn" title="Expand research">+ More</button>
+                </div>
+                <div id="output-content" class="output-content"></div>
+                <div id="sources-list" class="sources-list"></div>
+            </section>
+            
+            <section id="follow-up-section" class="follow-up-section hidden">
+                <form id="follow-up-form" class="follow-up-form">
+                    <input type="text" id="follow-up-input" placeholder="Ask a follow-up question..." autocomplete="off">
+                    <button type="submit">Ask</button>
+                </form>
+            </section>
+        </main>
+    </div>
+    
+    <script src="/static/js/build-note.js?v=1"></script>
+</body>
+</html>
