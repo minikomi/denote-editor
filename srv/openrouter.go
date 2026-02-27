@@ -191,7 +191,7 @@ We stayed for about two hours and got some work done. The wifi was fast enough f
 	}
 
 	req := OpenRouterRequest{
-		Model:     "z-ai/glm-4.7-flash",
+		Model:     "z-ai/glm-5",
 		Messages:  messages,
 		Reasoning: &ReasoningConfig{Effort: "none"},
 	}
@@ -219,7 +219,7 @@ Text:
 	}
 
 	req := OpenRouterRequest{
-		Model:    "deepseek/deepseek-v3.2",
+		Model:    "z-ai/glm-5",
 		Messages: messages,
 	}
 
@@ -312,7 +312,7 @@ func BuildNoteWithLLM(prompt string) (string, error) {
 	}
 
 	req := OpenRouterRequest{
-		Model:    "google/gemini-3-flash-preview",
+		Model:    "z-ai/glm-5",
 		Messages: messages,
 	}
 

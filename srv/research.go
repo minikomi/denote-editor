@@ -178,7 +178,7 @@ type toolCall struct {
 
 func (a *ResearchAgent) callLLM(apiKey string, messages []map[string]interface{}) (*llmResponse, error) {
 	reqBody := map[string]interface{}{
-		"model":    "anthropic/claude-sonnet-4",
+		"model":    "z-ai/glm-5",
 		"messages": messages,
 		"tools":    researchTools,
 	}
