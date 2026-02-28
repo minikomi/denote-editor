@@ -313,9 +313,8 @@ func BuildNoteWithLLM(prompt string) (string, error) {
 	}
 
 	req := OpenRouterRequest{
-		Model:     "z-ai/glm-5",
-		Messages:  messages,
-		Reasoning: &ReasoningConfig{Effort: "low"},
+		Model:    "x-ai/grok-4.1-fast",
+		Messages: messages,
 	}
 
 	return callOpenRouter(apiKey, req)
