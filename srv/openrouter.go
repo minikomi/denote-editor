@@ -193,7 +193,7 @@ We stayed for about two hours and got some work done. The wifi was fast enough f
 	req := OpenRouterRequest{
 		Model:     "z-ai/glm-5",
 		Messages:  messages,
-		Reasoning: &ReasoningConfig{Effort: "none"},
+		Reasoning: &ReasoningConfig{Effort: "low"},
 	}
 
 	return callOpenRouter(apiKey, req)
