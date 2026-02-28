@@ -23,7 +23,106 @@
     let showImages = false;
     let foldedHeaders = new Set(); // Track folded header texts
     
+    // Undo/Redo stacks
+    let undoStack = [];
+    let redoStack = [];
+    const MAX_UNDO_HISTORY = 50;
+    let lastUndoSnapshot = null;
+    let undoDebounceTimeout = null;
+    
     // Initialize (done at end of script after all functions defined)
+    
+    // ==================== UNDO/REDO SYSTEM ====================
+    
+    function saveUndoState() {
+        const currentState = {
+            value: textarea.value,
+            selectionStart: textarea.selectionStart,
+            selectionEnd: textarea.selectionEnd
+        };
+        
+        // Don't save if content hasn't changed
+        if (lastUndoSnapshot && lastUndoSnapshot.value === currentState.value) {
+            return;
+        }
+        
+        // Push previous state to undo stack
+        if (lastUndoSnapshot) {
+            undoStack.push(lastUndoSnapshot);
+            if (undoStack.length > MAX_UNDO_HISTORY) {
+                undoStack.shift();
+            }
+        }
+        
+        // Clear redo stack on new change
+        redoStack = [];
+        
+        // Update current snapshot
+        lastUndoSnapshot = currentState;
+    }
+    
+    function saveUndoStateDebounced() {
+        if (undoDebounceTimeout) {
+            clearTimeout(undoDebounceTimeout);
+        }
+        undoDebounceTimeout = setTimeout(saveUndoState, 500);
+    }
+    
+    function saveUndoStateImmediate() {
+        if (undoDebounceTimeout) {
+            clearTimeout(undoDebounceTimeout);
+            undoDebounceTimeout = null;
+        }
+        saveUndoState();
+    }
+    
+    function performUndo() {
+        if (undoStack.length === 0) return;
+        
+        // Save current state to redo stack
+        const currentState = {
+            value: textarea.value,
+            selectionStart: textarea.selectionStart,
+            selectionEnd: textarea.selectionEnd
+        };
+        redoStack.push(currentState);
+        
+        // Pop from undo stack
+        const prevState = undoStack.pop();
+        textarea.value = prevState.value;
+        textarea.selectionStart = prevState.selectionStart;
+        textarea.selectionEnd = prevState.selectionEnd;
+        lastUndoSnapshot = prevState;
+        
+        updateOverlay();
+        autoResize();
+        scheduleSave();
+    }
+    
+    function performRedo() {
+        if (redoStack.length === 0) return;
+        
+        // Save current state to undo stack
+        const currentState = {
+            value: textarea.value,
+            selectionStart: textarea.selectionStart,
+            selectionEnd: textarea.selectionEnd
+        };
+        undoStack.push(currentState);
+        
+        // Pop from redo stack
+        const nextState = redoStack.pop();
+        textarea.value = nextState.value;
+        textarea.selectionStart = nextState.selectionStart;
+        textarea.selectionEnd = nextState.selectionEnd;
+        lastUndoSnapshot = nextState;
+        
+        updateOverlay();
+        autoResize();
+        scheduleSave();
+    }
+    
+    // Note: lastUndoSnapshot is initialized after textarea.value is set at the end of this script
     
     // ==================== CORE EDITING ====================
     
@@ -53,6 +152,7 @@
                 return;
             }
         }
+        saveUndoStateDebounced();
         updateOverlay();
         autoResize();
         scheduleSave();
@@ -427,6 +527,7 @@
     }
     
     function replaceLine(lineStart, lineEnd, newText) {
+        saveUndoStateImmediate();
         const text = textarea.value;
         textarea.value = text.substring(0, lineStart) + newText + text.substring(lineEnd);
         updateOverlay();
@@ -461,6 +562,7 @@
     
     // Replace multiple lines at once
     function replaceLines(firstLineStart, lastLineEnd, newLines) {
+        saveUndoStateImmediate();
         const text = textarea.value;
         const newText = newLines.join('\n');
         const cursorWasAt = textarea.selectionStart;
@@ -1048,8 +1150,8 @@
             case 'link': openLinkModal(); break;
             case 'image': openImagePicker(); break;
             case 'voice': openVoiceRecorder(); break;
-            case 'undo': document.execCommand('undo'); break;
-            case 'redo': document.execCommand('redo'); break;
+            case 'undo': performUndo(); break;
+            case 'redo': performRedo(); break;
             case 'more': overflowMenu.classList.toggle('open'); break;
             case 'cycle-fold': cycleFold(); break;
             case 'toggle-images': toggleImages(); break;
@@ -1073,7 +1175,7 @@
 
         switch (action) {
             case 'todo-cycle': cycleTodo(); break;
-            case 'redo': document.execCommand('redo'); break;
+            case 'redo': performRedo(); break;
             case 'table': insertTable(); break;
             case 'move-up': moveBlockUp(); break;
             case 'move-down': moveBlockDown(); break;
@@ -1102,7 +1204,7 @@
             case 'nav-up': navTableCell(0, -1); break;
             case 'nav-down': navTableCell(0, 1); break;
             case 'add-row': addTableRow(); break;
-            case 'undo': document.execCommand('undo'); break;
+            case 'undo': performUndo(); break;
             case 'table-more': tableOverflow.classList.toggle('visible'); break;
         }
         textarea.focus();
@@ -1205,11 +1307,12 @@
             }
         }
         
-        // Empty line - show modal
-        openTableModal();
+        // Empty line - open table editor
+        openTableEditor();
     }
     
     function insertTableFromColumns(columns, lineStart, lineEnd) {
+        saveUndoStateImmediate();
         const headerRow = '| ' + columns.join(' | ') + ' |';
         const sepRow = '|' + columns.map(c => '-'.repeat(Math.max(c.length + 2, 5))).join('+') + '|';
         const dataRow = '| ' + columns.map(c => ' '.repeat(Math.max(c.length, 3))).join(' | ') + ' |';
@@ -2423,10 +2526,14 @@
     }
     
     function saveTableEditor() {
+        saveUndoStateImmediate();
+        
         const orgTable = tableDataToOrg(tableEditorData.rows);
+        const orgTableLines = orgTable.split('\n');
         const lines = textarea.value.split('\n');
         const { start, end } = tableEditorData.bounds;
         
+        let tableInsertLine = start;
         if (tableEditorData.isNew) {
             // Insert new table
             const currentLine = lines[start];
@@ -2434,17 +2541,37 @@
                 lines[start] = orgTable;
             } else {
                 lines.splice(start + 1, 0, '', orgTable);
+                tableInsertLine = start + 2; // After blank line
             }
         } else {
             // Replace existing table
             lines.splice(start, end - start + 1, orgTable);
+            tableInsertLine = start;
         }
         
         textarea.value = lines.join('\n');
+        
+        // Position cursor in first data cell (skip header and separator rows)
+        // Find position of first data row (which is the 3rd line of the table)
+        let cursorPos = 0;
+        for (let i = 0; i < tableInsertLine; i++) {
+            cursorPos += lines[i].length + 1;
+        }
+        // Add length of header row + separator row
+        if (orgTableLines.length >= 3) {
+            cursorPos += orgTableLines[0].length + 1;  // header
+            cursorPos += orgTableLines[1].length + 1;  // separator
+            cursorPos += 2; // "| " at start of data row
+        }
+        textarea.selectionStart = textarea.selectionEnd = cursorPos;
+        
         updateOverlay();
         scheduleSave();
         tableEditorModal.classList.remove('open');
         textarea.focus();
+        
+        // Save state after this action
+        saveUndoState();
     }
     
     // Table editor event listeners
@@ -3219,6 +3346,13 @@
     textarea.value = initialContent;
     updateOverlay();
     textarea.focus();
+    
+    // Initialize undo state with the actual content
+    lastUndoSnapshot = {
+        value: textarea.value,
+        selectionStart: 0,
+        selectionEnd: 0
+    };
     
     console.log('Editor initialized (textarea + overlay mode)');
     
