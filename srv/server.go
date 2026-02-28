@@ -2714,43 +2714,50 @@ For new info output 1-3 search queries, one per line:`,
 		synthesizePrompt.WriteString("\n")
 	}
 
+	exampleNote := `
+=== EXAMPLE OUTPUT ===
+* Best Coffee Shops in Seattle
+
+** Historic Roasters
+
+Seattle's coffee culture began with [[https://www.starbucks.com/about][Starbucks]] at Pike Place Market in 1971. Today, [[https://www.stumptowncoffee.com][Stumptown Coffee]] and [[https://victrola.com][Victrola Coffee]] represent the city's specialty coffee evolution.
+
+** Modern Third Wave
+
+The neighborhood of Capitol Hill hosts many innovative cafes. Visitors should check [[https://seattle.eater.com/maps/best-coffee-seattle][Eater Seattle's guide]] for current recommendations.
+=== END EXAMPLE ===
+`
+
+	linkFormatRules := `
+CRITICAL - Link Format:
+- This is ORG-MODE format, NOT Markdown
+- CORRECT: [[https://example.com][Link Text]]
+- WRONG: [Link Text](https://example.com)
+- WRONG: [text][url] or (url)[text]
+- Links go inline within sentences naturally
+- Keep link text short (2-5 words)
+`
+
 	if req.Document != "" {
-		synthesizePrompt.WriteString(`=== INSTRUCTIONS ===
-Update the existing document based on the user's request.
-Keep all existing content and ADD/MODIFY as requested.
-Output the COMPLETE updated document.
+		synthesizePrompt.WriteString(`Write an updated version of the document incorporating the user's request.
+` + exampleNote + linkFormatRules + `
+Rules:
+- Keep existing content, add new sections as needed
+- No HTML tags, no markdown syntax
+- Casual, readable tone
 
-FORMAT:
-* Title
-** Section
-- bullet item
-Plain text paragraphs.
-
-DO NOT include any links or URLs in the output. Just write the information.
-DO NOT use HTML tags.
-DO NOT add a References or Sources section.
-
-Output the complete updated note:`)
+Output the complete updated note:
+`)
 	} else {
-		synthesizePrompt.WriteString(`=== INSTRUCTIONS ===
-Write a concise note about the user's topic.
+		synthesizePrompt.WriteString(`Write a research note (3-5 paragraphs) about the topic.
+` + exampleNote + linkFormatRules + `
+Rules:
+- Include 2-4 source links inline within the text
+- No HTML tags, no markdown syntax
+- Casual, readable tone - like personal research notes
 
-FORMAT:
-* Title
-** Section
-- bullet item
-Plain text paragraphs.
-
-DO NOT include any links or URLs in the output. Just write the information.
-DO NOT use HTML tags.
-DO NOT add a References or Sources section.
-
-RULES:
-- Brief: 3-6 paragraphs
-- No "References" or "Resources" section at the end
-- Only include URLs from the research provided
-
-Output the note:`)
+Output the note:
+`)
 	}
 
 
