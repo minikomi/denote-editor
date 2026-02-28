@@ -1,79 +1,79 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Build Note - Denote</title>
-    <link rel="icon" type="image/png" href="/static/icon-192.png">
-    <link rel="stylesheet" href="/static/css/build-note.css">
-</head>
-<body>
-    <header>
-        <a href="/" class="back-btn">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+{{define "title"}}Build Note{{end}}
+
+{{define "head"}}
+<link href="https://iosevka-webfonts.github.io/iosevka-ss14/iosevka-ss14.css" rel="stylesheet">
+<link rel="stylesheet" href="/static/css/view.css?v=32">
+<link rel="stylesheet" href="/static/css/build-note.css?v=2">
+{{end}}
+
+{{define "body"}}
+<div class="zen-view build-view">
+    <header class="zen-header">
+        <a href="/" class="zen-back">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M19 12H5M12 19l-7-7 7-7"/>
             </svg>
         </a>
-        <h1>Build Note</h1>
-        <button id="save-btn" class="save-btn" disabled>Save</button>
+        <div class="zen-status" id="status"></div>
+        <button type="button" id="save-btn" class="zen-edit" disabled>Save</button>
     </header>
 
-    <main>
-        <!-- Chat thread -->
-        <div id="chat" class="chat">
-            <!-- Welcome message -->
-            <div class="message system">
-                <div class="message-content">
-                    Start a new research topic, or load an existing note to refine.
+    <main class="zen-main">
+        <div class="build-layout">
+            <!-- Chat panel -->
+            <div class="chat-panel">
+                <div id="chat" class="chat-messages">
+                    <div class="message system">
+                        <div class="message-content">
+                            Describe what you want to research. I'll search for information and help you build a note.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="input-area">
+                    <button id="load-btn" class="load-btn" title="Load existing note">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/>
+                        </svg>
+                    </button>
+                    <form id="chat-form" class="chat-form">
+                        <input type="text" id="chat-input" placeholder="What do you want to research?" autocomplete="off">
+                        <button type="submit" id="send-btn">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/>
+                            </svg>
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Document preview panel -->
+            <div id="doc-panel" class="doc-panel hidden">
+                <div class="doc-panel-header">
+                    <span>Document Preview</span>
+                    <button type="button" id="doc-toggle" class="doc-toggle">−</button>
+                </div>
+                <div id="doc-content" class="doc-content-scroll">
+                    <div class="zen-content zen-article">
+                        <div class="zen-view-body" id="doc-body"></div>
+                    </div>
                 </div>
             </div>
         </div>
-
-        <!-- Current document (collapsible) -->
-        <div id="doc-panel" class="doc-panel hidden">
-            <div class="doc-header" id="doc-toggle">
-                <span>Document</span>
-                <svg class="chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M6 9l6 6 6-6"/>
-                </svg>
-            </div>
-            <div id="doc-content" class="doc-content"></div>
-            <div id="sources-panel" class="sources-panel hidden">
-                <div class="sources-header">Sources</div>
-                <div id="sources" class="sources"></div>
-            </div>
-        </div>
-
-        <!-- Input area -->
-        <div class="input-area">
-            <button id="load-btn" class="load-btn" title="Load existing note">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/>
-                </svg>
-            </button>
-            <form id="chat-form" class="chat-form">
-                <input type="text" id="chat-input" placeholder="Research topic or refinement..." autocomplete="off">
-                <button type="submit" id="send-btn">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/>
-                    </svg>
-                </button>
-            </form>
-        </div>
     </main>
+</div>
 
-    <!-- Note picker modal -->
-    <div id="note-modal" class="modal hidden">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h2>Load Note</h2>
-                <button id="modal-close" class="modal-close">&times;</button>
-            </div>
-            <input type="text" id="note-search" placeholder="Search notes..." autocomplete="off">
-            <div id="note-list" class="note-list"></div>
+<!-- Note picker modal -->
+<div id="note-modal" class="modal hidden">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2>Load Note</h2>
+            <button id="modal-close" class="modal-close">&times;</button>
         </div>
+        <input type="text" id="note-search" placeholder="Search notes..." autocomplete="off">
+        <div id="note-list" class="note-list"></div>
     </div>
+</div>
 
-    <script src="/static/js/build-note.js"></script>
-</body>
-</html>
+<script src="/static/js/build-note.js?v=2"></script>
+{{end}}

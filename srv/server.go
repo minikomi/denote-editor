@@ -38,6 +38,38 @@ type Server struct {
 	StaticDir    string
 	KagiAPIKey   string
 	notes        []*org.Note
+
+	// Build note jobs (polling-based)
+	buildJobs   map[string]*BuildJob
+	buildJobsMu sync.RWMutex
+}
+
+// BuildJob represents an async build note operation
+type BuildJob struct {
+	ID            string              `json:"id"`
+	Status        string              `json:"status"` // planning, searching, outlining, writing, done, error
+	Message       string              `json:"message,omitempty"`
+	Searches      []string            `json:"searches,omitempty"`
+	SearchResults []SearchResult      `json:"searchResults,omitempty"`
+	Outline       string              `json:"outline,omitempty"`
+	Document      string              `json:"document,omitempty"`
+	References    []map[string]string `json:"references,omitempty"`
+	Error         string              `json:"error,omitempty"`
+	mu            sync.Mutex
+}
+
+// SearchResult represents results from a single search query
+type SearchResult struct {
+	Query      string           `json:"query"`
+	Output     string           `json:"output"`
+	References []SearchRef      `json:"references,omitempty"`
+}
+
+// SearchRef is a reference from search results
+type SearchRef struct {
+	Title   string `json:"title"`
+	URL     string `json:"url"`
+	Snippet string `json:"snippet,omitempty"`
 }
 
 func New(notesDir string) (*Server, error) {
@@ -48,6 +80,7 @@ func New(notesDir string) (*Server, error) {
 		TemplatesDir: filepath.Join(baseDir, "templates"),
 		StaticDir:    filepath.Join(baseDir, "static"),
 		KagiAPIKey:   loadKagiAPIKey(),
+		buildJobs:    make(map[string]*BuildJob),
 	}
 	if err := srv.reloadNotes(); err != nil {
 		return nil, err
@@ -2398,12 +2431,378 @@ func (s *Server) HandleSuggestTitleTags(w http.ResponseWriter, r *http.Request) 
 // Serve starts the HTTP server
 // HandleBuildNotePage serves the build-note page for web research
 func (s *Server) HandleBuildNotePage(w http.ResponseWriter, r *http.Request) {
-	tmpl, err := template.ParseFiles(filepath.Join(s.TemplatesDir, "build-note.html"))
+	tmpl, err := template.ParseFiles(
+		filepath.Join(s.TemplatesDir, "app.html"),
+		filepath.Join(s.TemplatesDir, "build-note.html"),
+	)
 	if err != nil {
 		http.Error(w, err.Error(), 500)
 		return
 	}
 	tmpl.Execute(w, nil)
+}
+
+// HandleBuildNoteStart starts an async build note job
+func (s *Server) HandleBuildNoteStart(w http.ResponseWriter, r *http.Request) {
+	if s.KagiAPIKey == "" {
+		http.Error(w, "Kagi API key not configured", http.StatusServiceUnavailable)
+		return
+	}
+
+	var req struct {
+		Message  string `json:"message"`
+		Document string `json:"document"`
+		NoteID   string `json:"noteId"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if req.Message == "" {
+		http.Error(w, "message required", http.StatusBadRequest)
+		return
+	}
+
+	// Create job
+	jobID := fmt.Sprintf("%d", time.Now().UnixNano())
+	job := &BuildJob{
+		ID:     jobID,
+		Status: "planning",
+	}
+
+	s.buildJobsMu.Lock()
+	s.buildJobs[jobID] = job
+	s.buildJobsMu.Unlock()
+
+	// Run job in background
+	go s.runBuildJob(job, req.Message, req.Document)
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]string{"jobId": jobID})
+}
+
+// HandleBuildNoteStatus returns the current status of a build job
+func (s *Server) HandleBuildNoteStatus(w http.ResponseWriter, r *http.Request) {
+	jobID := r.URL.Query().Get("id")
+	if jobID == "" {
+		http.Error(w, "id required", http.StatusBadRequest)
+		return
+	}
+
+	s.buildJobsMu.RLock()
+	job, ok := s.buildJobs[jobID]
+	s.buildJobsMu.RUnlock()
+
+	if !ok {
+		http.Error(w, "job not found", http.StatusNotFound)
+		return
+	}
+
+	job.mu.Lock()
+	result := map[string]interface{}{
+		"id":            job.ID,
+		"status":        job.Status,
+		"message":       job.Message,
+		"searches":      job.Searches,
+		"searchResults": job.SearchResults,
+		"outline":       job.Outline,
+		"error":         job.Error,
+	}
+	job.mu.Unlock()
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(result)
+}
+
+// HandleBuildNoteResult returns the final document when job is done
+func (s *Server) HandleBuildNoteResult(w http.ResponseWriter, r *http.Request) {
+	jobID := r.URL.Query().Get("id")
+	if jobID == "" {
+		http.Error(w, "id required", http.StatusBadRequest)
+		return
+	}
+
+	s.buildJobsMu.RLock()
+	job, ok := s.buildJobs[jobID]
+	s.buildJobsMu.RUnlock()
+
+	if !ok {
+		http.Error(w, "job not found", http.StatusNotFound)
+		return
+	}
+
+	job.mu.Lock()
+	if job.Status != "done" && job.Status != "error" {
+		job.mu.Unlock()
+		http.Error(w, "job not complete", http.StatusAccepted)
+		return
+	}
+	result := map[string]interface{}{
+		"document":   job.Document,
+		"references": job.References,
+		"error":      job.Error,
+	}
+	job.mu.Unlock()
+
+	// Clean up job after result is fetched
+	s.buildJobsMu.Lock()
+	delete(s.buildJobs, jobID)
+	s.buildJobsMu.Unlock()
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(result)
+}
+
+// runBuildJob executes the build note process in background
+func (s *Server) runBuildJob(job *BuildJob, message, document string) {
+	setStatus := func(status, msg string) {
+		job.mu.Lock()
+		job.Status = status
+		job.Message = msg
+		job.mu.Unlock()
+	}
+
+	setError := func(err string) {
+		job.mu.Lock()
+		job.Status = "error"
+		job.Error = err
+		job.mu.Unlock()
+	}
+
+	// Step 1: Plan searches
+	setStatus("planning", "Planning research...")
+
+	planPrompt := fmt.Sprintf(`Generate search queries to research: "%s"
+
+Break this down into component questions that can be synthesized into a complete picture:
+- Background/fundamentals (what does someone need to understand first?)
+- Specific details the user wants
+- Practical aspects (comparisons, recommendations, how-tos)
+- Recent developments if relevant
+
+Generate 2-3 focused search queries - not just the user's words rephrased.
+
+Output NO_SEARCH_NEEDED if this can be answered from the current document, or the search queries one per line:`,
+		message)
+
+	if document != "" {
+		planPrompt = fmt.Sprintf(`You are a search query generator. Output ONLY search queries, one per line. No explanations.
+
+Existing document topic: %s
+
+User wants to add/change: "%s"
+
+Generate 2-3 web search queries to find this information. Output ONLY the queries:`,
+			document[:min(500, len(document))], message)
+	}
+
+	searches, err := BuildNoteWithLLM(planPrompt)
+	if err != nil {
+		setError("Planning failed: " + err.Error())
+		return
+	}
+
+	// Parse queries
+	queries := []string{}
+	for _, line := range strings.Split(searches, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(strings.ToLower(line), "no_search") {
+			continue
+		}
+		for i := 1; i <= 9; i++ {
+			line = strings.TrimPrefix(line, fmt.Sprintf("%d. ", i))
+			line = strings.TrimPrefix(line, fmt.Sprintf("%d.", i))
+		}
+		line = strings.TrimPrefix(line, "- ")
+		line = strings.TrimSpace(line)
+		if line != "" && len(queries) < 3 {
+			queries = append(queries, line)
+		}
+	}
+
+	job.mu.Lock()
+	job.Searches = queries
+	job.mu.Unlock()
+
+	slog.Info("Build Note job planning", "jobId", job.ID, "queries", len(queries))
+
+	// Step 2: Execute searches
+	setStatus("searching", fmt.Sprintf("Searching (%d queries)...", len(queries)))
+
+	type searchResult struct {
+		Query      string
+		Output     string
+		References []struct {
+			Title   string `json:"title"`
+			URL     string `json:"url"`
+			Snippet string `json:"snippet"`
+		}
+	}
+	var searchResultsList []searchResult
+	var resultsMu sync.Mutex
+	var allRefs []map[string]string
+
+	if len(queries) > 0 {
+		var wg sync.WaitGroup
+		for _, query := range queries {
+			wg.Add(1)
+			go func(q string) {
+				defer wg.Done()
+
+				apiURL := "https://kagi.com/api/v0/fastgpt"
+				reqBody, _ := json.Marshal(map[string]string{"query": q})
+				httpReq, _ := http.NewRequest("POST", apiURL, bytes.NewReader(reqBody))
+				httpReq.Header.Set("Authorization", "Bot "+s.KagiAPIKey)
+				httpReq.Header.Set("Content-Type", "application/json")
+
+				client := &http.Client{Timeout: 60 * time.Second}
+				resp, err := client.Do(httpReq)
+				if err != nil {
+					slog.Error("Search failed", "query", q, "error", err)
+					return
+				}
+				defer resp.Body.Close()
+
+				var kagiResp struct {
+					Data struct {
+						Output     string `json:"output"`
+						References []struct {
+							Title   string `json:"title"`
+							URL     string `json:"url"`
+							Snippet string `json:"snippet"`
+						} `json:"references"`
+					} `json:"data"`
+				}
+				if err := json.NewDecoder(resp.Body).Decode(&kagiResp); err != nil {
+					return
+				}
+
+				// Convert references to SearchRef slice
+				var refs []SearchRef
+				for _, ref := range kagiResp.Data.References {
+					refs = append(refs, SearchRef{
+						Title:   ref.Title,
+						URL:     ref.URL,
+						Snippet: ref.Snippet,
+					})
+				}
+
+				resultsMu.Lock()
+				searchResultsList = append(searchResultsList, searchResult{
+					Query:      q,
+					Output:     kagiResp.Data.Output,
+					References: kagiResp.Data.References,
+				})
+				for _, ref := range kagiResp.Data.References {
+					allRefs = append(allRefs, map[string]string{
+						"title": ref.Title,
+						"url":   ref.URL,
+					})
+				}
+				// Update job with search results for live display
+				job.mu.Lock()
+				job.SearchResults = append(job.SearchResults, SearchResult{
+					Query:      q,
+					Output:     kagiResp.Data.Output,
+					References: refs,
+				})
+				job.mu.Unlock()
+				resultsMu.Unlock()
+			}(query)
+		}
+		wg.Wait()
+	}
+
+	// Build context
+	var contextBuilder strings.Builder
+	if document != "" {
+		contextBuilder.WriteString("=== CURRENT DOCUMENT ===\n")
+		contextBuilder.WriteString(document)
+		contextBuilder.WriteString("\n\n")
+	}
+	contextBuilder.WriteString("=== USER REQUEST ===\n")
+	contextBuilder.WriteString(message)
+	contextBuilder.WriteString("\n\n")
+
+	if len(searchResultsList) > 0 {
+		contextBuilder.WriteString("=== RESEARCH RESULTS ===\n")
+		for _, sr := range searchResultsList {
+			contextBuilder.WriteString(fmt.Sprintf("\n--- Search: %s ---\n%s\n", sr.Query, sr.Output))
+		}
+		contextBuilder.WriteString("\n")
+	}
+	context := contextBuilder.String()
+
+	formatRules := `
+CRITICAL FORMAT RULES - This is ORG-MODE, NOT Markdown:
+
+LINKS - Use double brackets:
+  CORRECT: [[https://example.com][Link Text]]
+  WRONG: [Link Text](https://example.com)
+  WRONG: [text][url]
+  WRONG: <a href="url">text</a>
+
+HEADERS - Use asterisks at start of line:
+  * Top Level Header
+  ** Second Level
+  *** Third Level
+
+LISTS:
+  - bullet item (hyphen space)
+  1. numbered item`
+
+	// Step 3: Write document (single pass)
+	setStatus("writing", "Writing document...")
+
+	exampleNote := `* Best Coffee Shops in Seattle
+
+Quick take: Seattle invented modern coffee culture. Here's what's worth knowing.
+
+** Historic Roasters
+
+Seattle's coffee scene started with [[https://www.starbucks.com/about][Starbucks]] at Pike Place Market in 1971. Today, [[https://www.stumptowncoffee.com][Stumptown]] and [[https://www.espressovivace.com][Espresso Vivace]] carry the torch for quality.
+
+** Modern Third Wave
+
+Capitol Hill is the neighborhood to explore:
+- [[https://www.elmachinecoffee.com][Elm Coffee Roasters]] - minimalist, exceptional
+- La Marzocco Cafe - try different roasters
+
+*** What to Order
+
+1. Cortado for espresso lovers
+2. Pour-over for single origins`
+
+	writePrompt := context + `
+Write a research note on this topic.
+` + formatRules + `
+
+Example of good structure and tone:
+` + exampleNote + `
+
+Rules:
+- Start with * title, then a one-line summary
+- Use ** for main sections, *** for subsections
+- Use - for bullet lists, 1. 2. for numbered lists
+- Include [[url][text]] links inline naturally
+- Keep it casual like personal research notes
+- Be concise but thorough
+
+Output the complete note:`
+
+	finalDoc, err := BuildNoteWithLLM(writePrompt)
+	if err != nil {
+		setError("Writing failed: " + err.Error())
+		return
+	}
+
+	job.mu.Lock()
+	job.Status = "done"
+	job.Document = finalDoc
+	job.References = allRefs
+	job.mu.Unlock()
+
+	slog.Info("Build Note job complete", "jobId", job.ID, "length", len(finalDoc))
 }
 
 // HandleKagiFastGPT calls Kagi FastGPT API for web research
@@ -2508,6 +2907,7 @@ func (s *Server) HandleBuildNoteAgent(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
+	w.Header().Set("X-Accel-Buffering", "no")
 	flusher, ok := w.(http.Flusher)
 	if !ok {
 		http.Error(w, "Streaming not supported", http.StatusInternalServerError)
@@ -2684,7 +3084,25 @@ Output NO_SEARCH_NEEDED or 2-5 search queries, one per line:`,
 			}(query)
 		}
 
-		wg.Wait()
+		// Wait for searches with heartbeat to keep connection alive
+		done := make(chan struct{})
+		go func() {
+			wg.Wait()
+			close(done)
+		}()
+
+		searchHeartbeat := time.NewTicker(3 * time.Second)
+		defer searchHeartbeat.Stop()
+	searchLoop:
+		for {
+			select {
+			case <-done:
+				break searchLoop
+			case <-searchHeartbeat.C:
+				sendJSON("status", map[string]string{"message": fmt.Sprintf("Searching... (%d/%d)", len(searchResultsList), len(queries))})
+			}
+		}
+
 		close(errorsCh)
 
 		// Check for errors
@@ -2811,7 +3229,7 @@ Output the complete note:
 	}()
 
 	// Send heartbeat every 10s while waiting
-	heartbeat := time.NewTicker(10 * time.Second)
+	heartbeat := time.NewTicker(3 * time.Second)
 	defer heartbeat.Stop()
 
 	var document string
@@ -2924,7 +3342,7 @@ Break this down into component questions that can be synthesized later:
 - Practical aspects (comparisons, recommendations, how-tos)
 - Recent developments if relevant
 
-Generate 2-5 focused search queries - not just the user's words rephrased.
+Generate 2-3 focused search queries - not just the user's words rephrased.
 
 Output NO_SEARCH_NEEDED if this can be answered from the current document, or the search queries one per line:`,
 		message)
@@ -3148,7 +3566,7 @@ Output the complete note:
 		resultCh <- llmResult{text, err}
 	}()
 
-	heartbeat := time.NewTicker(8 * time.Second)
+	heartbeat := time.NewTicker(3 * time.Second)
 	defer heartbeat.Stop()
 
 	var finalDoc string
@@ -3295,6 +3713,9 @@ func (s *Server) Serve(addr string, publishedDir string) error {
 	mux.HandleFunc("GET /research", s.HandleResearchPage)
 	mux.HandleFunc("GET /build-note", s.HandleBuildNotePage)
 	mux.HandleFunc("POST /api/build-note/agent", s.HandleBuildNoteAgent)
+	mux.HandleFunc("POST /api/build-note/start", s.HandleBuildNoteStart)
+	mux.HandleFunc("GET /api/build-note/status", s.HandleBuildNoteStatus)
+	mux.HandleFunc("GET /api/build-note/result", s.HandleBuildNoteResult)
 	mux.HandleFunc("POST /api/build-note/datastar", s.HandleBuildNoteDatastar)
 	mux.HandleFunc("POST /api/kagi-fastgpt", s.HandleKagiFastGPT)
 	mux.HandleFunc("POST /api/research", s.HandleResearchAPI)

@@ -16,15 +16,13 @@
     const loadBtn = document.getElementById('load-btn');
     const docPanel = document.getElementById('doc-panel');
     const docToggle = document.getElementById('doc-toggle');
-    const docContent = document.getElementById('doc-content');
-    const sourcesPanel = document.getElementById('sources-panel');
-    const sourcesEl = document.getElementById('sources');
+    const docBody = document.getElementById('doc-body');
+    const statusEl = document.getElementById('status');
     const noteModal = document.getElementById('note-modal');
     const noteSearch = document.getElementById('note-search');
     const noteList = document.getElementById('note-list');
     const modalClose = document.getElementById('modal-close');
 
-    // Initialize
     init();
 
     function init() {
@@ -37,8 +35,6 @@
         noteModal.addEventListener('click', (e) => {
             if (e.target === noteModal) closeNoteModal();
         });
-
-        // Load notes list for modal
         fetchNotes();
     }
 
@@ -81,7 +77,6 @@
             </div>
         `).join('');
 
-        // Add click handlers
         noteList.querySelectorAll('.note-item').forEach(el => {
             el.addEventListener('click', () => loadNote(el.dataset.id));
         });
@@ -96,18 +91,12 @@
             if (!res.ok) throw new Error('Failed to load note');
             const data = await res.json();
 
-            // Set as current document
             currentDocument = data.body || '';
             currentSources = [];
 
-            // Add system message
-            addMessage('system', `Loaded: ${data.title}`);
-
-            // Show document
+            addMessage('system', `Loaded: <strong>${escapeHtml(data.title)}</strong><br><br>What would you like to add or change?`);
             renderDocument(currentDocument);
             docPanel.classList.remove('hidden');
-            sourcesPanel.classList.add('hidden');
-
             updateUI();
         } catch (e) {
             addMessage('system', 'Failed to load note: ' + e.message);
@@ -121,17 +110,20 @@
         const query = chatInput.value.trim();
         if (!query || loading) return;
 
-        // Add user message
-        addMessage('user', query);
+        addMessage('user', escapeHtml(query));
         chatInput.value = '';
         setLoading(true);
 
-        // Create status message that we'll update
-        const statusEl = addMessage('status', '<span class="spinner"></span>Thinking...');
-        let searchChips = null;
+        // Create progress message
+        const progressMsg = document.createElement('div');
+        progressMsg.className = 'message assistant';
+        progressMsg.innerHTML = '<div class="message-content"><span class="spinner"></span> Planning research...</div>';
+        chat.appendChild(progressMsg);
+        scrollToBottom();
 
         try {
-            const res = await fetch('/api/build-note/agent', {
+            // Start the job
+            const startRes = await fetch('/api/build-note/start', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -139,113 +131,125 @@
                     document: currentDocument
                 })
             });
+            if (!startRes.ok) throw new Error('Failed to start job');
+            const { jobId } = await startRes.json();
 
-            const reader = res.body.getReader();
-            const decoder = new TextDecoder();
-            let buffer = '';
-            let currentEvent = 'message';
+            // Poll for status
+            let searchesShown = false;
+            let searchResults = null;
 
             while (true) {
-                const { done, value } = await reader.read();
-                if (done) break;
+                await new Promise(r => setTimeout(r, 800));
+                
+                const statusRes = await fetch('/api/build-note/status?id=' + jobId);
+                if (!statusRes.ok) throw new Error('Failed to get status');
+                const status = await statusRes.json();
 
-                buffer += decoder.decode(value, { stream: true });
-                const lines = buffer.split('\n');
-                buffer = lines.pop();
-
-                for (const line of lines) {
-                    if (line.startsWith('event: ')) {
-                        currentEvent = line.slice(7).trim();
-                    } else if (line.startsWith('data: ')) {
-                        try {
-                            const data = JSON.parse(line.slice(6));
-                            data.type = currentEvent;
-                            handleEvent(data, statusEl);
-                        } catch (e) {
-                            console.warn('Failed to parse SSE:', line);
-                        }
-                        currentEvent = 'message';
+                // Update progress message
+                let progressHtml = '';
+                
+                if (status.searches && status.searches.length > 0) {
+                    progressHtml = '<div class="search-section">';
+                    progressHtml += '<div class="search-header">Search queries</div>';
+                    
+                    for (const q of status.searches) {
+                        const isDone = status.status === 'writing' || status.status === 'done';
+                        const isSearching = status.status === 'searching';
+                        progressHtml += `
+                            <div class="search-query ${isDone ? 'done' : ''} ${isSearching ? 'searching' : ''}">
+                                <span class="query-text">${escapeHtml(q)}</span>
+                                <span class="query-status">${isDone ? '✓' : ''}</span>
+                            </div>
+                        `;
                     }
+                    progressHtml += '</div>';
+                }
+
+                // Show search results when available
+                if (status.searchResults && status.searchResults.length > 0 && !searchResults) {
+                    searchResults = status.searchResults;
+                }
+
+                if (searchResults) {
+                    progressHtml += '<div class="search-results">';
+                    progressHtml += '<div class="search-results-header">Search Results</div>';
+                    
+                    for (const sr of searchResults) {
+                        progressHtml += `<div class="result-item">`;
+                        progressHtml += `<div class="result-query"><strong>${escapeHtml(sr.query)}</strong></div>`;
+                        if (sr.output) {
+                            progressHtml += `<div class="result-output">${escapeHtml(sr.output.substring(0, 300))}${sr.output.length > 300 ? '...' : ''}</div>`;
+                        }
+                        if (sr.references && sr.references.length > 0) {
+                            progressHtml += '<div style="margin-top: 8px; font-size: 12px; color: #888;">';
+                            for (const ref of sr.references.slice(0, 3)) {
+                                progressHtml += `<div>• <a href="${escapeHtml(ref.url)}" target="_blank">${escapeHtml(ref.title)}</a></div>`;
+                            }
+                            progressHtml += '</div>';
+                        }
+                        progressHtml += '</div>';
+                    }
+                    progressHtml += '</div>';
+                }
+
+                if (status.status === 'writing') {
+                    progressHtml += '<div style="margin-top: 12px; color: #8b7355;"><span class="spinner"></span> Writing document...</div>';
+                }
+
+                if (progressHtml) {
+                    progressMsg.querySelector('.message-content').innerHTML = progressHtml;
+                } else if (status.message) {
+                    progressMsg.querySelector('.message-content').innerHTML = '<span class="spinner"></span> ' + escapeHtml(status.message);
+                }
+
+                scrollToBottom();
+
+                if (status.status === 'done' || status.status === 'error') {
+                    break;
                 }
             }
+
+            // Fetch final result
+            const resultRes = await fetch('/api/build-note/result?id=' + jobId);
+            if (!resultRes.ok) throw new Error('Failed to get result');
+            const result = await resultRes.json();
+
+            if (result.error) {
+                throw new Error(result.error);
+            }
+
+            // Update document
+            currentDocument = result.document;
+            currentSources = result.references || [];
+            renderDocument(currentDocument);
+            docPanel.classList.remove('hidden');
+
+            // Final message with actions
+            progressMsg.querySelector('.message-content').innerHTML = `
+                <div>✓ Document updated</div>
+                <div class="message-actions">
+                    <button onclick="window.buildNote.refine()">Refine more</button>
+                    <button class="primary" onclick="window.buildNote.save()">Save note</button>
+                </div>
+            `;
+
+            scrollToBottom();
+            statusEl.textContent = 'Document ready';
+
         } catch (e) {
-            statusEl.innerHTML = 'Error: ' + e.message;
-            statusEl.classList.remove('status');
-            statusEl.classList.add('system');
+            progressMsg.querySelector('.message-content').innerHTML = '✗ Error: ' + escapeHtml(e.message);
         } finally {
             setLoading(false);
         }
     }
 
-    function handleEvent(data, statusEl) {
-        switch (data.type) {
-            case 'status':
-                statusEl.innerHTML = `<span class="spinner"></span>${escapeHtml(data.message)}`;
-                break;
-
-            case 'plan':
-                statusEl.innerHTML = `<span class="spinner"></span>${escapeHtml(data.content)}`;
-                break;
-
-            case 'search':
-                // Show search queries as chips
-                if (!statusEl.querySelector('.search-chips')) {
-                    statusEl.innerHTML = 'Searching...<div class="search-chips"></div>';
-                }
-                const chips = statusEl.querySelector('.search-chips');
-                chips.innerHTML += `<span class="search-chip" data-query="${escapeHtml(data.query)}">${escapeHtml(data.query)}</span>`;
-                break;
-
-            case 'search_done':
-                const chip = statusEl.querySelector(`.search-chip[data-query="${CSS.escape(data.query)}"]`);
-                if (chip) chip.classList.add('done');
-                break;
-
-            case 'sources':
-                currentSources = data.sources || [];
-                break;
-
-            case 'document':
-                const doc = data.content;
-                currentDocument = doc;
-                renderDocument(doc);
-                docPanel.classList.remove('hidden');
-
-                // Update status to done
-                statusEl.innerHTML = 'Document updated';
-                statusEl.classList.remove('status');
-                statusEl.classList.add('system');
-
-                // Show sources if any
-                if (currentSources.length > 0) {
-                    renderSources(currentSources);
-                    sourcesPanel.classList.remove('hidden');
-                }
-
-                updateUI();
-                break;
-
-            case 'error':
-                statusEl.innerHTML = 'Error: ' + escapeHtml(data.message);
-                statusEl.classList.remove('status');
-                statusEl.classList.add('system');
-                break;
-
-            case 'done':
-                // Final cleanup if needed
-                break;
-        }
-
-        scrollToBottom();
-    }
-
     function addMessage(type, content) {
         const msg = document.createElement('div');
         msg.className = `message ${type}`;
-        msg.innerHTML = `<div class="message-content">${type === 'user' ? escapeHtml(content) : content}</div>`;
+        msg.innerHTML = `<div class="message-content">${content}</div>`;
         chat.appendChild(msg);
         scrollToBottom();
-        return msg.querySelector('.message-content');
+        return msg;
     }
 
     function scrollToBottom() {
@@ -253,12 +257,9 @@
     }
 
     function renderDocument(content) {
-        // Pre-process: strip ALL malformed Gemini link garbage before any other processing
-        // Pattern: "https:/url" target"blank">Text -> Text
+        // Clean up malformed link patterns
         content = content.replace(/"https?:[^"]*"\s*target[^>]*>/gi, '');
-        // Pattern: "blank">Text or "_blank">Text -> Text  
         content = content.replace(/"_?blank"?\s*>/gi, '');
-        // Pattern: <a> or </a> tags
         content = content.replace(/<\/?a>/gi, '');
         
         const lines = content.split('\n');
@@ -268,13 +269,13 @@
         for (let line of lines) {
             let match;
 
-            // Org-mode headings: *, **, ***
+            // Org-mode headings
             if (match = line.match(/^(\*{1,3})\s+(.+)$/)) {
                 if (inList) { html += '</ul>'; inList = false; }
                 const level = match[1].length;
                 html += `<h${level + 1}>${formatInline(match[2])}</h${level + 1}>`;
             }
-            // Markdown headings: #, ##, ###
+            // Markdown headings
             else if (match = line.match(/^(#{1,3})\s+(.+)$/)) {
                 if (inList) { html += '</ul>'; inList = false; }
                 const level = match[1].length;
@@ -303,57 +304,48 @@
 
         if (inList) html += '</ul>';
         
-        // Final cleanup: remove malformed link garbage from Gemini
-        // Gemini outputs patterns like: "blank">Text or "_blank">Text
-        html = html.replace(/"https?:[^"]*"\s*target[^>]*>/gi, '');
-        html = html.replace(/"_?blank"?\s*>/gi, '');
-        // Remove stray <a> and </a> tags  
-        html = html.replace(/<\/?a>/gi, '');
-        
-        docContent.innerHTML = `<div class="doc-preview">${html}</div>`;
+        docBody.innerHTML = html;
     }
 
     function formatInline(text) {
-        // Clean up malformed link garbage that Gemini outputs
-        // Pattern: "https:/url" target"blank">Text<a> -> just keep the text
-        text = text.replace(/"https?:[^"]*"\s*target[^>]*>([^<]+)<\/?a?>/gi, '$1');
-        // Standard HTML links: <a href="url">text</a> -> keep as link
+        // Clean malformed Gemini link garbage patterns
+        // Pattern: "https://url" target"_blank">N or similar
+        text = text.replace(/"https?:\/\/[^"]*"\s*target[^>]*>\d*/gi, '');
+        // Pattern: target"_blank">N or target"blank">N
+        text = text.replace(/target["']?_?blank["']?>\d*/gi, '');
+        // Clean stray </a> and <a> tags
+        text = text.replace(/<\/?a>/gi, '');
+        // Clean [[url][text]] with malformed endings
+        text = text.replace(/\[\[([^\]]+)\]\[([^\]]+)\]\][^\s]*/g, '<a href="$1" target="_blank">$2</a>');
+        
+        // Standard HTML links: <a href="url">text</a>
         text = text.replace(/<a\s+href="([^"]+)"[^>]*>([^<]+)<\/a>/gi, '<a href="$1" target="_blank">$2</a>');
         
-        // Process org-mode links: [[url][text]]
+        // Org-mode links: [[url][text]]
         text = text.replace(/\[\[([^\]]+)\]\[([^\]]+)\]\]/g, '<a href="$1" target="_blank">$2</a>');
         // Simple org links: [[url]]
         text = text.replace(/\[\[([^\]]+)\]\]/g, '<a href="$1" target="_blank">$1</a>');
         // Markdown links: [text](url)
         text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank">$1</a>');
-        // Bold: **text** or *text*
+        // Bold
         text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
         text = text.replace(/\*([^*]+)\*/g, '<strong>$1</strong>');
-        // Italic: _text_ only (not /text/ as it breaks URLs)
+        // Italic
         text = text.replace(/_([^_]+)_/g, '<em>$1</em>');
-        // Code: =text= or `text`
+        // Code
         text = text.replace(/=([^=]+)=/g, '<code>$1</code>');
         text = text.replace(/`([^`]+)`/g, '<code>$1</code>');
         return text;
     }
 
-    function renderSources(sources) {
-        sourcesEl.innerHTML = sources.map(s => `
-            <div class="source-item">
-                <a href="${escapeHtml(s.url)}" target="_blank">${escapeHtml(s.title)}</a>
-                ${s.snippet ? `<div class="source-snippet">${escapeHtml(s.snippet.substring(0, 100))}...</div>` : ''}
-            </div>
-        `).join('');
-    }
-
     function toggleDoc() {
         docPanel.classList.toggle('collapsed');
+        docToggle.textContent = docPanel.classList.contains('collapsed') ? '+' : '−';
     }
 
     async function handleSave() {
         if (!currentDocument || loading) return;
 
-        // Extract title from first heading or first line
         let title = 'Research Note';
         const lines = currentDocument.split('\n');
         for (const line of lines) {
@@ -379,7 +371,8 @@
             if (!res.ok) throw new Error('Save failed');
             const data = await res.json();
 
-            addMessage('system', `Saved as: ${data.filename || title}`);
+            addMessage('system', `✓ Saved as: <strong>${escapeHtml(data.filename || title)}</strong>`);
+            statusEl.textContent = 'Saved!';
         } catch (e) {
             addMessage('system', 'Failed to save: ' + e.message);
         } finally {
@@ -403,4 +396,13 @@
         div.textContent = text;
         return div.innerHTML;
     }
+
+    // Expose for inline handlers
+    window.buildNote = {
+        refine: () => {
+            chatInput.focus();
+            chatInput.placeholder = 'What would you like to add or change?';
+        },
+        save: handleSave
+    };
 })();
