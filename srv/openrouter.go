@@ -304,21 +304,3 @@ func callOpenRouter(apiKey string, req OpenRouterRequest) (string, error) {
 	return orResp.Choices[0].Message.Content, nil
 }
 
-// BuildNoteWithLLM uses Claude Sonnet 4.6 for research synthesis
-func BuildNoteWithLLM(prompt string) (string, error) {
-	apiKey := loadOpenRouterAPIKey()
-	if apiKey == "" {
-		return "", fmt.Errorf("OPENROUTER_API_KEY not set")
-	}
-
-	messages := []OpenRouterMessage{
-		{Role: "user", Content: prompt},
-	}
-
-	req := OpenRouterRequest{
-		Model:    "anthropic/claude-sonnet-4.6",
-		Messages: messages,
-	}
-
-	return callOpenRouter(apiKey, req)
-}
