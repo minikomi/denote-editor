@@ -2773,7 +2773,24 @@ Capitol Hill is the neighborhood to explore:
 1. Cortado for espresso lovers
 2. Pour-over for single origins`
 
-	writePrompt := context + `
+	var writePrompt string
+	if document != "" {
+		// Refinement mode - preserve existing content
+		writePrompt = context + `
+REFINE the existing document based on the user's request.
+` + formatRules + `
+
+CRITICAL REFINEMENT RULES:
+- PRESERVE the existing structure and content
+- Only ADD or MODIFY what the user specifically requested
+- Do NOT rewrite sections that weren't mentioned
+- Do NOT change the title unless asked
+- Keep the same tone and style as the original
+
+Output the refined note (preserving unchanged sections):`
+	} else {
+		// New document mode
+		writePrompt = context + `
 Write a research note on this topic.
 ` + formatRules + `
 
@@ -2789,6 +2806,7 @@ Rules:
 - Be concise but thorough
 
 Output the complete note:`
+	}
 
 	finalDoc, err := BuildNoteWithLLM(writePrompt)
 	if err != nil {

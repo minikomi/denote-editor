@@ -2,6 +2,7 @@ package srv
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -260,10 +261,12 @@ func callOpenRouter(apiKey string, req OpenRouterRequest) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("marshal request: %w", err)
 	}
-	
 
+	// Use background context to avoid cancellation from client disconnect
+	ctx, cancel := context.WithTimeout(context.Background(), 180*time.Second)
+	defer cancel()
 
-	httpReq, err := http.NewRequest("POST", openRouterAPI, bytes.NewReader(reqBody))
+	httpReq, err := http.NewRequestWithContext(ctx, "POST", openRouterAPI, bytes.NewReader(reqBody))
 	if err != nil {
 		return "", fmt.Errorf("create request: %w", err)
 	}
@@ -273,7 +276,7 @@ func callOpenRouter(apiKey string, req OpenRouterRequest) (string, error) {
 	httpReq.Header.Set("HTTP-Referer", "https://denote.exe.xyz")
 	httpReq.Header.Set("X-Title", "Denote Web")
 
-	client := &http.Client{Timeout: 120 * time.Second}
+	client := &http.Client{}
 	resp, err := client.Do(httpReq)
 	if err != nil {
 		return "", fmt.Errorf("request failed: %w", err)
@@ -301,7 +304,7 @@ func callOpenRouter(apiKey string, req OpenRouterRequest) (string, error) {
 	return orResp.Choices[0].Message.Content, nil
 }
 
-// BuildNoteWithLLM uses GLM-5 with minimal reasoning for fast research synthesis
+// BuildNoteWithLLM uses Claude Sonnet 4.6 for research synthesis
 func BuildNoteWithLLM(prompt string) (string, error) {
 	apiKey := loadOpenRouterAPIKey()
 	if apiKey == "" {
@@ -313,7 +316,7 @@ func BuildNoteWithLLM(prompt string) (string, error) {
 	}
 
 	req := OpenRouterRequest{
-		Model:    "deepseek/deepseek-v3.2",
+		Model:    "anthropic/claude-sonnet-4.6",
 		Messages: messages,
 	}
 
