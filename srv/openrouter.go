@@ -313,7 +313,7 @@ func BuildNoteWithLLM(prompt string) (string, error) {
 	}
 
 	req := OpenRouterRequest{
-		Model:    "x-ai/grok-4.1-fast",
+		Model:    "deepseek/deepseek-v3.2",
 		Messages: messages,
 	}
 
