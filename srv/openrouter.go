@@ -219,8 +219,9 @@ Text:
 	}
 
 	req := OpenRouterRequest{
-		Model:    "z-ai/glm-5",
-		Messages: messages,
+		Model:     "z-ai/glm-5",
+		Messages:  messages,
+		Reasoning: &ReasoningConfig{Effort: "low"},
 	}
 
 	resp, err := callOpenRouter(apiKey, req)
@@ -312,8 +313,9 @@ func BuildNoteWithLLM(prompt string) (string, error) {
 	}
 
 	req := OpenRouterRequest{
-		Model:    "z-ai/glm-5",
-		Messages: messages,
+		Model:     "z-ai/glm-5",
+		Messages:  messages,
+		Reasoning: &ReasoningConfig{Effort: "low"},
 	}
 
 	return callOpenRouter(apiKey, req)
