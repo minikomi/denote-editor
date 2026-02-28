@@ -253,9 +253,13 @@
     }
 
     function renderDocument(content) {
-        // Pre-process: strip malformed Gemini links before any other processing
-        // Pattern: "https:/url" target"blank">Text<a> -> just Text
-        content = content.replace(/"https?:[^"]*"\s*target[^>]*>([^<]+)<\/?a?>/gi, '$1');
+        // Pre-process: strip ALL malformed Gemini link garbage before any other processing
+        // Pattern: "https:/url" target"blank">Text -> Text
+        content = content.replace(/"https?:[^"]*"\s*target[^>]*>/gi, '');
+        // Pattern: "blank">Text or "_blank">Text -> Text  
+        content = content.replace(/"_?blank"?\s*>/gi, '');
+        // Pattern: <a> or </a> tags
+        content = content.replace(/<\/?a>/gi, '');
         
         const lines = content.split('\n');
         let html = '';
@@ -300,11 +304,10 @@
         if (inList) html += '</ul>';
         
         // Final cleanup: remove malformed link garbage from Gemini
-        // Remove patterns like: "https:/..." target"blank">Text or "_blank">Text
+        // Gemini outputs patterns like: "blank">Text or "_blank">Text
         html = html.replace(/"https?:[^"]*"\s*target[^>]*>/gi, '');
-        html = html.replace(/"_?blank"?>/gi, '');
-        html = html.replace(/target"_?blank"?>/gi, '');
-        // Remove stray <a> and </a> tags
+        html = html.replace(/"_?blank"?\s*>/gi, '');
+        // Remove stray <a> and </a> tags  
         html = html.replace(/<\/?a>/gi, '');
         
         docContent.innerHTML = `<div class="doc-preview">${html}</div>`;

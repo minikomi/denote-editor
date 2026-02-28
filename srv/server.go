@@ -2531,9 +2531,18 @@ func (s *Server) HandleBuildNoteAgent(w http.ResponseWriter, r *http.Request) {
 	// Step 1: Ask LLM what to search for
 	sendJSON("status", map[string]string{"message": "Planning research..."})
 
-	planPrompt := fmt.Sprintf(`Generate 1-3 web search queries for: "%s"
+	planPrompt := fmt.Sprintf(`Generate search queries to research: "%s"
 
-Output only the search queries, one per line:`,
+Break this down into component questions that can be synthesized into a complete picture:
+- Background/fundamentals (what is it, how does it work)
+- Specific details the user is asking about
+- Practical aspects (comparisons, recommendations, current state)
+- Recent developments if relevant
+
+Output 2-5 focused search queries, one per line.
+Make each query specific and searchable - not just the user's words rephrased.
+
+Queries:`,
 		req.Message)
 
 	// If there's already a document, check if we need search or just editing
@@ -2541,8 +2550,15 @@ Output only the search queries, one per line:`,
 		planPrompt = fmt.Sprintf(`Document exists. User says: "%s"
 
 Is this an edit (reformat/shorten/fix) or need new info?
+
 For edits output: NO_SEARCH_NEEDED
-For new info output 1-3 search queries, one per line:`,
+
+For new info, break it down into component searches:
+- What specific new information is needed?
+- What context or background would help?
+- Any comparisons or alternatives to explore?
+
+Output NO_SEARCH_NEEDED or 2-5 search queries, one per line:`,
 			req.Message)
 	}
 
@@ -2565,13 +2581,17 @@ For new info output 1-3 search queries, one per line:`,
 			continue
 		}
 		// Clean up numbered lists like "1. query" or "- query"
-		line = strings.TrimPrefix(line, "1. ")
-		line = strings.TrimPrefix(line, "2. ")
-		line = strings.TrimPrefix(line, "3. ")
+		for i := 1; i <= 9; i++ {
+			line = strings.TrimPrefix(line, fmt.Sprintf("%d. ", i))
+		}
 		line = strings.TrimPrefix(line, "- ")
 		if line != "" && len(line) > 3 {
 			queries = append(queries, line)
 		}
+	}
+	// Cap at 5 queries max
+	if len(queries) > 5 {
+		queries = queries[:5]
 	}
 
 	// Collect all search results (protected by mutex for parallel access)
@@ -2684,90 +2704,133 @@ For new info output 1-3 search queries, one per line:`,
 		searchResults.WriteString("\n")
 	}
 
-	// Step 3: Synthesize with full context
-	sendJSON("status", map[string]string{"message": "Synthesizing document..."})
+	formatRules := `
+FORMAT - This is org-mode, not Markdown:
+- Links: [[https://example.com][Link Text]] (NOT markdown style)
+- Headers: * top level, ** second level, *** third level  
+- Unordered lists: - item (hyphen + space)
+- Ordered lists: 1. item (number + dot + space)
+`
 
-	var synthesizePrompt strings.Builder
-	synthesizePrompt.WriteString("You are a research assistant building a comprehensive document.\n\n")
-
+	// Build context string used by both phases
+	var contextBuilder strings.Builder
 	if req.Document != "" {
-		synthesizePrompt.WriteString("=== CURRENT DOCUMENT ===\n")
-		synthesizePrompt.WriteString(req.Document)
-		synthesizePrompt.WriteString("\n\n")
+		contextBuilder.WriteString("=== CURRENT DOCUMENT ===\n")
+		contextBuilder.WriteString(req.Document)
+		contextBuilder.WriteString("\n\n")
 	}
-
 	if len(req.Sources) > 0 {
-		synthesizePrompt.WriteString("=== EXISTING SOURCES ===\n")
+		contextBuilder.WriteString("=== EXISTING SOURCES ===\n")
 		for i, src := range req.Sources {
-			fmt.Fprintf(&synthesizePrompt, "[%d] %s: %s\n", i+1, src.Title, src.URL)
+			fmt.Fprintf(&contextBuilder, "[%d] %s: %s\n", i+1, src.Title, src.URL)
 		}
-		synthesizePrompt.WriteString("\n")
+		contextBuilder.WriteString("\n")
 	}
-
-	synthesizePrompt.WriteString("=== USER REQUEST ===\n")
-	synthesizePrompt.WriteString(req.Message)
-	synthesizePrompt.WriteString("\n\n")
-
+	contextBuilder.WriteString("=== USER REQUEST ===\n")
+	contextBuilder.WriteString(req.Message)
+	contextBuilder.WriteString("\n\n")
 	if searchResults.Len() > 0 {
-		synthesizePrompt.WriteString("=== NEW RESEARCH ===\n")
-		synthesizePrompt.WriteString(searchResults.String())
-		synthesizePrompt.WriteString("\n")
+		contextBuilder.WriteString("=== RESEARCH ===\n")
+		contextBuilder.WriteString(searchResults.String())
+		contextBuilder.WriteString("\n")
+	}
+	context := contextBuilder.String()
+
+	// Step 3a: Generate outline
+	sendJSON("status", map[string]string{"message": "Creating outline..."})
+
+	outlinePrompt := context + `
+Create an outline for a research note on this topic.
+
+Output format - a * title, then ** sections with 1-line descriptions:
+* [Title]
+
+** [Section 1 name]
+[One line: what this section will cover]
+
+** [Section 2 name]  
+[One line: what this section will cover]
+
+(3-5 sections total)
+
+Output the outline:
+`
+
+	outline, err := BuildNoteWithLLM(outlinePrompt)
+	if err != nil {
+		sendJSON("error", map[string]string{"message": "Outline failed: " + err.Error()})
+		return
 	}
 
-	exampleNote := `
-=== EXAMPLE OUTPUT ===
-* Best Coffee Shops in Seattle
+	slog.Info("Build Note outline", "outline", outline)
+	sendJSON("outline", map[string]string{"content": outline})
 
+	// Step 3b: Fill in the document
+	sendJSON("status", map[string]string{"message": "Writing document..."})
+
+	exampleSection := `
+=== EXAMPLE SECTION ===
 ** Historic Roasters
 
-Seattle's coffee culture began with [[https://www.starbucks.com/about][Starbucks]] at Pike Place Market in 1971. Today, [[https://www.stumptowncoffee.com][Stumptown Coffee]] and [[https://victrola.com][Victrola Coffee]] represent the city's specialty coffee evolution.
+Seattle's coffee scene started with [[https://www.starbucks.com/about][Starbucks]] at Pike Place in 1971. The big names now:
+- [[https://www.stumptowncoffee.com][Stumptown]] - Portland origin but strong Seattle presence
+- [[https://victrola.com][Victrola]] - local favorite, great pour-overs
 
-** Modern Third Wave
+*** Key Players
 
-The neighborhood of Capitol Hill hosts many innovative cafes. Visitors should check [[https://seattle.eater.com/maps/best-coffee-seattle][Eater Seattle's guide]] for current recommendations.
+Espresso Vivace basically invented latte art here. Worth a visit.
 === END EXAMPLE ===
 `
 
-	linkFormatRules := `
-CRITICAL - Link Format:
-- This is ORG-MODE format, NOT Markdown
-- CORRECT: [[https://example.com][Link Text]]
-- WRONG: [Link Text](https://example.com)
-- WRONG: [text][url] or (url)[text]
-- Links go inline within sentences naturally
-- Keep link text short (2-5 words)
+	fillPrompt := context + "\n=== OUTLINE ===\n" + outline + "\n\n" + `
+Now write the full document following this outline.
+` + exampleSection + formatRules + `
+Rules:
+- Follow the outline structure
+- 1-3 paragraphs per ** section
+- Add *** subsections where it helps organize
+- Use lists for comparisons, steps, quick facts
+- Include source links inline naturally
+- Casual tone - like personal research notes
+- Keep a short intro line right after the * title
+
+Output the complete note:
 `
 
-	if req.Document != "" {
-		synthesizePrompt.WriteString(`Write an updated version of the document incorporating the user's request.
-` + exampleNote + linkFormatRules + `
-Rules:
-- Keep existing content, add new sections as needed
-- No HTML tags, no markdown syntax
-- Casual, readable tone
+	slog.Info("Build Note starting document fill")
 
-Output the complete updated note:
-`)
-	} else {
-		synthesizePrompt.WriteString(`Write a research note (3-5 paragraphs) about the topic.
-` + exampleNote + linkFormatRules + `
-Rules:
-- Include 2-4 source links inline within the text
-- No HTML tags, no markdown syntax
-- Casual, readable tone - like personal research notes
-
-Output the note:
-`)
+	// Run LLM call with heartbeat to keep connection alive
+	type llmResult struct {
+		document string
+		err      error
 	}
+	resultCh := make(chan llmResult, 1)
+	go func() {
+		doc, err := BuildNoteWithLLM(fillPrompt)
+		resultCh <- llmResult{doc, err}
+	}()
 
+	// Send heartbeat every 10s while waiting
+	heartbeat := time.NewTicker(10 * time.Second)
+	defer heartbeat.Stop()
 
-
-
-	document, err := BuildNoteWithLLM(synthesizePrompt.String())
-	if err != nil {
-		sendJSON("error", map[string]string{"message": "Synthesis failed: " + err.Error()})
-		return
+	var document string
+waitLoop:
+	for {
+		select {
+		case result := <-resultCh:
+			if result.err != nil {
+				slog.Error("Build Note fill failed", "error", result.err)
+				sendJSON("error", map[string]string{"message": "Synthesis failed: " + result.err.Error()})
+				return
+			}
+			document = result.document
+			break waitLoop
+		case <-heartbeat.C:
+			sendJSON("status", map[string]string{"message": "Writing document..."})
+		}
 	}
+	slog.Info("Build Note document complete", "length", len(document))
 
 	// Send final document
 	sendJSON("document", map[string]interface{}{
@@ -2776,6 +2839,358 @@ Output the note:
 	})
 
 	sendJSON("done", map[string]string{})
+}
+
+// HandleBuildNoteDatastar handles research with Datastar SSE format
+func (s *Server) HandleBuildNoteDatastar(w http.ResponseWriter, r *http.Request) {
+	if s.KagiAPIKey == "" {
+		http.Error(w, "Kagi API key not configured", http.StatusServiceUnavailable)
+		return
+	}
+
+	// Parse form data (Datastar sends form-encoded)
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "Invalid form data", http.StatusBadRequest)
+		return
+	}
+	message := r.FormValue("message")
+	document := r.FormValue("document")
+	noteID := r.FormValue("noteId")
+
+	if message == "" {
+		http.Error(w, "Message required", http.StatusBadRequest)
+		return
+	}
+
+	// Set up SSE
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Connection", "keep-alive")
+	w.Header().Set("X-Accel-Buffering", "no")
+
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		http.Error(w, "Streaming not supported", http.StatusInternalServerError)
+		return
+	}
+
+	// Datastar 1.0 helpers
+	sendFragment := func(html string) {
+		fmt.Fprintf(w, "event: datastar-patch-elements\n")
+		fmt.Fprintf(w, "data: fragments %s\n\n", html)
+		flusher.Flush()
+	}
+
+	sendSignals := func(signals map[string]interface{}) {
+		data, _ := json.Marshal(signals)
+		fmt.Fprintf(w, "event: datastar-patch-signals\n")
+		fmt.Fprintf(w, "data: signals %s\n\n", string(data))
+		flusher.Flush()
+	}
+
+	addStatus := func(msg string) {
+		html := fmt.Sprintf(`<div id="status" class="status"><span class="spinner"></span>%s</div>`, template.HTMLEscapeString(msg))
+		sendFragment(html)
+	}
+
+	addSearchChip := func(query string, status string) {
+		id := fmt.Sprintf("search-%d", time.Now().UnixNano())
+		class := "search-chip"
+		if status == "done" {
+			class += " done"
+		}
+		html := fmt.Sprintf(`<div id="%s" class="%s">%s</div>`, id, class, template.HTMLEscapeString(query))
+		fmt.Fprintf(w, "event: datastar-patch-elements\n")
+		fmt.Fprintf(w, "data: merge append\n")
+		fmt.Fprintf(w, "data: selector #searches\n")
+		fmt.Fprintf(w, "data: fragments %s\n\n", html)
+		flusher.Flush()
+	}
+
+	setError := func(msg string) {
+		html := fmt.Sprintf(`<div id="status" class="status error">Error: %s</div>`, template.HTMLEscapeString(msg))
+		sendFragment(html)
+		sendSignals(map[string]interface{}{"loading": false})
+	}
+
+	// Step 1: Plan searches
+	addStatus("Planning research...")
+
+	planPrompt := fmt.Sprintf(`Generate search queries to research: "%s"
+
+Break this down into component questions that can be synthesized later:
+- Background/fundamentals (what does someone need to understand first?)
+- Specific details the user wants
+- Practical aspects (comparisons, recommendations, how-tos)
+- Recent developments if relevant
+
+Generate 2-5 focused search queries - not just the user's words rephrased.
+
+Output NO_SEARCH_NEEDED if this can be answered from the current document, or the search queries one per line:`,
+		message)
+
+	if document != "" {
+		planPrompt = fmt.Sprintf(`Given this document:
+---
+%s
+---
+
+The user wants: "%s"
+
+If this can be answered from existing content, output NO_SEARCH_NEEDED.
+
+For new info, break it down into component searches:
+- What specific new information is needed?
+- What context or background would help?
+- Any comparisons or alternatives to explore?
+
+Output NO_SEARCH_NEEDED or 2-5 search queries, one per line:`,
+			document, message)
+	}
+
+	searches, err := BuildNoteWithLLM(planPrompt)
+	if err != nil {
+		setError("Planning failed: " + err.Error())
+		return
+	}
+
+	// Parse queries
+	queries := []string{}
+	for _, line := range strings.Split(searches, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(strings.ToLower(line), "no_search") {
+			continue
+		}
+		for i := 1; i <= 9; i++ {
+			line = strings.TrimPrefix(line, fmt.Sprintf("%d. ", i))
+			line = strings.TrimPrefix(line, fmt.Sprintf("%d.", i))
+		}
+		line = strings.TrimPrefix(line, "- ")
+		line = strings.TrimSpace(line)
+		if line != "" && len(queries) < 5 {
+			queries = append(queries, line)
+		}
+	}
+
+	slog.Info("Build Note DS planning result", "searches", strings.Join(queries, " | "))
+
+	// Step 2: Execute searches in parallel
+	type dsSearchResult struct {
+		Query      string
+		Output     string
+		References []struct {
+			Title   string `json:"title"`
+			Snippet string `json:"snippet"`
+			URL     string `json:"url"`
+		}
+	}
+	var searchResultsList []dsSearchResult
+	var resultsMu sync.Mutex
+
+	if len(queries) > 0 {
+		addStatus(fmt.Sprintf("Searching (%d queries)...", len(queries)))
+
+		var wg sync.WaitGroup
+		for _, query := range queries {
+			wg.Add(1)
+			go func(q string) {
+				defer wg.Done()
+				addSearchChip(q, "searching")
+
+				apiURL := "https://kagi.com/api/v0/fastgpt"
+				reqBody, _ := json.Marshal(map[string]interface{}{
+					"query":        q,
+					"web_search":   true,
+					"cache":        true,
+				})
+
+				req, _ := http.NewRequest("POST", apiURL, bytes.NewReader(reqBody))
+				req.Header.Set("Authorization", "Bot "+s.KagiAPIKey)
+				req.Header.Set("Content-Type", "application/json")
+
+				client := &http.Client{Timeout: 60 * time.Second}
+				resp, err := client.Do(req)
+				if err != nil {
+					slog.Error("Kagi search failed", "query", q, "error", err)
+					return
+				}
+				defer resp.Body.Close()
+
+				var kagiResp struct {
+					Data struct {
+						Output     string `json:"output"`
+						References []struct {
+							Title   string `json:"title"`
+							Snippet string `json:"snippet"`
+							URL     string `json:"url"`
+						} `json:"references"`
+					} `json:"data"`
+				}
+				if err := json.NewDecoder(resp.Body).Decode(&kagiResp); err != nil {
+					slog.Error("Kagi decode failed", "query", q, "error", err)
+					return
+				}
+
+				resultsMu.Lock()
+				searchResultsList = append(searchResultsList, dsSearchResult{
+					Query:      q,
+					Output:     kagiResp.Data.Output,
+					References: kagiResp.Data.References,
+				})
+				resultsMu.Unlock()
+			}(query)
+		}
+		wg.Wait()
+	}
+
+	// Build context
+	var dsContextBuilder strings.Builder
+	if document != "" {
+		dsContextBuilder.WriteString("=== CURRENT DOCUMENT ===\n")
+		dsContextBuilder.WriteString(document)
+		dsContextBuilder.WriteString("\n\n")
+	}
+	dsContextBuilder.WriteString("=== USER REQUEST ===\n")
+	dsContextBuilder.WriteString(message)
+	dsContextBuilder.WriteString("\n\n")
+
+	var allRefs []map[string]string
+	if len(searchResultsList) > 0 {
+		dsContextBuilder.WriteString("=== RESEARCH RESULTS ===\n")
+		for _, sr := range searchResultsList {
+			dsContextBuilder.WriteString(fmt.Sprintf("\n--- Search: %s ---\n%s\n", sr.Query, sr.Output))
+			for _, ref := range sr.References {
+				allRefs = append(allRefs, map[string]string{
+					"title": ref.Title,
+					"url":   ref.URL,
+				})
+			}
+		}
+		dsContextBuilder.WriteString("\n")
+	}
+	context := dsContextBuilder.String()
+
+	// Format rules
+	formatRules := `
+FORMAT - This is org-mode, not Markdown:
+- Links: [[https://example.com][Link Text]] (NOT markdown style)
+- Headers: * top level, ** second level, *** third level  
+- Unordered lists: - item (hyphen + space)
+- Ordered lists: 1. item`
+
+	// Step 3a: Generate outline
+	addStatus("Creating outline...")
+
+	outlinePrompt := context + `
+Create an outline for a research note on this topic.
+` + formatRules + `
+
+Output an outline with:
+- A * title (single line)
+- 3-5 ** section headers
+- One line under each header describing what it will cover
+
+Keep it casual like personal research notes. Output only the outline:`
+
+	outline, err := BuildNoteWithLLM(outlinePrompt)
+	if err != nil {
+		setError("Outline failed: " + err.Error())
+		return
+	}
+
+	slog.Info("Build Note DS outline", "outline", outline[:min(200, len(outline))])
+
+	// Show outline in UI
+	outlineHTML := fmt.Sprintf(`<div id="outline" class="outline"><pre>%s</pre></div>`, template.HTMLEscapeString(outline))
+	sendFragment(outlineHTML)
+
+	// Step 3b: Fill in document with heartbeat
+	addStatus("Writing document...")
+
+	exampleSection := `** Section Title
+
+Short intro line about this section.
+
+Main content here - 2-3 paragraphs with [[https://example.com][inline links]] to sources.
+Use lists where helpful:
+- Key point one
+- Key point two
+
+*** Subsection if needed
+
+More detail here.`
+
+	fillPrompt := context + "\n=== OUTLINE ===\n" + outline + "\n\n" + `
+Now write the full document following this outline.
+` + formatRules + `
+
+Example of a well-written section:
+` + exampleSection + `
+
+Rules:
+- Write 1-3 paragraphs per ** section
+- Add *** subsections where helpful
+- Include [[url][text]] links inline
+- Keep casual research-note tone
+- Keep a short intro line right after the * title
+
+Output the complete note:
+`
+
+	// Run LLM in goroutine with heartbeat
+	type llmResult struct {
+		text string
+		err  error
+	}
+	resultCh := make(chan llmResult, 1)
+	go func() {
+		text, err := BuildNoteWithLLM(fillPrompt)
+		resultCh <- llmResult{text, err}
+	}()
+
+	heartbeat := time.NewTicker(8 * time.Second)
+	defer heartbeat.Stop()
+
+	var finalDoc string
+waitLoop:
+	for {
+		select {
+		case result := <-resultCh:
+			if result.err != nil {
+				setError("Writing failed: " + result.err.Error())
+				return
+			}
+			finalDoc = result.text
+			break waitLoop
+		case <-heartbeat.C:
+			addStatus("Writing document...")
+		}
+	}
+
+	slog.Info("Build Note DS complete", "length", len(finalDoc))
+
+	// Send final document
+	sendSignals(map[string]interface{}{
+		"document": finalDoc,
+		"noteId":   noteID,
+		"loading":  false,
+	})
+
+	// Send references
+	if len(allRefs) > 0 {
+		var refsHTML strings.Builder
+		refsHTML.WriteString(`<div id="references" class="references"><h3>Sources</h3><ul>`)
+		for _, ref := range allRefs {
+			refsHTML.WriteString(fmt.Sprintf(`<li><a href="%s" target="_blank">%s</a></li>`,
+				template.HTMLEscapeString(ref["url"]),
+				template.HTMLEscapeString(ref["title"])))
+		}
+		refsHTML.WriteString(`</ul></div>`)
+		sendFragment(refsHTML.String())
+	}
+
+	// Clear status
+	sendFragment(`<div id="status" class="status done">Done!</div>`)
 }
 
 // HandleResearchPage serves the research agent page
@@ -2880,6 +3295,7 @@ func (s *Server) Serve(addr string, publishedDir string) error {
 	mux.HandleFunc("GET /research", s.HandleResearchPage)
 	mux.HandleFunc("GET /build-note", s.HandleBuildNotePage)
 	mux.HandleFunc("POST /api/build-note/agent", s.HandleBuildNoteAgent)
+	mux.HandleFunc("POST /api/build-note/datastar", s.HandleBuildNoteDatastar)
 	mux.HandleFunc("POST /api/kagi-fastgpt", s.HandleKagiFastGPT)
 	mux.HandleFunc("POST /api/research", s.HandleResearchAPI)
 	mux.HandleFunc("GET /voice", s.HandleVoicePage)
