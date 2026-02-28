@@ -1880,15 +1880,19 @@
         }
         
         if (linkText) {
+            let newCursorPos;
             if (editingLink) {
                 // Replace existing link
                 const text = textarea.value;
                 textarea.value = text.substring(0, editingLink.start) + linkText + text.substring(editingLink.end);
+                newCursorPos = editingLink.start + linkText.length;
             } else {
                 // Insert new link (replace selected text if any)
                 const text = textarea.value;
                 textarea.value = text.substring(0, linkInsertPos) + linkText + text.substring(linkInsertEnd);
+                newCursorPos = linkInsertPos + linkText.length;
             }
+            textarea.selectionStart = textarea.selectionEnd = newCursorPos;
             updateOverlay();
             scheduleSave();
         }
