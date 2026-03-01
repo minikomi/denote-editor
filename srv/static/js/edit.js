@@ -2768,7 +2768,74 @@
         imageFileInput.click();
     }
     
-    function uploadImage(file, placeholder, uploadId) {
+    // Client-side image compression: resize large images before uploading
+    // to reduce upload time and server processing
+    function compressImage(file, maxDimension = 2000, quality = 0.85) {
+        return new Promise((resolve, reject) => {
+            // Skip GIFs (may be animated) and small files (<500KB)
+            if (file.type === 'image/gif' || file.size < 500 * 1024) {
+                resolve(file);
+                return;
+            }
+
+            const img = new Image();
+            const url = URL.createObjectURL(file);
+
+            img.onload = () => {
+                URL.revokeObjectURL(url);
+
+                let { width, height } = img;
+
+                // Only resize if larger than maxDimension
+                if (width <= maxDimension && height <= maxDimension) {
+                    // Still re-encode as JPEG to compress if large
+                    if (file.size < 1024 * 1024) {
+                        resolve(file);
+                        return;
+                    }
+                }
+
+                // Calculate new dimensions
+                if (width > maxDimension || height > maxDimension) {
+                    if (width > height) {
+                        height = Math.round(height * maxDimension / width);
+                        width = maxDimension;
+                    } else {
+                        width = Math.round(width * maxDimension / height);
+                        height = maxDimension;
+                    }
+                }
+
+                const canvas = document.createElement('canvas');
+                canvas.width = width;
+                canvas.height = height;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, width, height);
+
+                canvas.toBlob((blob) => {
+                    if (!blob) {
+                        resolve(file); // Fallback to original
+                        return;
+                    }
+                    const compressed = new File([blob], file.name.replace(/\.[^.]+$/, '.jpg'), {
+                        type: 'image/jpeg',
+                        lastModified: file.lastModified,
+                    });
+                    console.log(`Compressed ${file.name}: ${(file.size/1024).toFixed(0)}KB → ${(compressed.size/1024).toFixed(0)}KB`);
+                    resolve(compressed);
+                }, 'image/jpeg', quality);
+            };
+
+            img.onerror = () => {
+                URL.revokeObjectURL(url);
+                resolve(file); // Fallback to original on error
+            };
+
+            img.src = url;
+        });
+    }
+
+    function uploadImage(file, placeholder, uploadId, retries = 2) {
         return new Promise((resolve, reject) => {
             const formData = new FormData();
             formData.append('image', file);
@@ -2796,8 +2863,32 @@
                 }
             });
             
-            xhr.addEventListener('error', () => reject(new Error('Network error')));
+            xhr.addEventListener('error', () => {
+                if (retries > 0) {
+                    console.log(`Upload retry for ${file.name}, ${retries} left`);
+                    setTimeout(() => {
+                        uploadImage(file, placeholder, uploadId, retries - 1)
+                            .then(resolve).catch(reject);
+                    }, 1000);
+                } else {
+                    reject(new Error('Network error'));
+                }
+            });
             xhr.addEventListener('abort', () => reject(new Error('Upload aborted')));
+            
+            // Timeout: 30 seconds
+            xhr.timeout = 30000;
+            xhr.addEventListener('timeout', () => {
+                if (retries > 0) {
+                    console.log(`Upload timeout retry for ${file.name}, ${retries} left`);
+                    setTimeout(() => {
+                        uploadImage(file, placeholder, uploadId, retries - 1)
+                            .then(resolve).catch(reject);
+                    }, 1000);
+                } else {
+                    reject(new Error('Upload timed out'));
+                }
+            });
             
             xhr.open('POST', '/api/upload-image');
             xhr.send(formData);
@@ -2819,13 +2910,19 @@
         const allPlaceholders = placeholders.map(p => p.text).join('\n');
         insertAtCursor(allPlaceholders + '\n');
         
-        // Start all uploads in parallel with progress tracking
+        // Compress then upload all images in parallel
         placeholders.forEach(({ file, id, text: placeholder }) => {
             activeUploads++;
             uploadProgressData[id] = { loaded: 0, total: file.size };
             updateUploadProgress();
             
-            uploadImage(file, placeholder, id)
+            compressImage(file)
+                .then(compressed => {
+                    // Update total size to reflect compressed size
+                    uploadProgressData[id] = { loaded: 0, total: compressed.size };
+                    updateUploadProgress();
+                    return uploadImage(compressed, placeholder, id);
+                })
                 .then(data => {
                     // Replace placeholder with actual link, preserving cursor
                     const cursorPos = textarea.selectionStart;
