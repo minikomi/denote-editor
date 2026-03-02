@@ -1504,58 +1504,6 @@ func (s *Server) HandleUploadImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Read EXIF orientation before decoding (only for JPEG)
-	var orientation int = 1 // Default: normal orientation
-	if contentType == "image/jpeg" {
-		exifData, err := exif.Decode(file)
-		if err == nil {
-			if orientTag, err := exifData.Get(exif.Orientation); err == nil {
-				if o, err := orientTag.Int(0); err == nil {
-					orientation = o
-					if orientation != 1 {
-						slog.Info("detected EXIF orientation", "orientation", orientation)
-					}
-				}
-			}
-		}
-		// Seek back to start for image decoding
-		if seeker, ok := file.(io.Seeker); ok {
-			seeker.Seek(0, io.SeekStart)
-		}
-	}
-
-	// Decode the image
-	img, _, err := image.Decode(file)
-	if err != nil {
-		http.Error(w, "Failed to decode image", 400)
-		return
-	}
-
-	// Apply EXIF orientation correction
-	if orientation != 1 {
-		img = applyExifOrientation(img, orientation)
-		slog.Info("applied EXIF orientation correction")
-	}
-
-	// Resize if larger than 2000px on longest side
-	const maxDimension = 2000
-	bounds := img.Bounds()
-	origWidth := bounds.Dx()
-	origHeight := bounds.Dy()
-
-	if origWidth > maxDimension || origHeight > maxDimension {
-		var newWidth, newHeight int
-		if origWidth > origHeight {
-			newWidth = maxDimension
-			newHeight = origHeight * maxDimension / origWidth
-		} else {
-			newHeight = maxDimension
-			newWidth = origWidth * maxDimension / origHeight
-		}
-		img = resizeImage(img, newWidth, newHeight)
-		slog.Info("resized image", "from", fmt.Sprintf("%dx%d", origWidth, origHeight), "to", fmt.Sprintf("%dx%d", newWidth, newHeight))
-	}
-
 	// Create images directory
 	imagesDir := filepath.Join(s.NotesDir, "images")
 	if err := os.MkdirAll(imagesDir, 0755); err != nil {
@@ -1575,8 +1523,96 @@ func (s *Server) HandleUploadImage(w http.ResponseWriter, r *http.Request) {
 		hex.EncodeToString(randomBytes),
 		ext)
 
-	// Save file
 	dstPath := filepath.Join(imagesDir, filename)
+
+	// Fast path for JPEG: check if we can save raw bytes without decode/re-encode.
+	// The client-side compressImage() already handles EXIF orientation via canvas,
+	// resizes to <=2000px, and re-encodes as JPEG. So most uploads just need a copy.
+	const maxDimension = 2000
+	if contentType == "image/jpeg" {
+		// Check EXIF orientation
+		needsProcessing := false
+		exifData, err := exif.Decode(file)
+		if err == nil {
+			if orientTag, err := exifData.Get(exif.Orientation); err == nil {
+				if o, err := orientTag.Int(0); err == nil && o != 1 {
+					needsProcessing = true
+					slog.Info("JPEG needs EXIF rotation", "orientation", o)
+				}
+			}
+		}
+
+		if !needsProcessing {
+			// Check dimensions without full decode using DecodeConfig
+			file.(io.Seeker).Seek(0, io.SeekStart)
+			cfg, err := jpeg.DecodeConfig(file)
+			if err == nil && cfg.Width <= maxDimension && cfg.Height <= maxDimension {
+				// Fast path: just copy the raw bytes
+				file.(io.Seeker).Seek(0, io.SeekStart)
+				dst, err := os.Create(dstPath)
+				if err != nil {
+					http.Error(w, "Failed to save image", 500)
+					return
+				}
+				_, err = io.Copy(dst, file)
+				dst.Close()
+				if err != nil {
+					http.Error(w, "Failed to save image", 500)
+					return
+				}
+				slog.Info("uploaded image (fast path)", "filename", filename, "size", fmt.Sprintf("%dx%d", cfg.Width, cfg.Height))
+				w.Header().Set("Content-Type", "application/json")
+				json.NewEncoder(w).Encode(map[string]string{"path": "images/" + filename})
+				return
+			}
+		}
+
+		// Need full processing - seek back
+		file.(io.Seeker).Seek(0, io.SeekStart)
+	}
+
+	// Slow path: full decode, optional EXIF rotation, optional resize, re-encode
+	var orientation int = 1
+	if contentType == "image/jpeg" {
+		exifData, err := exif.Decode(file)
+		if err == nil {
+			if orientTag, err := exifData.Get(exif.Orientation); err == nil {
+				if o, err := orientTag.Int(0); err == nil {
+					orientation = o
+				}
+			}
+		}
+		file.(io.Seeker).Seek(0, io.SeekStart)
+	}
+
+	img, _, err := image.Decode(file)
+	if err != nil {
+		http.Error(w, "Failed to decode image", 400)
+		return
+	}
+
+	if orientation != 1 {
+		img = applyExifOrientation(img, orientation)
+		slog.Info("applied EXIF orientation correction")
+	}
+
+	bounds := img.Bounds()
+	origWidth := bounds.Dx()
+	origHeight := bounds.Dy()
+
+	if origWidth > maxDimension || origHeight > maxDimension {
+		var newWidth, newHeight int
+		if origWidth > origHeight {
+			newWidth = maxDimension
+			newHeight = origHeight * maxDimension / origWidth
+		} else {
+			newHeight = maxDimension
+			newWidth = origWidth * maxDimension / origHeight
+		}
+		img = resizeImage(img, newWidth, newHeight)
+		slog.Info("resized image", "from", fmt.Sprintf("%dx%d", origWidth, origHeight), "to", fmt.Sprintf("%dx%d", newWidth, newHeight))
+	}
+
 	dst, err := os.Create(dstPath)
 	if err != nil {
 		http.Error(w, "Failed to save image", 500)
@@ -1584,15 +1620,12 @@ func (s *Server) HandleUploadImage(w http.ResponseWriter, r *http.Request) {
 	}
 	defer dst.Close()
 
-	// Encode based on extension
 	if ext == ".jpg" {
 		err = jpeg.Encode(dst, img, &jpeg.Options{Quality: 85})
 	} else if ext == ".png" {
 		err = png.Encode(dst, img)
 	} else {
-		// For GIF, we need to re-read and copy the original file
-		// since we can't easily re-encode animated GIFs
-		file.Seek(0, 0)
+		file.(io.Seeker).Seek(0, io.SeekStart)
 		_, err = io.Copy(dst, file)
 	}
 	if err != nil {
@@ -1600,13 +1633,10 @@ func (s *Server) HandleUploadImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	slog.Info("uploaded image", "filename", filename)
+	slog.Info("uploaded image (slow path)", "filename", filename)
 
-	// Return the path for org-mode link
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{
-		"path": "images/" + filename,
-	})
+	json.NewEncoder(w).Encode(map[string]string{"path": "images/" + filename})
 }
 
 // resizeImage resizes an image to the specified dimensions using fast bilinear interpolation

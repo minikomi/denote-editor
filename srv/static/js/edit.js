@@ -2769,11 +2769,13 @@
     }
     
     // Client-side image compression: resize large images before uploading
-    // to reduce upload time and server processing
+    // to reduce upload time and server processing.
+    // Always re-encodes through canvas to strip EXIF and fix orientation,
+    // so the server can save bytes directly without re-decoding.
     function compressImage(file, maxDimension = 2000, quality = 0.85) {
         return new Promise((resolve, reject) => {
-            // Skip GIFs (may be animated) and small files (<500KB)
-            if (file.type === 'image/gif' || file.size < 500 * 1024) {
+            // Skip GIFs (may be animated)
+            if (file.type === 'image/gif') {
                 resolve(file);
                 return;
             }
@@ -2785,15 +2787,6 @@
                 URL.revokeObjectURL(url);
 
                 let { width, height } = img;
-
-                // Only resize if larger than maxDimension
-                if (width <= maxDimension && height <= maxDimension) {
-                    // Still re-encode as JPEG to compress if large
-                    if (file.size < 1024 * 1024) {
-                        resolve(file);
-                        return;
-                    }
-                }
 
                 // Calculate new dimensions
                 if (width > maxDimension || height > maxDimension) {
