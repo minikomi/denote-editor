@@ -254,6 +254,8 @@
                 if (tableInfo.headers.has(i)) {
                     classes.push('table-header');
                 }
+                // Render table cells with special styling
+                content = renderTableRow(line, tableInfo.separators.has(i));
             }
             
             // Block styling
@@ -286,6 +288,42 @@
             .replace(/>/g, '&gt;');
     }
     
+    function renderTableRow(line, isSeparator) {
+        if (isSeparator) {
+            // For separator rows (|---+---+---|), style the whole thing dimly
+            return `<span class="table-pipe">${escapeHtml(line)}</span>`;
+        }
+        // Parse table cells: |cell1|cell2|cell3|
+        const cells = [];
+        let current = '';
+        let inCell = false;
+        for (let i = 0; i < line.length; i++) {
+            const ch = line[i];
+            if (ch === '|') {
+                if (inCell) {
+                    cells.push(current);
+                    current = '';
+                }
+                cells.push('|');
+                inCell = true;
+            } else {
+                current += ch;
+            }
+        }
+        // Build HTML with styled pipes and cells
+        let html = '';
+        for (let i = 0; i < cells.length; i++) {
+            if (cells[i] === '|') {
+                html += '<span class="table-pipe">|</span>';
+            } else {
+                // Cell content - apply inline formatting
+                const cellHtml = renderInlineFormatting(escapeHtml(cells[i]));
+                html += `<span class="table-cell">${cellHtml}</span>`;
+            }
+        }
+        return html;
+    }
+
     function renderInlineFormatting(html) {
         // Uploading/summarizing placeholders - show with spinner
         html = html.replace(/\[\[(uploading|summarizing):([^\]]+)\]\]/g, (match, type, rest) => {
@@ -2930,7 +2968,11 @@
                         textarea.selectionStart = textarea.selectionEnd = cursorPos;
                     }
                     updateOverlay();
-                    scheduleSave();
+                    // Force immediate save after upload completes
+                    // (don't wait for debounce - user might navigate away)
+                    if (saveTimeout) clearTimeout(saveTimeout);
+                    isDirty = true;
+                    save();
                 })
                 .catch(err => {
                     console.error('Upload error:', err);

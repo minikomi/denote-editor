@@ -484,15 +484,28 @@ html, body {
     border-left: 3px solid #d4cfc0;
     padding-left: 8px;
     margin-left: -8px;
+    display: flex;
+    align-items: stretch;
 }
 
 .editor-overlay .line.table-row.table-separator {
-    color: #999;
+    color: #bbb;
 }
 
 .editor-overlay .line.table-row.table-header {
     background: #f8f6f0;
     font-weight: 600;
+}
+
+/* Table cell styling */
+.editor-overlay .table-pipe {
+    color: #ccc;
+    flex-shrink: 0;
+}
+
+.editor-overlay .table-cell {
+    padding: 0 4px;
+    white-space: pre;
 }
 
 /* Table controls bar - shown when cursor is in table */
