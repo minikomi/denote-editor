@@ -486,6 +486,8 @@ html, body {
     margin-left: -8px;
     display: flex;
     align-items: stretch;
+    overflow-x: auto;
+    white-space: nowrap;
 }
 
 .editor-overlay .line.table-row.table-separator {
