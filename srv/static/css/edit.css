@@ -360,7 +360,8 @@ html, body {
     position: absolute;
     top: 0;
     left: 0;
-    width: 100%;
+    min-width: 100%;
+    width: max-content;
     min-height: 100%;
     padding: 20px;
     font-family: 'Iosevka SS14 Web', 'SF Mono', 'Menlo', monospace;
@@ -384,7 +385,8 @@ html, body {
     position: absolute;
     top: 0;
     left: 0;
-    width: 100%;
+    min-width: 100%;
+    width: max-content;
     min-height: 100%;
     padding: 20px;
     font-family: 'Iosevka SS14 Web', 'SF Mono', 'Menlo', monospace;
@@ -485,6 +487,8 @@ html, body {
     padding-left: 8px;
     margin-left: -8px;
     white-space: pre;
+    overflow-x: auto;
+    overflow-y: hidden;
 }
 
 .editor-overlay .line.table-row.table-separator {
