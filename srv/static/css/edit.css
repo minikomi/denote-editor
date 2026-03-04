@@ -479,21 +479,17 @@ html, body {
 
 /* Table line styles in overlay */
 .editor-overlay .line.table-row {
-    font-family: 'Iosevka SS14 Web', 'SF Mono', monospace;
-    background: #fffef8;
-    border-left: 3px solid #d4cfc0;
-    padding-left: 8px;
-    margin-left: -8px;
-    white-space: pre;
+    background: linear-gradient(to right, #d4cfc0 3px, #fffef8 3px);
 }
 
 .editor-overlay .line.table-row.table-separator {
     color: #bbb;
+    background: linear-gradient(to right, #d4cfc0 3px, #f8f6f0 3px);
 }
 
 .editor-overlay .line.table-row.table-header {
-    background: #f8f6f0;
     font-weight: 600;
+    background: linear-gradient(to right, #d4cfc0 3px, #f0ede5 3px);
 }
 
 /* Table controls bar - shown when cursor is in table */
