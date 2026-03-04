@@ -351,9 +351,14 @@ html, body {
     flex: 1;
     min-width: 0;
     min-height: 60vh;
-    position: relative;
     padding-bottom: 50vh; /* Extra scroll space for mobile keyboard */
     overflow-x: auto;
+}
+
+.editor-area-inner {
+    position: relative;
+    min-width: 100%;
+    width: max-content;
 }
 
 .editor-textarea {
@@ -373,10 +378,8 @@ html, body {
     border: none;
     outline: none;
     resize: none;
-    white-space: pre-wrap;
-    word-wrap: break-word;
-    overflow-wrap: break-word;
-    overflow: hidden;
+    white-space: pre;
+    overflow: visible;
     z-index: 2;
 }
 
@@ -394,10 +397,8 @@ html, body {
     color: #222;
     background: #f5f3e8;
     pointer-events: none;
-    white-space: pre-wrap;
-    word-wrap: break-word;
-    overflow-wrap: break-word;
-    overflow: hidden;
+    white-space: pre;
+    overflow: visible;
     z-index: 1;
 }
 
