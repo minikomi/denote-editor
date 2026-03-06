@@ -1766,6 +1766,33 @@ html, body {
     min-width: 300px;
 }
 
+/* Full-screen on mobile */
+@media (max-width: 600px) {
+    .modal-content-table {
+        max-width: 100vw;
+        max-height: 100vh;
+        width: 100vw;
+        height: 100%;
+        border-radius: 0;
+        display: flex;
+        flex-direction: column;
+    }
+    .modal-content-table .modal-header {
+        flex-shrink: 0;
+    }
+    .modal-content-table .modal-body {
+        flex: 1;
+        min-height: 0;
+    }
+    .modal-content-table .modal-footer {
+        flex-shrink: 0;
+    }
+    #table-editor-modal.modal-overlay {
+        padding: 0;
+        align-items: stretch;
+    }
+}
+
 .table-editor-body {
     display: flex;
     flex-direction: column;
@@ -1775,10 +1802,19 @@ html, body {
     padding: 12px 16px;
 }
 
+@media (max-width: 600px) {
+    .table-editor-body {
+        max-height: none;
+        flex: 1;
+        min-height: 0;
+    }
+}
+
 .table-editor-toolbar {
     display: flex;
     gap: 6px;
     flex-wrap: wrap;
+    flex-shrink: 0;
 }
 
 .table-editor-btn {
@@ -1806,6 +1842,7 @@ html, body {
 .table-editor-scroll {
     overflow: auto;
     flex: 1;
+    min-height: 0;
     border: 1px solid #d0c8c0;
     border-radius: 4px;
     -webkit-overflow-scrolling: touch;
@@ -1825,10 +1862,11 @@ html, body {
     border: 1px solid #d0c8c0;
     padding: 0;
     white-space: nowrap;
+    background: #fff;
 }
 
 .table-editor-grid td.selected {
-    background: #e8f4fd;
+    background: #eef6ff;
 }
 
 .table-editor-grid td.header-cell {
@@ -1843,9 +1881,10 @@ html, body {
     border: none;
     background: transparent;
     font-family: inherit;
-    font-size: 14px;
+    font-size: 16px;
     box-sizing: border-box;
     white-space: nowrap;
+    color: #222;
 }
 
 .table-editor-grid input:focus {
@@ -1862,9 +1901,30 @@ html, body {
 }
 
 @media (prefers-color-scheme: dark) {
+    .modal-content-table {
+        background: #1c1c1e;
+        color: #f5f5f7;
+    }
+    .modal-content-table .modal-header {
+        border-bottom-color: #3a3a3c;
+    }
+    .modal-content-table .modal-title {
+        color: #f5f5f7;
+    }
+    .modal-content-table .modal-close {
+        color: #8e8e93;
+    }
+    .modal-content-table .modal-footer {
+        background: #1c1c1e;
+        border-top-color: #3a3a3c;
+    }
+    .modal-content-table .modal-btn-secondary {
+        background: #3a3a3c;
+        color: #f5f5f7;
+    }
     .table-editor-btn {
         background: #2c2c2e;
-        border-color: #3a3a3c;
+        border-color: #48484a;
         color: #f5f5f7;
     }
     .table-editor-btn:hover {
@@ -1877,13 +1937,17 @@ html, body {
         background: #3a2020;
     }
     .table-editor-scroll {
-        border-color: #3a3a3c;
+        border-color: #48484a;
+    }
+    .table-editor-scroll.has-overflow {
+        box-shadow: inset -12px 0 8px -8px rgba(0,0,0,0.3);
     }
     .table-editor-grid td {
-        border-color: #3a3a3c;
+        border-color: #48484a;
+        background: #1c1c1e;
     }
     .table-editor-grid td.selected {
-        background: #1a3a4a;
+        background: #1a3050;
     }
     .table-editor-grid td.header-cell,
     .table-editor-grid tr:first-child td {
@@ -1893,6 +1957,6 @@ html, body {
         color: #f5f5f7;
     }
     .table-editor-grid input:focus {
-        background: #3a3a3c;
+        background: #2c2c2e;
     }
 }
