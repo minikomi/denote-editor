@@ -495,20 +495,22 @@ The ☐ TODO button in the overflow menu cycles through TODO states on the curre
 
 ### Table Block Rendering (Editor)
 
-**Architecture:** Tables use a dual-layer rendering approach:
-1. **Spacer layer** (`table-block-spacer`): Contains raw table line `<div>`s (hidden with `height:0`)
-2. **Rendered layer** (`table-block-rendered`): HTML `<table>` with proper column alignment, horizontally scrollable
+**Architecture:** Tables use a **stub system** to maintain perfect cursor alignment:
 
-The spacer originally matched textarea height for cursor alignment but is now collapsed for a cleaner look. The rendered table sits in normal flow.
+1. **On load:** `contentToStubs()` replaces real table lines with short stubs (`|!T0R0!|`, `|!T0R1!|`, etc.) in the textarea. Real data is stored in `tableStore` (JS Map).
+2. **Spacer layer** (`table-block-spacer`): Contains stub line `<div>`s (invisible via `visibility:hidden`). Since stubs are ~10 chars, they never wrap — height matches textarea exactly.
+3. **Rendered layer** (`table-block-rendered`): HTML `<table>` absolutely positioned over spacer, using real data from `tableStore` via `getRealLine()`.
+4. **On save:** `stubsToContent()` replaces stubs back to real table data before sending to server.
 
-**Table detection:** `findTableRegions()` identifies contiguous table lines (matching `^\s*\|.*\|\s*$`), excluding lines inside org blocks (e.g., `#+begin_example`). Tables with separator lines (`|---+---|`) get header/data row distinction; tables without separators treat all rows as data.
+**Why stubs?** The textarea uses `white-space: pre-wrap`, so long table lines wrap and take extra vertical space. The overlay renders tables compactly. This height mismatch causes the native caret to drift for all content after tables. Stubs solve this: each stub is one short non-wrapping line in both textarea and overlay, so heights always match (0px difference).
+
+**Table detection:** `findTableRegions()` identifies contiguous table lines (matching `^\s*\|.*\|\s*$`, which includes stubs), excluding lines inside org blocks. `renderTableBlockHTML()` uses `getRealLine()` to get actual data from the store for rendering.
 
 **Interaction:**
 - Tapping a rendered table opens the modal table editor
 - Horizontal swipe scrolls the table (tap vs swipe detected via touch distance threshold)
-- Cursor correction: when a tap below a rendered table lands in the textarea's wrapped table lines, the cursor is moved to the first line after the table
-
-**Known limitation:** The textarea's table lines wrap (due to `white-space: pre-wrap`) while the overlay renders them compact. This causes the native caret to appear at incorrect Y positions after tables. The cursor correction handler mitigates the most common case (tapping below a table).
+- All table toolbar actions redirect to modal editor when cursor is on a stub
+- Enter key on a stub line opens the table editor
 
 ### Visual Table Editor Modal
 
