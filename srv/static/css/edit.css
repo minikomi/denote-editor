@@ -1763,30 +1763,32 @@ html, body {
     max-width: 95vw;
     max-height: 90vh;
     width: auto;
-    min-width: 320px;
+    min-width: 300px;
 }
 
 .table-editor-body {
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    max-height: 60vh;
+    gap: 8px;
+    max-height: 70vh;
     overflow: hidden;
+    padding: 12px 16px;
 }
 
 .table-editor-toolbar {
     display: flex;
-    gap: 8px;
+    gap: 6px;
     flex-wrap: wrap;
 }
 
 .table-editor-btn {
-    padding: 6px 12px;
+    padding: 5px 10px;
     border: 1px solid #d0c8c0;
     border-radius: 4px;
     background: #f5f0eb;
     font-size: 13px;
     cursor: pointer;
+    white-space: nowrap;
 }
 
 .table-editor-btn:hover {
@@ -1806,6 +1808,12 @@ html, body {
     flex: 1;
     border: 1px solid #d0c8c0;
     border-radius: 4px;
+    -webkit-overflow-scrolling: touch;
+}
+
+/* Scroll hint when grid overflows horizontally */
+.table-editor-scroll.has-overflow {
+    box-shadow: inset -12px 0 8px -8px rgba(0,0,0,0.08);
 }
 
 .table-editor-grid {
@@ -1816,7 +1824,6 @@ html, body {
 .table-editor-grid td {
     border: 1px solid #d0c8c0;
     padding: 0;
-    min-width: 80px;
     white-space: nowrap;
 }
 
@@ -1831,8 +1838,8 @@ html, body {
 
 .table-editor-grid input {
     width: 100%;
-    min-width: 80px;
-    padding: 8px;
+    min-width: 48px;
+    padding: 6px 8px;
     border: none;
     background: transparent;
     font-family: inherit;

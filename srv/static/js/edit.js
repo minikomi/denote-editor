@@ -175,6 +175,28 @@
             updateTableToolbar();
         }
     });
+
+    // On mobile, tap on a table stub line auto-opens the table editor
+    let tableAutoOpenTouchStart = null;
+    textarea.addEventListener('touchstart', (e) => {
+        tableAutoOpenTouchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    }, { passive: true });
+    textarea.addEventListener('touchend', (e) => {
+        if (!tableAutoOpenTouchStart) return;
+        const dx = e.changedTouches[0].clientX - tableAutoOpenTouchStart.x;
+        const dy = e.changedTouches[0].clientY - tableAutoOpenTouchStart.y;
+        tableAutoOpenTouchStart = null;
+        // Only on tap (not scroll), and only on narrow screens
+        if (Math.abs(dx) > 10 || Math.abs(dy) > 10) return;
+        if (window.innerWidth > 600) return;
+        // Wait for selection to settle, then check if cursor is on a stub
+        setTimeout(() => {
+            const { text } = getLineAtCursor();
+            if (isTableStub(text)) {
+                openTableEditor();
+            }
+        }, 50);
+    });
     
     // ==================== TABLE STUB SYSTEM ====================
     // Table lines in textarea are replaced with short stubs so they never wrap.
@@ -2588,7 +2610,16 @@
     function renderTableEditorGrid() {
         const tbody = tableEditorGrid.querySelector('tbody');
         tbody.innerHTML = '';
-        
+
+        // Compute column widths from content (in ch units)
+        const colCount = Math.max(...tableEditorData.rows.map(r => r.length));
+        const colWidths = new Array(colCount).fill(3);
+        tableEditorData.rows.forEach(row => {
+            row.forEach((cell, ci) => {
+                colWidths[ci] = Math.max(colWidths[ci], (cell || '').length);
+            });
+        });
+
         tableEditorData.rows.forEach((row, ri) => {
             const tr = document.createElement('tr');
             row.forEach((cell, ci) => {
@@ -2599,6 +2630,9 @@
                 input.value = cell;
                 input.dataset.row = ri;
                 input.dataset.col = ci;
+                // Size to column content width (ch) with a small buffer
+                input.style.width = (colWidths[ci] + 2) + 'ch';
+                input.style.minWidth = (colWidths[ci] + 2) + 'ch';
                 
                 input.addEventListener('input', (e) => {
                     tableEditorData.rows[ri][ci] = e.target.value;
@@ -2620,6 +2654,27 @@
         });
         
         updateSelectedCell();
+        updateTableEditorOverflow();
+    }
+
+    function updateTableEditorOverflow() {
+        const scroll = tableEditorGrid.closest('.table-editor-scroll');
+        if (!scroll) return;
+        // Attach scroll listener once
+        if (!scroll.dataset.overflowListening) {
+            scroll.dataset.overflowListening = '1';
+            scroll.addEventListener('scroll', () => {
+                const atEnd = scroll.scrollLeft + scroll.clientWidth >= scroll.scrollWidth - 2;
+                scroll.classList.toggle('has-overflow', !atEnd && scroll.scrollWidth > scroll.clientWidth + 2);
+            });
+        }
+        requestAnimationFrame(() => {
+            if (scroll.scrollWidth > scroll.clientWidth + 2) {
+                scroll.classList.add('has-overflow');
+            } else {
+                scroll.classList.remove('has-overflow');
+            }
+        });
     }
     
     function updateSelectedCell() {
