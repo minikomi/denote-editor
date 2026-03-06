@@ -22,12 +22,46 @@
     // Track active tab
     let activeTab = 'note';
 
-    // If a URL was shared, switch to bookmark tab, pre-fill, and auto-summarize
+    // Check if URL is a Google Maps link
+    function isGoogleMapsUrl(url) {
+        if (!url) return false;
+        return url.includes('maps.google.com') || 
+               url.includes('google.com/maps') || 
+               url.includes('maps.app.goo.gl') ||
+               url.includes('goo.gl/maps');
+    }
+
+    // Extract place name from Google Maps URL if possible
+    function extractMapsPlaceName(url) {
+        try {
+            // Try to extract place name from URL path
+            // e.g., /maps/place/Restaurant+Name/...
+            const placeMatch = url.match(/\/place\/([^/]+)/);
+            if (placeMatch) {
+                return decodeURIComponent(placeMatch[1].replace(/\+/g, ' '));
+            }
+        } catch (e) {
+            // Ignore parsing errors
+        }
+        return null;
+    }
+
+    // If a URL was shared, switch to bookmark tab and handle appropriately
     if (sharedURL) {
         switchToTab('bookmark');
         bookmarkUrlInput.value = sharedURL;
-        // Auto-run summarize after a brief delay
-        setTimeout(() => summarizeUrl(), 100);
+        
+        if (isGoogleMapsUrl(sharedURL)) {
+            // For Google Maps, show preview directly without summarizing
+            bookmarkPreview.style.display = 'flex';
+            const placeName = extractMapsPlaceName(sharedURL);
+            bookmarkTitleInput.value = placeName || 'Location';
+            bookmarkSummaryTextarea.value = '';
+            bookmarkSummaryTextarea.placeholder = 'Add notes about this location...';
+        } else {
+            // Auto-run summarize after a brief delay for other URLs
+            setTimeout(() => summarizeUrl(), 100);
+        }
     }
 
     function switchToTab(tab) {
@@ -186,12 +220,17 @@
         }
 
         const summary = bookmarkSummaryTextarea.value.trim();
+        const isLocation = isGoogleMapsUrl(url);
 
         // Build bookmark body in org format
         let body = `${url}\n`;
         if (summary) {
-            body += `\n* Key Points\n\n${summary}`;
+            const heading = isLocation ? '* Notes' : '* Key Points';
+            body += `\n${heading}\n\n${summary}`;
         }
+
+        // Use 'location' tag for maps links, 'bookmark' for others
+        const tags = isLocation ? 'location' : 'bookmark';
 
         const resp = await fetch('/quick-capture', {
             method: 'POST',
@@ -199,7 +238,7 @@
             body: JSON.stringify({
                 title: title,
                 body: body,
-                tags: 'bookmark'
+                tags: tags
             })
         });
 
