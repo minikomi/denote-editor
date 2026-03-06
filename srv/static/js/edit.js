@@ -176,79 +176,84 @@
         }
     });
     
-    // Track last tap position for cursor correction after tables
-    let lastTapY = null;
-    textarea.addEventListener('touchend', (e) => {
-        if (e.changedTouches.length > 0) {
-            lastTapY = e.changedTouches[0].clientY;
-            // Defer correction to after browser sets cursor
-            requestAnimationFrame(() => correctCursorForTables());
-        }
-    });
-    textarea.addEventListener('mouseup', (e) => {
-        lastTapY = e.clientY;
-        requestAnimationFrame(() => correctCursorForTables());
-    });
+    // ==================== TABLE STUB SYSTEM ====================
+    // Table lines in textarea are replaced with short stubs so they never wrap.
+    // Real table data is stored in tableStore and used by the overlay renderer.
+    // Stubs look like: |!T0R0!|  (table 0, row 0)
     
-    function correctCursorForTables() {
-        if (lastTapY === null) return;
-        
-        // Check if cursor is in a table line
-        const { lineIndex, text } = getLineAtCursor();
-        if (!/^\s*\|.*\|\s*$/.test(text)) {
-            lastTapY = null;
-            return; // Not in a table, no correction needed
-        }
-        
-        // Find which table block the cursor is in
-        const tableBlocks = overlay.querySelectorAll('.table-block');
-        let cursorBlock = null;
-        for (const block of tableBlocks) {
-            const start = parseInt(block.dataset.tableStart);
-            const end = parseInt(block.dataset.tableEnd);
-            if (lineIndex >= start && lineIndex <= end) {
-                cursorBlock = block;
-                break;
+    const TABLE_STUB_RE = /^\|!T(\d+)R(\d+)!\|$/;
+    let tableStore = new Map(); // 'T0' -> { lines: ['| col | col |', ...] }
+    
+    // Convert real org content to stub content for the textarea
+    function contentToStubs(content) {
+        tableStore = new Map();
+        const lines = content.split('\n');
+        const result = [];
+        let tableIdx = 0;
+        let i = 0;
+        while (i < lines.length) {
+            if (/^\s*\|.*\|\s*$/.test(lines[i])) {
+                // Start of a table block
+                const tableId = 'T' + tableIdx;
+                const tableLines = [];
+                let rowIdx = 0;
+                while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) {
+                    tableLines.push(lines[i]);
+                    result.push('|!T' + tableIdx + 'R' + rowIdx + '!|');
+                    rowIdx++;
+                    i++;
+                }
+                tableStore.set(tableId, { lines: tableLines });
+                tableIdx++;
+            } else {
+                result.push(lines[i]);
+                i++;
             }
         }
-        
-        if (!cursorBlock) {
-            lastTapY = null;
-            return;
+        return result.join('\n');
+    }
+    
+    // Convert stub content back to real org content for saving
+    function stubsToContent(stubContent) {
+        const lines = stubContent.split('\n');
+        const result = [];
+        for (const line of lines) {
+            const m = line.match(TABLE_STUB_RE);
+            if (m) {
+                const tableId = 'T' + m[1];
+                const rowIdx = parseInt(m[2]);
+                const table = tableStore.get(tableId);
+                if (table && table.lines[rowIdx] !== undefined) {
+                    result.push(table.lines[rowIdx]);
+                } else {
+                    result.push(line); // fallback: keep stub as-is
+                }
+            } else {
+                result.push(line);
+            }
         }
-        
-        // Check if the tap was below the rendered table in the overlay
-        const rendered = cursorBlock.querySelector('.table-block-rendered');
-        if (!rendered) {
-            lastTapY = null;
-            return;
+        return result.join('\n');
+    }
+    
+    // Get the real line content for a given textarea line
+    function getRealLine(line) {
+        const m = line.match(TABLE_STUB_RE);
+        if (m) {
+            const table = tableStore.get('T' + m[1]);
+            if (table) return table.lines[parseInt(m[2])] || line;
         }
-        
-        const renderedRect = rendered.getBoundingClientRect();
-        if (lastTapY <= renderedRect.bottom) {
-            // Tap was ON the rendered table - don't correct (table editor will handle)
-            lastTapY = null;
-            return;
-        }
-        
-        // Tap was BELOW the rendered table but cursor landed in the table
-        // because the textarea's table lines are taller (wrapped).
-        // Move cursor to the first line after the table.
-        const endLine = parseInt(cursorBlock.dataset.tableEnd);
-        const lines = textarea.value.split('\n');
-        let pos = 0;
-        for (let i = 0; i <= endLine; i++) {
-            pos += lines[i].length + 1;
-        }
-        // Set cursor to start of the line after the table
-        textarea.selectionStart = textarea.selectionEnd = Math.min(pos, textarea.value.length);
-        updateTableToolbar();
-        lastTapY = null;
+        return line;
+    }
+    
+    // Check if a line is a table stub
+    function isTableStub(line) {
+        return TABLE_STUB_RE.test(line);
     }
     
     function updateOverlay() {
-        const text = textarea.value;
-        overlay.innerHTML = renderHighlightedText(text);
+        // Overlay renders from stub content (stubs stay short in spacer divs)
+        // renderHighlightedText uses getRealLine() for the rendered table
+        overlay.innerHTML = renderHighlightedText(textarea.value);
         attachTableBlockHandlers();
         updateGutter();
         updateTableToolbar();
@@ -426,20 +431,26 @@
     function renderTableBlockHTML(lines, block, tableInfo, hidden) {
         if (hidden) return '';
         
+        // Get real lines (stubs -> actual table data)
+        const realLines = [];
+        for (let i = block.start; i <= block.end; i++) {
+            realLines.push(getRealLine(lines[i]));
+        }
+        
         // Check if this table has any separator
         let hasSeparator = false;
-        for (let i = block.start; i <= block.end; i++) {
-            if (tableInfo.separators.has(i)) { hasSeparator = true; break; }
+        for (const rl of realLines) {
+            if (/^\s*\|[-+]+\|\s*$/.test(rl)) { hasSeparator = true; break; }
         }
         
         // Parse table lines into cells
         const dataRows = [];
         const headerRows = [];
-        for (let i = block.start; i <= block.end; i++) {
-            if (tableInfo.separators.has(i)) continue;
-            const line = lines[i].trim();
-            const cells = line.slice(1, -1).split('|').map(c => c.trim());
-            if (hasSeparator && tableInfo.headers.has(i)) {
+        let foundSep = false;
+        for (const rl of realLines) {
+            if (/^\s*\|[-+]+\|\s*$/.test(rl)) { foundSep = true; continue; }
+            const cells = rl.trim().slice(1, -1).split('|').map(c => c.trim());
+            if (hasSeparator && !foundSep) {
                 headerRows.push(cells);
             } else {
                 dataRows.push(cells);
@@ -639,7 +650,7 @@
                     title: titleInput.value,
                     tags: tagsInput.value,
                     date: currentDateStr,
-                    body: textarea.value
+                    body: stubsToContent(textarea.value)
                 })
             });
             
@@ -952,10 +963,14 @@
             const pos = textarea.selectionStart;
             const posInLine = pos - lineStart;
             
-            // Check if in table
-            if (/^\s*\|.*\|\s*$/.test(text)) {
+            // Check if in table (stub or real)
+            if (isTableStub(text) || /^\s*\|.*\|\s*$/.test(text)) {
                 e.preventDefault();
-                handleTableEnter();
+                if (isTableStub(text)) {
+                    openTableEditor();
+                } else {
+                    handleTableEnter();
+                }
                 return;
             }
             
@@ -1036,7 +1051,7 @@
     
     function updateTableToolbar() {
         const { text } = getLineAtCursor();
-        const inTable = /^\s*\|.*\|\s*$/.test(text);
+        const inTable = isTableStub(text);
         
         if (inTable !== isInTable) {
             isInTable = inTable;
@@ -1127,8 +1142,9 @@
     function findTableBounds(lineIndex) {
         const lines = textarea.value.split('\n');
         let start = lineIndex, end = lineIndex;
-        while (start > 0 && /^\s*\|.*\|\s*$/.test(lines[start - 1])) start--;
-        while (end < lines.length - 1 && /^\s*\|.*\|\s*$/.test(lines[end + 1])) end++;
+        const isTableLine = (l) => isTableStub(l) || /^\s*\|.*\|\s*$/.test(l);
+        while (start > 0 && isTableLine(lines[start - 1])) start--;
+        while (end < lines.length - 1 && isTableLine(lines[end + 1])) end++;
         return { start, end };
     }
     
@@ -1398,8 +1414,16 @@
         e.stopPropagation();
         
         const action = btn.dataset.tableAction || btn.dataset.action;
+        
+        // With table stubs, all table actions go through the modal editor
+        const { text } = getLineAtCursor();
+        if (isTableStub(text) && action !== 'undo') {
+            openTableEditor();
+            return;
+        }
+        
         switch (action) {
-            case 'edit': openTableEditor(); return; // Don't refocus textarea
+            case 'edit': openTableEditor(); return;
             case 'nav-left': navTableCell(-1, 0); break;
             case 'nav-right': navTableCell(1, 0); break;
             case 'nav-up': navTableCell(0, -1); break;
@@ -2515,11 +2539,15 @@
         const { lineIndex } = getLineAtCursor();
         const lines = textarea.value.split('\n');
         
-        // Check if cursor is in a table
-        if (/^\s*\|.*\|\s*$/.test(lines[lineIndex])) {
-            // Edit existing table
+        // Check if cursor is in a table (stub or real)
+        if (isTableStub(lines[lineIndex]) || /^\s*\|.*\|\s*$/.test(lines[lineIndex])) {
+            // Edit existing table - use real lines from store
             const bounds = findTableBounds(lineIndex);
-            const tableData = parseTableToData(lines, bounds.start, bounds.end);
+            const realLines = [];
+            for (let i = bounds.start; i <= bounds.end; i++) {
+                realLines.push(getRealLine(lines[i]));
+            }
+            const tableData = parseTableToData(realLines, 0, realLines.length - 1);
             tableEditorData = { rows: tableData, bounds, isNew: false };
             tableEditorTitle.textContent = 'Edit Table';
         } else {
@@ -2734,35 +2762,44 @@
         const lines = textarea.value.split('\n');
         const { start, end } = tableEditorData.bounds;
         
-        let tableInsertLine = start;
+        // Find which table index this is (from the stub at start line)
+        let tableIdx = -1;
+        const stubMatch = lines[start]?.match(TABLE_STUB_RE);
+        if (stubMatch) {
+            tableIdx = parseInt(stubMatch[1]);
+        }
+        
         if (tableEditorData.isNew) {
-            // Insert new table
+            // Insert new table - assign new table index
+            tableIdx = tableStore.size;
+            const tableId = 'T' + tableIdx;
+            tableStore.set(tableId, { lines: orgTableLines.slice() });
+            
+            // Create stubs for the new table
+            const stubs = orgTableLines.map((_, ri) => '|!T' + tableIdx + 'R' + ri + '!|');
+            
             const currentLine = lines[start];
             if (currentLine.trim() === '') {
-                lines[start] = orgTable;
+                lines.splice(start, 1, ...stubs);
             } else {
-                lines.splice(start + 1, 0, '', orgTable);
-                tableInsertLine = start + 2; // After blank line
+                lines.splice(start + 1, 0, '', ...stubs);
             }
         } else {
-            // Replace existing table
-            lines.splice(start, end - start + 1, orgTable);
-            tableInsertLine = start;
+            // Update existing table in store
+            const tableId = 'T' + tableIdx;
+            tableStore.set(tableId, { lines: orgTableLines.slice() });
+            
+            // Replace stubs (number of rows may have changed)
+            const stubs = orgTableLines.map((_, ri) => '|!T' + tableIdx + 'R' + ri + '!|');
+            lines.splice(start, end - start + 1, ...stubs);
         }
         
         textarea.value = lines.join('\n');
         
-        // Position cursor in first data cell (skip header and separator rows)
-        // Find position of first data row (which is the 3rd line of the table)
+        // Position cursor at first stub of this table
         let cursorPos = 0;
-        for (let i = 0; i < tableInsertLine; i++) {
+        for (let i = 0; i < start; i++) {
             cursorPos += lines[i].length + 1;
-        }
-        // Add length of header row + separator row
-        if (orgTableLines.length >= 3) {
-            cursorPos += orgTableLines[0].length + 1;  // header
-            cursorPos += orgTableLines[1].length + 1;  // separator
-            cursorPos += 2; // "| " at start of data row
         }
         textarea.selectionStart = textarea.selectionEnd = cursorPos;
         
@@ -3638,7 +3675,7 @@
     // ==================== INITIALIZATION COMPLETE ====================
     
     // Initialize
-    textarea.value = initialContent;
+    textarea.value = contentToStubs(initialContent);
     updateOverlay();
     textarea.focus();
     

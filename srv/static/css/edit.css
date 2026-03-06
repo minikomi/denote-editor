@@ -482,14 +482,17 @@ html, body {
     position: relative;
 }
 
-/* Spacer hidden */
+/* Spacer: invisible but maintains height to match textarea stubs */
 .editor-overlay .table-block-spacer {
-    height: 0;
-    overflow: hidden;
+    visibility: hidden;
 }
 
-/* Rendered table - in normal flow */
+/* Rendered table - overlays the spacer */
 .editor-overlay .table-block-rendered {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
     overflow-x: auto;
     overflow-y: hidden;
     pointer-events: auto;
