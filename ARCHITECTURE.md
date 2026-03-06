@@ -512,6 +512,14 @@ The ☐ TODO button in the overflow menu cycles through TODO states on the curre
 - All table toolbar actions redirect to modal editor when cursor is on a stub
 - Enter key on a stub line opens the table editor
 
+**Stub Protection (`beforeinput` handler):**
+- Backspace at start of a line following a stub is blocked (prevents merge into stub)
+- Delete at end of a line preceding a stub is blocked (prevents merge into stub)
+- Any deletion or typing within a stub line is blocked
+- Typing on a stub line opens the table editor instead
+- Selections spanning stub lines cannot be deleted
+- Without this, merged lines corrupt stub patterns and raw stub text leaks into view
+
 ### Visual Table Editor Modal
 
 **Features:**

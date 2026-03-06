@@ -977,6 +977,134 @@
         textarea.focus();
     }
     
+    // ==================== TABLE STUB PROTECTION ====================
+    // Prevent backspace/delete from merging lines into or out of table stubs.
+    // Without this, stubs get corrupted and their raw text leaks into view.
+
+    function getLineIndexAtPos(pos) {
+        return textarea.value.substring(0, pos).split('\n').length - 1;
+    }
+
+    function getLineByIndex(idx) {
+        return textarea.value.split('\n')[idx] || '';
+    }
+
+    function getLineStartPos(idx) {
+        const lines = textarea.value.split('\n');
+        let pos = 0;
+        for (let i = 0; i < idx; i++) pos += lines[i].length + 1;
+        return pos;
+    }
+
+    textarea.addEventListener('beforeinput', (e) => {
+        // Protect stubs from any mutation that would corrupt them
+        const selStart = textarea.selectionStart;
+        const selEnd = textarea.selectionEnd;
+
+        if (e.inputType === 'deleteContentBackward' || e.inputType === 'deleteContentForward') {
+            const lineIdx = getLineIndexAtPos(selStart);
+            const line = getLineByIndex(lineIdx);
+
+            // If cursor is on a stub line with no selection (or selection within the stub)
+            if (isTableStub(line) && selStart === selEnd) {
+                const lineStart = getLineStartPos(lineIdx);
+                const posInLine = selStart - lineStart;
+
+                if (e.inputType === 'deleteContentBackward') {
+                    if (posInLine > 0) {
+                        // Deleting within the stub text itself
+                        e.preventDefault();
+                        return;
+                    }
+                    // posInLine === 0: backspace at start of stub
+                    // Would merge with previous line — prevent
+                    e.preventDefault();
+                    return;
+                }
+
+                if (e.inputType === 'deleteContentForward') {
+                    if (posInLine < line.length) {
+                        // Deleting within the stub text
+                        e.preventDefault();
+                        return;
+                    }
+                    // At end of stub: would merge next line in — prevent
+                    e.preventDefault();
+                    return;
+                }
+            }
+
+            // Cursor is NOT on a stub, but deletion would merge into one
+            if (!isTableStub(line) && selStart === selEnd) {
+                const lineStart = getLineStartPos(lineIdx);
+                const posInLine = selStart - lineStart;
+                const lines = textarea.value.split('\n');
+
+                if (e.inputType === 'deleteContentBackward' && posInLine === 0 && lineIdx > 0) {
+                    // Backspace at start of line — would merge with previous line
+                    if (isTableStub(lines[lineIdx - 1])) {
+                        e.preventDefault();
+                        // Move cursor to end of line before the table block
+                        let targetIdx = lineIdx - 1;
+                        while (targetIdx >= 0 && isTableStub(lines[targetIdx])) targetIdx--;
+                        if (targetIdx >= 0) {
+                            const targetPos = getLineStartPos(targetIdx) + lines[targetIdx].length;
+                            textarea.selectionStart = textarea.selectionEnd = targetPos;
+                        }
+                        return;
+                    }
+                }
+
+                if (e.inputType === 'deleteContentForward' && posInLine === line.length && lineIdx < lines.length - 1) {
+                    // Delete at end of line — would merge next line in
+                    if (isTableStub(lines[lineIdx + 1])) {
+                        e.preventDefault();
+                        // Move cursor to start of line after the table block
+                        let targetIdx = lineIdx + 1;
+                        while (targetIdx < lines.length && isTableStub(lines[targetIdx])) targetIdx++;
+                        if (targetIdx < lines.length) {
+                            textarea.selectionStart = textarea.selectionEnd = getLineStartPos(targetIdx);
+                        }
+                        return;
+                    }
+                }
+            }
+
+            // Selection spans across stub lines — prevent
+            if (selStart !== selEnd) {
+                const startLineIdx = getLineIndexAtPos(selStart);
+                const endLineIdx = getLineIndexAtPos(selEnd);
+                for (let i = startLineIdx; i <= endLineIdx; i++) {
+                    if (isTableStub(getLineByIndex(i))) {
+                        e.preventDefault();
+                        return;
+                    }
+                }
+            }
+        }
+
+        // Prevent typing/pasting over stub lines
+        if (e.inputType === 'insertText' || e.inputType === 'insertFromPaste' ||
+            e.inputType === 'insertFromDrop' || e.inputType === 'insertReplacementText') {
+            const lineIdx = getLineIndexAtPos(selStart);
+            if (isTableStub(getLineByIndex(lineIdx))) {
+                e.preventDefault();
+                openTableEditor();
+                return;
+            }
+            // If selection spans stubs, prevent
+            if (selStart !== selEnd) {
+                const endLineIdx = getLineIndexAtPos(selEnd);
+                for (let i = lineIdx; i <= endLineIdx; i++) {
+                    if (isTableStub(getLineByIndex(i))) {
+                        e.preventDefault();
+                        return;
+                    }
+                }
+            }
+        }
+    });
+
     // ==================== SMART ENTER ====================
     
     textarea.addEventListener('keydown', (e) => {
