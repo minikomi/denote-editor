@@ -176,11 +176,125 @@
         }
     });
     
+    // Track last tap position for cursor correction after tables
+    let lastTapY = null;
+    textarea.addEventListener('touchend', (e) => {
+        if (e.changedTouches.length > 0) {
+            lastTapY = e.changedTouches[0].clientY;
+            // Defer correction to after browser sets cursor
+            requestAnimationFrame(() => correctCursorForTables());
+        }
+    });
+    textarea.addEventListener('mouseup', (e) => {
+        lastTapY = e.clientY;
+        requestAnimationFrame(() => correctCursorForTables());
+    });
+    
+    function correctCursorForTables() {
+        if (lastTapY === null) return;
+        
+        // Check if cursor is in a table line
+        const { lineIndex, text } = getLineAtCursor();
+        if (!/^\s*\|.*\|\s*$/.test(text)) {
+            lastTapY = null;
+            return; // Not in a table, no correction needed
+        }
+        
+        // Find which table block the cursor is in
+        const tableBlocks = overlay.querySelectorAll('.table-block');
+        let cursorBlock = null;
+        for (const block of tableBlocks) {
+            const start = parseInt(block.dataset.tableStart);
+            const end = parseInt(block.dataset.tableEnd);
+            if (lineIndex >= start && lineIndex <= end) {
+                cursorBlock = block;
+                break;
+            }
+        }
+        
+        if (!cursorBlock) {
+            lastTapY = null;
+            return;
+        }
+        
+        // Check if the tap was below the rendered table in the overlay
+        const rendered = cursorBlock.querySelector('.table-block-rendered');
+        if (!rendered) {
+            lastTapY = null;
+            return;
+        }
+        
+        const renderedRect = rendered.getBoundingClientRect();
+        if (lastTapY <= renderedRect.bottom) {
+            // Tap was ON the rendered table - don't correct (table editor will handle)
+            lastTapY = null;
+            return;
+        }
+        
+        // Tap was BELOW the rendered table but cursor landed in the table
+        // because the textarea's table lines are taller (wrapped).
+        // Move cursor to the first line after the table.
+        const endLine = parseInt(cursorBlock.dataset.tableEnd);
+        const lines = textarea.value.split('\n');
+        let pos = 0;
+        for (let i = 0; i <= endLine; i++) {
+            pos += lines[i].length + 1;
+        }
+        // Set cursor to start of the line after the table
+        textarea.selectionStart = textarea.selectionEnd = Math.min(pos, textarea.value.length);
+        updateTableToolbar();
+        lastTapY = null;
+    }
+    
     function updateOverlay() {
         const text = textarea.value;
         overlay.innerHTML = renderHighlightedText(text);
+        attachTableBlockHandlers();
         updateGutter();
         updateTableToolbar();
+    }
+    
+    
+    function attachTableBlockHandlers() {
+        // Tap on rendered table opens table editor (with scroll support)
+        overlay.querySelectorAll('.table-block-rendered').forEach(el => {
+            let touchStartX = 0, touchStartY = 0;
+            
+            el.addEventListener('touchstart', (e) => {
+                touchStartX = e.touches[0].clientX;
+                touchStartY = e.touches[0].clientY;
+            }, { passive: true });
+            
+            el.addEventListener('touchend', (e) => {
+                // Only open editor on tap (not scroll)
+                const dx = e.changedTouches[0].clientX - touchStartX;
+                const dy = e.changedTouches[0].clientY - touchStartY;
+                if (Math.abs(dx) < 10 && Math.abs(dy) < 10) {
+                    e.preventDefault();
+                    openTableFromBlock(el);
+                }
+            });
+            
+            el.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                openTableFromBlock(el);
+            });
+        });
+    }
+    
+    function openTableFromBlock(el) {
+        const block = el.closest('.table-block');
+        if (block) {
+            const startLine = parseInt(block.dataset.tableStart);
+            const lines = textarea.value.split('\n');
+            let pos = 0;
+            for (let i = 0; i < startLine; i++) {
+                pos += lines[i].length + 1;
+            }
+            textarea.selectionStart = textarea.selectionEnd = pos;
+            openTableEditor();
+        }
     }
     
     // ==================== SYNTAX HIGHLIGHTING ====================
@@ -193,7 +307,17 @@
         const blockInfo = findBlockRegions(lines);
         
         // Find table regions
-        const tableInfo = findTableRegions(lines);
+        const tableInfo = findTableRegions(lines, blockInfo);
+        
+        // Build a set of table block start lines for quick lookup
+        const tableBlockStarts = new Set();
+        const tableBlockByLine = new Map(); // line index -> block
+        for (const block of tableInfo.blocks) {
+            tableBlockStarts.add(block.start);
+            for (let j = block.start; j <= block.end; j++) {
+                tableBlockByLine.set(j, block);
+            }
+        }
         
         // Track folding state while rendering
         let foldedUntilLevel = null; // If set, hide lines until a header at this level or higher
@@ -245,8 +369,8 @@
                 classes.push('list');
             }
             
-            // Table row detection
-            if (tableInfo.rows.has(i)) {
+            // Table row detection - render as table block (but not inside org blocks)
+            if (tableInfo.rows.has(i) && !blockInfo.has(i)) {
                 classes.push('table-row');
                 if (tableInfo.separators.has(i)) {
                     classes.push('table-separator');
@@ -254,6 +378,26 @@
                 if (tableInfo.headers.has(i)) {
                     classes.push('table-header');
                 }
+                
+                // At start of a table block, open the wrapper
+                if (tableBlockStarts.has(i)) {
+                    const block = tableBlockByLine.get(i);
+                    html.push(`<div class="table-block" data-table-start="${block.start}" data-table-end="${block.end}">`);
+                    html.push(`<div class="table-block-spacer">`);
+                }
+                
+                // Render the spacer line (invisible, maintains textarea height matching)
+                const spacerStyle = hidden ? ' style="display:none"' : '';
+                html.push(`<div class="${classes.join(' ')}" ${attrs.join(' ')}${spacerStyle}>${content || '<br>'}</div>`);
+                
+                // At end of table block, close spacer, add rendered table, close wrapper
+                const block = tableBlockByLine.get(i);
+                if (block && i === block.end) {
+                    html.push(`</div>`); // close table-block-spacer
+                    html.push(renderTableBlockHTML(lines, block, tableInfo, hidden));
+                    html.push(`</div>`); // close table-block
+                }
+                continue;
             }
             
             // Block styling
@@ -277,6 +421,48 @@
         }
         
         return html.join('');
+    }
+    
+    function renderTableBlockHTML(lines, block, tableInfo, hidden) {
+        if (hidden) return '';
+        
+        // Check if this table has any separator
+        let hasSeparator = false;
+        for (let i = block.start; i <= block.end; i++) {
+            if (tableInfo.separators.has(i)) { hasSeparator = true; break; }
+        }
+        
+        // Parse table lines into cells
+        const dataRows = [];
+        const headerRows = [];
+        for (let i = block.start; i <= block.end; i++) {
+            if (tableInfo.separators.has(i)) continue;
+            const line = lines[i].trim();
+            const cells = line.slice(1, -1).split('|').map(c => c.trim());
+            if (hasSeparator && tableInfo.headers.has(i)) {
+                headerRows.push(cells);
+            } else {
+                dataRows.push(cells);
+            }
+        }
+        
+        let tableHtml = '<div class="table-block-rendered"><table>';
+        if (headerRows.length > 0) {
+            tableHtml += '<thead>';
+            for (const row of headerRows) {
+                tableHtml += '<tr>' + row.map(c => `<th>${escapeHtml(c)}</th>`).join('') + '</tr>';
+            }
+            tableHtml += '</thead>';
+        }
+        if (dataRows.length > 0) {
+            tableHtml += '<tbody>';
+            for (const row of dataRows) {
+                tableHtml += '<tr>' + row.map(c => `<td>${escapeHtml(c)}</td>`).join('') + '</tr>';
+            }
+            tableHtml += '</tbody>';
+        }
+        tableHtml += '</table></div>';
+        return tableHtml;
     }
     
     function escapeHtml(text) {
@@ -343,16 +529,25 @@
         return blockLines;
     }
     
-    function findTableRegions(lines) {
+    function findTableRegions(lines, blockInfo) {
         const rows = new Set();
         const separators = new Set();
         const headers = new Set();
+        const blocks = []; // Array of {start, end}
         
         let inTable = false;
         let tableStart = -1;
         let foundSep = false;
         
         for (let i = 0; i < lines.length; i++) {
+            // Skip lines inside org blocks (e.g. #+begin_example)
+            if (blockInfo && blockInfo.has(i)) {
+                if (inTable) {
+                    blocks.push({ start: tableStart, end: i - 1 });
+                }
+                inTable = false;
+                continue;
+            }
             if (/^\s*\|.*\|\s*$/.test(lines[i])) {
                 rows.add(i);
                 if (!inTable) {
@@ -367,10 +562,16 @@
                     headers.add(i);
                 }
             } else {
+                if (inTable) {
+                    blocks.push({ start: tableStart, end: i - 1 });
+                }
                 inTable = false;
             }
         }
-        return { rows, separators, headers };
+        if (inTable) {
+            blocks.push({ start: tableStart, end: lines.length - 1 });
+        }
+        return { rows, separators, headers, blocks };
     }
     
     // ==================== GUTTER ====================

@@ -477,7 +477,75 @@ html, body {
     display: block;
 }
 
-/* Table line styles in overlay */
+/* Table block in overlay - wrapper */
+.editor-overlay .table-block {
+    position: relative;
+}
+
+/* Spacer hidden */
+.editor-overlay .table-block-spacer {
+    height: 0;
+    overflow: hidden;
+}
+
+/* Rendered table - in normal flow */
+.editor-overlay .table-block-rendered {
+    overflow-x: auto;
+    overflow-y: hidden;
+    pointer-events: auto;
+    -webkit-overflow-scrolling: touch;
+    background: #fffef8;
+    border-left: 3px solid #d4cfc0;
+    border-radius: 2px;
+    scrollbar-width: thin;
+    scrollbar-color: #d4cfc0 transparent;
+}
+
+.editor-overlay .table-block-rendered::-webkit-scrollbar {
+    height: 4px;
+}
+
+.editor-overlay .table-block-rendered::-webkit-scrollbar-thumb {
+    background: #d4cfc0;
+    border-radius: 2px;
+}
+
+.editor-overlay .table-block-rendered::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+
+.editor-overlay .table-block-rendered table {
+    border-collapse: collapse;
+    white-space: nowrap;
+    font-family: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+    line-height: inherit;
+    margin: 0;
+}
+
+.editor-overlay .table-block-rendered th,
+.editor-overlay .table-block-rendered td {
+    padding: 0 8px;
+    text-align: left;
+    border: none;
+}
+
+.editor-overlay .table-block-rendered thead th {
+    font-weight: 700;
+    background: #f0ede5;
+}
+
+.editor-overlay .table-block-rendered thead {
+    border-bottom: 1px solid #d4cfc0;
+}
+
+.editor-overlay .table-block-rendered tbody tr:hover {
+    background: #f5f3e8;
+}
+
+/* Legacy single-line table row styles (fallback) */
 .editor-overlay .line.table-row {
     background: linear-gradient(to right, #d4cfc0 3px, #fffef8 3px);
 }

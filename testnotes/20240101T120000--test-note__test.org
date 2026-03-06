@@ -18,3 +18,10 @@ More content.
 Plain paragraph text.
 More plain text lines.
 Final plain line.
+
+** Table with headers
+| Name   | Food                        | Rating |
+|--------+-----------------------------+--------|
+| Adam   | Daikon oroshi chicken grill | 10     |
+| Bob    | Ramen                       | 8      |
+| Tanaka | Curry rice                  | 9      |
