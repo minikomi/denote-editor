@@ -881,6 +881,20 @@ go test ./srv/...
 
 The `cmd/publish` tool exports selected notes as a static HTML site suitable for hosting on any static file server.
 
+### Multi-Site Support
+
+The publisher supports multiple sites with unique styling:
+
+| Site | Tag Requirement | Output Dir | Port | Style |
+|------|----------------|------------|------|-------|
+| poyo.co | `publish` tag | `~/published/` | 8767 | Dark theme, blue accents |
+| jitensha.coffee | `publish` + `jitensha` tags | `~/jitensha-published/` | 8768 | Off-white theme, whimsical |
+
+To publish a note to jitensha.coffee, add both `publish` and `jitensha` tags:
+
+```org
+#+filetags: :publish:jitensha:coffee:```
+
 ### Shared Templates
 
 The publisher uses the same `view.html` template as the main application, with conditionals based on a `Publish` flag:
@@ -915,36 +929,63 @@ Template files:
 # Build the publisher
 make publish
 
-# Generate static site
-./publish-notes -out /path/to/output
+# Generate poyo.co site
+./publish-notes -out ./published -site poyo.co
 
-# Or use the convenience script
-./republish.sh
+# Generate jitensha.coffee site
+./publish-notes -out ./jitensha-published -site jitensha.coffee
+
+# Or publish both sites at once
+./republish-all.sh
 ```
 
 ### Output Structure
 
 ```
-published/
-├── index.html           # Article listing
-├── note/
-│   └── {identifier}/
-│       └── index.html   # Individual articles
-├── images/              # Referenced images
-├── static/
-│   └── css/
-│       └── style.css    # All styles
-└── Caddyfile            # Static server config
+published/              # poyo.co output
+├── index.html
+├── favicon.svg
+├── note/{identifier}/index.html
+├── images/
+└── static/css/
+      └── site.css      # site-poyo.css (dark theme)
+
+jitensha-published/     # jitensha.coffee output
+├── index.html
+├── favicon.svg
+├── note/{identifier}/index.html
+├── images/
+└── static/css/
+      └── site.css      # site-jitensha.css (whimsical off-white)
 ```
+
+### Site-Specific CSS
+
+- `srv/static/css/site-poyo.css` - Dark theme for poyo.co
+- `srv/static/css/site-jitensha.css` - Whimsical off-white theme for jitensha.coffee
+- `srv/static/favicon-poyo.svg` - Poyo favicon
+- `srv/static/favicon-jitensha.svg` - Jitensha favicon
 
 ### Serving
 
-A Caddy service is configured to serve the published site on port 6767:
+Both sites are served as systemd services on separate ports:
 
 ```bash
-sudo systemctl start publish-articles
+# Install and start poyo.co service
+sudo cp srv/poyo-site.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now poyo-site
+
+# Install and start jitensha.coffee service
+sudo cp srv/jitensha-site.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now jitensha-site
 ```
+
+Access:
+- **poyo.co**: https://denote.exe.xyz:8767/
+- **jitensha.coffee**: https://denote.exe.xyz:8768/
 
 ---
 
-*Last updated: February 2025*
+*Last updated: March 2026*

@@ -21,6 +21,7 @@ import (
 var (
 	notesDir  = flag.String("notes", os.ExpandEnv("$HOME/org/notes"), "Notes directory")
 	outputDir = flag.String("out", "./published", "Output directory")
+	site      = flag.String("site", "poyo.co", "Site name (poyo.co or jitensha.coffee)")
 )
 
 // templateDir returns the path to srv/templates
@@ -52,8 +53,8 @@ func run() error {
 	}
 
 	// Filter publishable notes
-	published := filterPublished(notes)  // publish tag - shown in index
-	prepublish := filterPrepublish(notes) // prepublish tag - not in index
+	published := filterPublished(notes, *site)  // publish tag - shown in index
+	prepublish := filterPrepublish(notes, *site) // prepublish tag - not in index
 
 	// Build set of all publishable IDs for link filtering
 	publishableIDs := make(map[string]bool)
@@ -72,7 +73,7 @@ func run() error {
 	}
 
 	// Copy static assets from srv/static
-	if err := copyStaticAssets(*outputDir); err != nil {
+	if err := copyStaticAssets(*outputDir, *site); err != nil {
 		return fmt.Errorf("copy static assets: %w", err)
 	}
 
@@ -98,20 +99,23 @@ func run() error {
 	return nil
 }
 
-func filterPublished(notes []*org.Note) []*org.Note {
+func filterPublished(notes []*org.Note, site string) []*org.Note {
 	var result []*org.Note
 	for _, n := range notes {
 		for _, tag := range n.Tags {
 			if tag == "publish" {
-				result = append(result, n)
-				break
+				// For jitensha.coffee, also check for jitensha tag
+				if site != "jitensha.coffee" || hasTag(n, "jitensha") {
+					result = append(result, n)
+					break
+				}
 			}
 		}
 	}
 	return result
 }
 
-func filterPrepublish(notes []*org.Note) []*org.Note {
+func filterPrepublish(notes []*org.Note, site string) []*org.Note {
 	var result []*org.Note
 	for _, n := range notes {
 		hasPublish := false
@@ -125,13 +129,34 @@ func filterPrepublish(notes []*org.Note) []*org.Note {
 			}
 		}
 		if hasPrepublish && !hasPublish {
-			result = append(result, n)
+			// For jitensha.coffee, also check for jitensha tag
+			if site != "jitensha.coffee" || hasTag(n, "jitensha") {
+				result = append(result, n)
+			}
 		}
 	}
 	return result
 }
 
-func copyStaticAssets(outDir string) error {
+func hasTag(note *org.Note, tag string) bool {
+	for _, t := range note.Tags {
+		if t == tag {
+			return true
+		}
+	}
+	return false
+}
+
+func siteURL(site string) string {
+	switch site {
+	case "jitensha.coffee":
+		return "https://jitensha.coffee"
+	default:
+		return "https://poyo.co"
+	}
+}
+
+func copyStaticAssets(outDir, site string) error {
 	srcDir := staticDir()
 	outStaticDir := filepath.Join(outDir, "static")
 
@@ -159,10 +184,27 @@ func copyStaticAssets(outDir string) error {
 		}
 	}
 
-	// Rsync favicon
-	cmd := exec.Command("rsync", "-a", filepath.Join(srcDir, "favicon-poyo.svg"), filepath.Join(outDir, "favicon.svg"))
-	if err := cmd.Run(); err != nil {
+	// Rsync favicon based on site
+	favicon := "favicon-poyo.svg"
+	if site == "jitensha.coffee" {
+		favicon = "favicon-jitensha.svg"
+	}
+	faviconCmd := exec.Command("rsync", "-a", filepath.Join(srcDir, favicon), filepath.Join(outDir, "favicon.svg"))
+	if err := faviconCmd.Run(); err != nil {
 		return fmt.Errorf("rsync favicon: %w", err)
+	}
+
+	// Copy site-specific CSS
+	siteCSS := ""
+	switch site {
+	case "jitensha.coffee":
+		siteCSS = "site-jitensha.css"
+	default:
+		siteCSS = "site-poyo.css"
+	}
+	siteCssCmd := exec.Command("rsync", "-a", filepath.Join(srcDir, "css", siteCSS), filepath.Join(outStaticDir, "css", "site.css"))
+	if err := siteCssCmd.Run(); err != nil {
+		return fmt.Errorf("rsync site CSS: %w", err)
 	}
 
 	return nil
@@ -290,7 +332,7 @@ func generateNotePage(note *org.Note, allNotes []*org.Note, publishableIDs map[s
 		"Publish":     true,
 		"Description": description,
 		"OGImage":     ogImage,
-		"SiteURL":     "https://poyo.co",
+		"SiteURL":     siteURL(*site),
 	})
 }
 
@@ -490,6 +532,7 @@ const indexTemplate = `<!DOCTYPE html>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <title>Articles</title>
     <link href="https://iosevka-webfonts.github.io/iosevka-ss14/iosevka-ss14.css" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/site.css">
     <link rel="stylesheet" href="/static/css/index.css">
     <style>
         /* Hide elements not needed for static site */

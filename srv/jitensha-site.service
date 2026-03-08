@@ -1,0 +1,13 @@
+[Unit]
+Description=jitensha.coffee static site
+After=network.target
+
+[Service]
+Type=simple
+User=exedev
+WorkingDirectory=/home/exedev/jitensha-published
+ExecStart=/usr/bin/busybox httpd -f -p 8768 -h .
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

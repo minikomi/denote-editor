@@ -1,0 +1,31 @@
+/* poyo.co site-specific styles */
+:root {
+    --bg-color: #1e1e1e;
+    --text-color: #e0e0e0;
+    --accent-color: #8ccfff;
+    --card-bg: #2a2a2a;
+    --border-color: #3a3a3a;
+}
+
+body {
+    background-color: var(--bg-color);
+    color: var(--text-color);
+}
+
+.app-header {
+    background-color: var(--card-bg);
+    border-bottom: 1px solid var(--border-color);
+}
+
+.note-card {
+    background-color: var(--card-bg);
+    border: 1px solid var(--border-color);
+}
+
+.note-card:hover {
+    border-color: var(--accent-color);
+}
+
+.note-title {
+    color: var(--accent-color);
+}
