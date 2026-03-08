@@ -1,176 +1,38 @@
-/* jitensha.coffee site-specific styles - friendly distinct theme */
+/* jitensha.coffee site-specific styles */
 :root {
-    --bg-color: #f5f0ea;
-    --text-color: #2c3e50;
-    --accent-color: #ff6b6b;
-    --accent-light: #ffa8a8;
-    --secondary-accent: #4ecdc4;
+    --bg-color: #faf9f6;
+    --text-color: #1a1a1a;
+    --accent-color: #5a7c8c;
     --card-bg: #ffffff;
-    --border-color: #e8ddd0;
-    --subtle-text: #7f8c8d;
+    --border-color: #e8e6e1;
 }
 
 body {
     background-color: var(--bg-color);
     color: var(--text-color);
-    background-image: 
-        radial-gradient(circle at 10% 20%, rgba(255, 107, 107, 0.05) 0%, transparent 20%),
-        radial-gradient(circle at 90% 80%, rgba(78, 205, 196, 0.05) 0%, transparent 20%);
 }
 
 .app-header {
-    background: linear-gradient(135deg, var(--card-bg) 0%, #fff5f5 100%);
-    border-bottom: 2px solid var(--accent-color);
-    border-radius: 0 0 24px 24px;
-    box-shadow: 0 4px 12px rgba(255, 107, 107, 0.1);
-    padding: 1.5rem 1rem;
-}
-
-.app-title {
-    color: var(--accent-color);
-    font-weight: 700;
-    letter-spacing: -0.5px;
+    background-color: var(--card-bg);
+    border-bottom: 1px solid var(--border-color);
 }
 
 .note-card {
     background-color: var(--card-bg);
-    border: 2px solid var(--border-color);
-    border-radius: 20px;
-    box-shadow: 0 4px 8px rgba(0,0,0,0.04);
-    transition: all 0.25s ease;
+    border: 1px solid var(--border-color);
 }
 
 .note-card:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 12px 24px rgba(255, 107, 107, 0.15);
     border-color: var(--accent-color);
 }
 
 .note-title {
     color: var(--text-color);
-    font-weight: 600;
-    letter-spacing: -0.3px;
-}
-
-.note-date {
-    color: var(--subtle-text);
-    font-weight: 500;
 }
 
 .note-tag {
-    background: linear-gradient(135deg, var(--secondary-accent) 0%, #3db9b0 100%);
-    color: #ffffff;
-    border-radius: 16px;
-    font-size: 0.75rem;
-    font-weight: 600;
-    padding: 4px 12px;
-    box-shadow: 0 2px 4px rgba(78, 205, 196, 0.2);
-}
-
-.search-bar {
-    background-color: var(--card-bg);
-    border: 2px solid var(--border-color);
-    border-radius: 28px;
-    box-shadow: 0 4px 8px rgba(0,0,0,0.04);
-    transition: border-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-.search-bar:focus-within {
-    border-color: var(--accent-color);
-    box-shadow: 0 4px 16px rgba(255, 107, 107, 0.15);
-}
-
-.search-input {
-    background-color: transparent;
-}
-
-.search-input::placeholder {
-    color: var(--subtle-text);
-}
-
-.tag-btn {
-    border-radius: 24px;
-    background-color: var(--card-bg);
-    border: 2px solid var(--border-color);
-    font-weight: 500;
-    transition: all 0.2s ease;
-}
-
-.tag-btn:hover {
-    border-color: var(--accent-color);
-    transform: scale(1.05);
-}
-
-.tag-btn.active {
-    background: linear-gradient(135deg, var(--accent-color) 0%, var(--accent-light) 100%);
-    color: white;
-    border-color: var(--accent-color);
-    box-shadow: 0 4px 8px rgba(255, 107, 107, 0.25);
-}
-
-.tag-count {
-    background-color: var(--accent-light);
+    background-color: var(--accent-color);
     color: #fff;
-    border-radius: 12px;
-    padding: 2px 8px;
-    font-size: 0.7rem;
-    font-weight: 700;
-}
-
-.app-count {
-    color: var(--subtle-text);
-    font-weight: 500;
-}
-
-/* Article content styling for note view */
-h1, h2, h3 {
-    color: var(--text-color);
-    font-weight: 700;
-    letter-spacing: -0.5px;
-}
-
-h1 {
-    color: var(--accent-color);
-    border-bottom: 3px solid var(--accent-light);
-    padding-bottom: 0.75rem;
-}
-
-h2 {
-    border-left: 4px solid var(--accent-color);
-    padding-left: 1rem;
-    margin-top: 2rem;
-}
-
-a {
-    color: var(--accent-color);
-    text-decoration: none;
-    border-bottom: 1px solid transparent;
-    transition: border-color 0.2s ease;
-}
-
-a:hover {
-    border-bottom-color: var(--accent-color);
-}
-
-/* Maps embed */
-.maps-embed {
-    border-radius: 20px;
-    overflow: hidden;
-    border: 2px solid var(--border-color);
-    box-shadow: 0 4px 12px rgba(0,0,0,0.08);
-}
-
-.maps-link {
-    background: linear-gradient(135deg, var(--accent-color) 0%, var(--accent-light) 100%);
-    color: white;
-    font-weight: 600;
-}
-
-/* Backlinks section */
-.backlinks-section {
-    background-color: var(--card-bg);
-    border-radius: 20px;
-    border: 2px solid var(--border-color);
-    padding: 1.5rem;
-    margin-top: 2rem;
+    border-radius: 4px;
+    font-size: 0.75rem;
 }
