@@ -584,6 +584,11 @@ const indexTemplate = `<!DOCTYPE html>
         </div>
 
         <!-- Notes list -->
+        <div class="notes-list-header">
+            <h2 class="notes-list-title">Articles</h2>
+            <span class="app-count" id="notes-count-list">{{.Count}} article{{if ne .Count 1}}s{{end}}</span>
+        </div>
+
         <div class="notes-list" id="notes-list">
             {{range .Notes}}
             <a href="/note/{{.Identifier}}/" class="note-card" data-title="{{.Title}}" data-tags="{{range .DisplayTags}}{{.}} {{end}}">
@@ -616,6 +621,7 @@ const indexTemplate = `<!DOCTYPE html>
         const activeFilters = document.getElementById('active-filters');
         const filterChips = document.getElementById('filter-chips');
         const notesList = document.getElementById('notes-list');
+        const notesCountList = document.getElementById('notes-count-list');
         const emptyState = document.getElementById('empty-state');
         const resetFiltersBtn = document.getElementById('reset-filters');
 
@@ -687,6 +693,7 @@ const indexTemplate = `<!DOCTYPE html>
                 if (visible) visibleCount++;
             });
 
+            notesCountList.textContent = visibleCount + ' article' + (visibleCount !== 1 ? 's' : '');
             emptyState.style.display = visibleCount === 0 ? 'block' : 'none';
             notesList.style.display = visibleCount === 0 ? 'none' : 'flex';
             clearSearchBtn.style.display = searchQuery ? 'flex' : 'none';

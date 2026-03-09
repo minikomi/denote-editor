@@ -14,114 +14,130 @@ html, body {
 .notes-app {
     max-width: 700px;
     margin: 0 auto;
-    padding: 48px 20px 100px;
+    padding: 40px 24px 100px;
 }
 
 .app-header {
-    margin-bottom: 48px;
+    margin-bottom: 40px;
+    text-align: center;
 }
 
 .app-title {
-    font-size: 32px;
-    font-weight: 300;
+    font-size: 36px;
+    font-weight: 400;
     margin: 0;
     font-family: system-ui, Georgia, serif;
     letter-spacing: -0.02em;
     color: #111;
 }
 
+.app-description {
+    margin-top: 12px;
+    font-size: 15px;
+    color: #666;
+    line-height: 1.5;
+    font-family: system-ui, sans-serif;
+}
+
 /* Search */
 .search-bar {
     position: relative;
-    margin-bottom: 40px;
+    margin-bottom: 36px;
 }
 
 .search-icon {
     position: absolute;
-    left: 0;
+    left: 16px;
     top: 50%;
     transform: translateY(-50%);
-    color: #aaa;
+    color: #999;
     pointer-events: none;
 }
 
 .search-input {
     width: 100%;
-    padding: 8px 40px 8px 32px;
-    font-size: 16px;
-    border: none;
-    border-bottom: 1px solid #e5e5e5;
-    border-radius: 0;
-    background: transparent;
+    padding: 14px 48px 14px 48px;
+    font-size: 15px;
+    border: 1px solid #e5e5e5;
+    border-radius: 8px;
+    background: #fafafa;
     outline: none;
-    transition: border-color 0.2s;
+    transition: all 0.2s;
     font-family: system-ui, sans-serif;
 }
 
 .search-input:focus {
-    border-color: #8b7355;
+    border-color: #c0c0c0;
+    background: #fff;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
 }
 
 .search-input::placeholder {
-    color: #bbb;
+    color: #aaa;
 }
 
 .clear-btn {
     position: absolute;
-    right: 0;
+    right: 16px;
     top: 50%;
     transform: translateY(-50%);
-    background: none;
+    background: #f0f0f0;
     border: none;
-    font-size: 14px;
-    color: #999;
+    font-size: 12px;
+    color: #666;
     cursor: pointer;
-    padding: 4px;
+    padding: 6px 10px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
 }
 
 .clear-btn:hover {
-    color: #666;
+    background: #e0e0e0;
+    color: #444;
 }
 
 /* Tags section */
 .tags-section {
-    margin-bottom: 48px;
+    margin-bottom: 40px;
 }
 
 .tags-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 16px;
+    margin-bottom: 12px;
 }
 
 .tags-label {
-    font-size: 11px;
-    font-weight: 500;
-    color: #999;
+    font-size: 12px;
+    font-weight: 600;
+    color: #888;
     text-transform: uppercase;
-    letter-spacing: 1.5px;
-    font-family: 'SF Mono', 'Menlo', monospace;
+    letter-spacing: 0.5px;
+    font-family: system-ui, sans-serif;
 }
 
 .clear-tags-btn {
-    font-size: 11px;
-    color: #999;
+    font-size: 12px;
+    color: #888;
     background: none;
     border: none;
     cursor: pointer;
     padding: 0;
-    font-family: 'SF Mono', 'Menlo', monospace;
+    font-family: system-ui, sans-serif;
 }
 
 .clear-tags-btn:hover {
-    color: #666;
+    color: #555;
+    text-decoration: underline;
 }
 
 .tags-container {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 8px;
 }
 
 .tags-container.expanded {
@@ -132,28 +148,33 @@ html, body {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 4px 8px;
-    background: transparent;
-    border: none;
-    border-radius: 0;
+    padding: 6px 12px;
+    background: #f5f5f5;
+    border: 1px solid #e5e5e5;
+    border-radius: 20px;
     font-size: 13px;
     cursor: pointer;
-    transition: color 0.15s;
+    transition: all 0.15s;
     white-space: nowrap;
     font-family: system-ui, sans-serif;
-    color: #888;
+    color: #666;
 }
 
 .tag-btn:hover {
-    color: #555;
+    background: #ebebeb;
+    border-color: #d5d5d5;
+    color: #444;
 }
 
 .tag-btn.active {
-    color: #111;
+    background: #111;
+    border-color: #000;
+    color: #fff;
 }
 
 .tag-btn.active:hover {
-    color: #000;
+    background: #222;
+    border-color: #111;
 }
 
 .tag-btn.filtered-out {
@@ -166,7 +187,7 @@ html, body {
 
 .tag-count {
     font-size: 11px;
-    color: #bbb;
+    color: #888;
 }
 
 /* Active filters */
@@ -174,17 +195,17 @@ html, body {
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 8px 0;
+    padding: 12px 0;
     margin-bottom: 24px;
+    border-top: 1px solid #f0f0f0;
 }
 
 .filters-label {
-    font-size: 11px;
-    color: #999;
+    font-size: 12px;
+    color: #888;
     white-space: nowrap;
-    font-family: 'SF Mono', 'Menlo', monospace;
-    text-transform: uppercase;
-    letter-spacing: 1.5px;
+    font-family: system-ui, sans-serif;
+    font-weight: 500;
 }
 
 .filter-chips {
@@ -198,17 +219,19 @@ html, body {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 4px 0;
-    color: #111;
+    padding: 6px 12px;
+    background: #111;
+    color: #fff;
+    border-radius: 20px;
     font-size: 13px;
     font-family: system-ui, sans-serif;
 }
 
 .filter-chip-remove {
     cursor: pointer;
-    opacity: 0.6;
+    opacity: 0.7;
     margin-left: 4px;
-    font-size: 16px;
+    font-size: 14px;
     line-height: 1;
 }
 
@@ -223,12 +246,14 @@ html, body {
 }
 
 .notes-list-header {
-    margin-bottom: 24px;
+    margin-bottom: 20px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid #f0f0f0;
 }
 
 .notes-list-title {
-    font-size: 20px;
-    font-weight: 300;
+    font-size: 24px;
+    font-weight: 500;
     margin: 0 0 4px 0;
     color: #111;
     font-family: system-ui, Georgia, serif;
@@ -237,19 +262,24 @@ html, body {
 
 .notes-list-header .app-count {
     font-size: 13px;
-    color: #999;
-    font-family: 'SF Mono', 'Menlo', monospace;
+    color: #888;
+    font-family: system-ui, sans-serif;
 }
 
 .note-card {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 12px;
+    gap: 16px;
     padding: 20px 0;
     text-decoration: none;
     color: inherit;
-    transition: color 0.15s;
+    transition: all 0.2s;
+    border-bottom: 1px solid #f5f5f5;
+}
+
+.note-card:last-child {
+    border-bottom: none;
 }
 
 .note-content {
@@ -284,6 +314,7 @@ html, body {
 
 .note-card:hover {
     color: #000;
+    padding-left: 8px;
 }
 
 .note-card.hidden {
@@ -291,33 +322,34 @@ html, body {
 }
 
 .note-title {
-    font-size: 15px;
-    font-weight: 400;
-    margin: 0 0 4px 0;
-    line-height: 1.3;
+    font-size: 17px;
+    font-weight: 500;
+    margin: 0 0 6px 0;
+    line-height: 1.4;
     font-family: system-ui, Georgia, serif;
-    color: #222;
+    color: #111;
 }
 
 .note-meta {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     font-size: 12px;
     color: #888;
 }
 
 .note-date {
-    font-family: 'SF Mono', 'Menlo', monospace;
-    font-size: 11px;
+    font-family: system-ui, sans-serif;
+    font-size: 12px;
 }
 
 .note-tag {
-    padding: 0;
+    padding: 0 0 0 10px;
+    border-left: 1px solid #e5e5e5;
     background: transparent;
     color: #999;
-    font-size: 11px;
+    font-size: 12px;
     font-family: system-ui, sans-serif;
 }
 
@@ -350,8 +382,13 @@ html, body {
 /* Empty state */
 .empty-state {
     text-align: center;
-    padding: 48px 20px;
+    padding: 64px 24px;
     color: #888;
+}
+
+.empty-state p {
+    margin: 0 0 16px 0;
+    font-size: 15px;
 }
 
 .reset-btn {
