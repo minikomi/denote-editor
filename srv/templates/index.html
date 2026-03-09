@@ -1,7 +1,9 @@
 {{define "title"}}Notes{{end}}
 
 {{define "head"}}
+{{if not .Publish}}
 <link href="https://iosevka-webfonts.github.io/iosevka-ss14/iosevka-ss14.css" rel="stylesheet">
+{{end}}
 <link rel="stylesheet" href="/static/css/index.css">
 {{end}}
 

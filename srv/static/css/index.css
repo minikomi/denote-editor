@@ -6,8 +6,8 @@ html, body {
     margin: 0;
     padding: 0;
     min-height: 100%;
-    background: #f5f3e8;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #ffffff;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', sans-serif;
     color: #222;
 }
 
@@ -29,7 +29,7 @@ html, body {
     font-size: 24px;
     font-weight: 400;
     margin: 0;
-    font-family: 'Iosevka SS14 Web', Georgia, serif;
+    font-family: system-ui, Georgia, serif;
     letter-spacing: 0.01em;
 }
 
@@ -81,7 +81,7 @@ html, body {
     background: #fffef8;
     outline: none;
     transition: border-color 0.2s, box-shadow 0.2s;
-    font-family: 'Iosevka SS14 Web', monospace;
+    font-family: system-ui, monospace;
 }
 
 .search-input:focus {
@@ -174,7 +174,7 @@ html, body {
     cursor: pointer;
     transition: all 0.15s;
     white-space: nowrap;
-    font-family: 'Iosevka SS14 Web', monospace;
+    font-family: system-ui, monospace;
     color: #555;
 }
 
@@ -241,7 +241,7 @@ html, body {
     color: #fff;
     border-radius: 4px;
     font-size: 12px;
-    font-family: 'Iosevka SS14 Web', monospace;
+    font-family: system-ui, monospace;
 }
 
 .filter-chip-remove {
@@ -316,7 +316,7 @@ html, body {
     font-weight: 400;
     margin: 0 0 4px 0;
     line-height: 1.3;
-    font-family: 'Iosevka SS14 Web', Georgia, serif;
+    font-family: system-ui, Georgia, serif;
     color: #222;
 }
 
@@ -340,7 +340,7 @@ html, body {
     color: #6b5a42;
     border-radius: 3px;
     font-size: 11px;
-    font-family: 'Iosevka SS14 Web', monospace;
+    font-family: system-ui, monospace;
 }
 
 .note-snippet {
@@ -385,7 +385,7 @@ html, body {
     border-radius: 6px;
     font-size: 14px;
     cursor: pointer;
-    font-family: 'Iosevka SS14 Web', sans-serif;
+    font-family: system-ui, sans-serif;
 }
 
 .reset-btn:hover {
@@ -479,7 +479,7 @@ html, body {
     font-size: 17px;
     font-weight: 500;
     margin: 0;
-    font-family: 'Iosevka SS14 Web', Georgia, serif;
+    font-family: system-ui, Georgia, serif;
 }
 
 .modal-close {
@@ -510,7 +510,7 @@ html, body {
     border-radius: 6px;
     outline: none;
     background: #fff;
-    font-family: 'Iosevka SS14 Web', sans-serif;
+    font-family: system-ui, sans-serif;
 }
 
 .modal-input:focus {
@@ -526,7 +526,7 @@ html, body {
     border-radius: 6px;
     outline: none;
     resize: vertical;
-    font-family: 'Iosevka SS14 Web', monospace;
+    font-family: system-ui, monospace;
     background: #fff;
 }
 
@@ -550,7 +550,7 @@ html, body {
     border: none;
     cursor: pointer;
     font-weight: 500;
-    font-family: 'Iosevka SS14 Web', sans-serif;
+    font-family: system-ui, sans-serif;
 }
 
 .modal-btn-cancel {

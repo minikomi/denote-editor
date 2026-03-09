@@ -6,11 +6,11 @@ html, body {
     margin: 0;
     padding: 0;
     min-height: 100%;
-    background: #f9f7f2;
+    background: #ffffff;
 }
 
 .zen-view {
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', sans-serif;
     color: #222;
     min-height: 100vh;
 }
@@ -21,8 +21,8 @@ html, body {
     display: flex;
     align-items: center;
     padding: 10px 16px;
-    background: #f9f7f2;
-    border-bottom: 1px solid #e8e4da;
+    background: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
     z-index: 100;
     gap: 16px;
 }
