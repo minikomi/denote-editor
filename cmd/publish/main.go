@@ -270,6 +270,7 @@ func generateIndex(notes []*org.Note, outDir string) error {
 		"Notes":     displayNotes,
 		"Count":     len(notes),
 		"TagCounts": tagCountSlice,
+		"Site":      *site,
 	})
 }
 
@@ -333,6 +334,7 @@ func generateNotePage(note *org.Note, allNotes []*org.Note, publishableIDs map[s
 		"Description": description,
 		"OGImage":     ogImage,
 		"SiteURL":     siteURL(*site),
+		"Site":        *site,
 	})
 }
 
@@ -530,7 +532,7 @@ const indexTemplate = `<!DOCTYPE html>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-    <title>Articles</title>
+    <title>{{.Site}}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
@@ -545,8 +547,8 @@ const indexTemplate = `<!DOCTYPE html>
 <body>
     <div class="notes-app">
         <header class="app-header">
-            <h1 class="app-title">Articles</h1>
-            <span class="app-count" id="notes-count">{{.Count}} articles</span>
+            <h1 class="app-title">{{.Site}}</h1>
+            <span class="app-count" id="notes-count">{{.Count}} article{{if ne .Count 1}}s{{end}}</span>
         </header>
 
         <!-- Search bar -->
