@@ -14,29 +14,33 @@ html, body {
 .notes-app {
     max-width: 700px;
     margin: 0 auto;
-    padding: 40px 24px 100px;
+    padding: 48px 24px 120px;
 }
 
 .app-header {
-    margin-bottom: 40px;
+    margin-bottom: 56px;
     text-align: center;
 }
 
 .app-title {
-    font-size: 36px;
-    font-weight: 400;
+    font-size: 42px;
+    font-weight: 600;
     margin: 0;
     font-family: system-ui, Georgia, serif;
     letter-spacing: -0.02em;
-    color: #111;
+    color: #000;
+    line-height: 1.2;
 }
 
 .app-description {
-    margin-top: 12px;
-    font-size: 15px;
-    color: #666;
-    line-height: 1.5;
+    margin-top: 16px;
+    font-size: 16px;
+    color: #555;
+    line-height: 1.6;
     font-family: system-ui, sans-serif;
+    max-width: 480px;
+    margin-left: auto;
+    margin-right: auto;
 }
 
 /* Search */
@@ -58,16 +62,15 @@ html, body {
     width: 100%;
     padding: 14px 48px 14px 48px;
     font-size: 15px;
-    border: 1px solid #e5e5e5;
+    border: none;
     border-radius: 8px;
-    background: #fafafa;
+    background: #f5f5f5;
     outline: none;
     transition: all 0.2s;
     font-family: system-ui, sans-serif;
 }
 
 .search-input:focus {
-    border-color: #c0c0c0;
     background: #fff;
     box-shadow: 0 2px 8px rgba(0,0,0,0.05);
 }
@@ -150,7 +153,7 @@ html, body {
     gap: 6px;
     padding: 6px 12px;
     background: #f5f5f5;
-    border: 1px solid #e5e5e5;
+    border: none;
     border-radius: 20px;
     font-size: 13px;
     cursor: pointer;
@@ -162,19 +165,16 @@ html, body {
 
 .tag-btn:hover {
     background: #ebebeb;
-    border-color: #d5d5d5;
     color: #444;
 }
 
 .tag-btn.active {
     background: #111;
-    border-color: #000;
     color: #fff;
 }
 
 .tag-btn.active:hover {
     background: #222;
-    border-color: #111;
 }
 
 .tag-btn.filtered-out {
@@ -225,6 +225,7 @@ html, body {
     border-radius: 20px;
     font-size: 13px;
     font-family: system-ui, sans-serif;
+    border: none;
 }
 
 .filter-chip-remove {
@@ -248,7 +249,6 @@ html, body {
 .notes-list-header {
     margin-bottom: 20px;
     padding-bottom: 16px;
-    border-bottom: 1px solid #f0f0f0;
 }
 
 .notes-list-title {
@@ -275,11 +275,6 @@ html, body {
     text-decoration: none;
     color: inherit;
     transition: all 0.2s;
-    border-bottom: 1px solid #f5f5f5;
-}
-
-.note-card:last-child {
-    border-bottom: none;
 }
 
 .note-content {
@@ -346,7 +341,6 @@ html, body {
 
 .note-tag {
     padding: 0 0 0 10px;
-    border-left: 1px solid #e5e5e5;
     background: transparent;
     color: #999;
     font-size: 12px;
