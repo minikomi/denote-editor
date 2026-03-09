@@ -14,19 +14,20 @@ html, body {
 .notes-app {
     max-width: 700px;
     margin: 0 auto;
-    padding: 20px;
-    padding-bottom: 100px;
+    padding: 32px 20px 100px;
 }
 
 .app-header {
     display: flex;
     align-items: baseline;
     gap: 12px;
-    margin-bottom: 20px;
+    margin-bottom: 32px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid #e6e6e0;
 }
 
 .app-title {
-    font-size: 24px;
+    font-size: 28px;
     font-weight: 400;
     margin: 0;
     font-family: system-ui, Georgia, serif;
@@ -60,7 +61,14 @@ html, body {
 /* Search */
 .search-bar {
     position: relative;
-    margin-bottom: 16px;
+    margin-bottom: 28px;
+}
+
+/* Section divider */
+.section-divider {
+    height: 1px;
+    background: #e6e6e0;
+    margin: 24px 0;
 }
 
 .search-icon {
@@ -113,22 +121,22 @@ html, body {
 
 /* Tags section */
 .tags-section {
-    margin-bottom: 16px;
+    margin-bottom: 24px;
 }
 
 .tags-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 10px;
+    margin-bottom: 12px;
 }
 
 .tags-label {
-    font-size: 11px;
-    font-weight: 600;
-    color: #888;
+    font-size: 12px;
+    font-weight: 500;
+    color: #666;
     text-transform: uppercase;
-    letter-spacing: 0.5px;
+    letter-spacing: 1px;
     font-family: 'SF Mono', 'Menlo', monospace;
 }
 
@@ -259,6 +267,25 @@ html, body {
     display: flex;
     flex-direction: column;
     gap: 2px;
+    padding-top: 24px;
+    border-top: 1px solid #e6e6e0;
+}
+
+.notes-list-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 12px;
+    margin-bottom: 8px;
+}
+
+.notes-list-title {
+    font-size: 12px;
+    font-weight: 500;
+    color: #666;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    font-family: 'SF Mono', 'Menlo', monospace;
 }
 
 .note-card {

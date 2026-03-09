@@ -537,7 +537,7 @@ const indexTemplate = `<!DOCTYPE html>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/static/css/site.css">
-    <link rel="stylesheet" href="/static/css/index.css">
+    <link rel="stylesheet" href="/static/css/index.css?v=1">
     <style>
         /* Hide elements not needed for static site */
         .fab-group, #capture-modal, .note-edit-btn { display: none !important; }
@@ -548,7 +548,6 @@ const indexTemplate = `<!DOCTYPE html>
     <div class="notes-app">
         <header class="app-header">
             <h1 class="app-title">{{.Site}}</h1>
-            <span class="app-count" id="notes-count">{{.Count}} article{{if ne .Count 1}}s{{end}}</span>
         </header>
 
         <!-- Search bar -->
@@ -556,9 +555,11 @@ const indexTemplate = `<!DOCTYPE html>
             <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
             </svg>
-            <input type="text" id="search-input" class="search-input" placeholder="Search articles..." autocomplete="off">
+            <input type="text" id="search-input" class="search-input" placeholder="Search..." autocomplete="off">
             <button type="button" id="clear-search" class="clear-btn" style="display: none;">✕</button>
         </div>
+
+        <div class="section-divider"></div>
 
         <!-- Tags section -->
         <div class="tags-section">
@@ -582,7 +583,14 @@ const indexTemplate = `<!DOCTYPE html>
             <div class="filter-chips" id="filter-chips"></div>
         </div>
 
+        <div class="section-divider"></div>
+
         <!-- Notes list -->
+        <div class="notes-list-header">
+            <span class="notes-list-title">Articles</span>
+            <span class="app-count" id="notes-count-list">{{.Count}} article{{if ne .Count 1}}s{{end}}</span>
+        </div>
+
         <div class="notes-list" id="notes-list">
             {{range .Notes}}
             <a href="/note/{{.Identifier}}/" class="note-card" data-title="{{.Title}}" data-tags="{{range .DisplayTags}}{{.}} {{end}}">
@@ -615,7 +623,7 @@ const indexTemplate = `<!DOCTYPE html>
         const activeFilters = document.getElementById('active-filters');
         const filterChips = document.getElementById('filter-chips');
         const notesList = document.getElementById('notes-list');
-        const notesCount = document.getElementById('notes-count');
+        const notesCountList = document.getElementById('notes-count-list');
         const emptyState = document.getElementById('empty-state');
         const resetFiltersBtn = document.getElementById('reset-filters');
 
@@ -687,7 +695,7 @@ const indexTemplate = `<!DOCTYPE html>
                 if (visible) visibleCount++;
             });
 
-            notesCount.textContent = visibleCount + ' article' + (visibleCount !== 1 ? 's' : '');
+            notesCountList.textContent = visibleCount + ' article' + (visibleCount !== 1 ? 's' : '');
             emptyState.style.display = visibleCount === 0 ? 'block' : 'none';
             notesList.style.display = visibleCount === 0 ? 'none' : 'flex';
             clearSearchBtn.style.display = searchQuery ? 'flex' : 'none';
