@@ -1,7 +1,10 @@
 {{define "title"}}{{.Note.Title}}{{end}}
 
 {{define "head"}}
+{{if not .Publish}}
 <link href="https://iosevka-webfonts.github.io/iosevka-ss14/iosevka-ss14.css" rel="stylesheet">
+{{end}}
+<link rel="stylesheet" href="/static/css/site.css">
 <link rel="stylesheet" href="/static/css/view.css?v=32">
 <link rel="stylesheet" href="/static/css/hljs-modus-operandi.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
