@@ -98,6 +98,7 @@ type listData struct {
 	Tags       []string
 	TagCounts  []org.TagCount
 	Count      int
+	Publish    bool
 }
 
 type noteData struct {
@@ -149,6 +150,7 @@ func (s *Server) HandleList(w http.ResponseWriter, r *http.Request) {
 		Tags:       org.GetAllTags(s.notes),
 		TagCounts:  org.GetTagCounts(s.notes),
 		Count:      len(notes),
+		Publish:    false,
 	}
 	_ = tagCountsJSON // available if needed
 
