@@ -161,7 +161,7 @@ func copyStaticAssets(outDir, site string) error {
 	outStaticDir := filepath.Join(outDir, "static")
 
 	// Rsync specific CSS files
-	cssFiles := []string{"view.css", "index.css", "hljs-modus-operandi.css"}
+	cssFiles := []string{"view.css", "index-published.css", "hljs-modus-operandi.css"}
 	if err := os.MkdirAll(filepath.Join(outStaticDir, "css"), 0755); err != nil {
 		return err
 	}
@@ -537,7 +537,7 @@ const indexTemplate = `<!DOCTYPE html>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/static/css/site.css">
-    <link rel="stylesheet" href="/static/css/index.css?v=2">
+    <link rel="stylesheet" href="/static/css/index-published.css?v=1">
     <style>
         /* Hide elements not needed for static site */
         .fab-group, #capture-modal, .note-edit-btn { display: none !important; }
