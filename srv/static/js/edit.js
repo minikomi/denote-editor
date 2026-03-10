@@ -708,7 +708,7 @@
         isDirty = true;
         status.className = 'editor-status dirty';
         if (saveTimeout) clearTimeout(saveTimeout);
-        saveTimeout = setTimeout(save, 1000);
+        saveTimeout = setTimeout(save, 3000);
     }
     
     async function save() {
