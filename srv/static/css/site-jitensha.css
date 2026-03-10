@@ -158,11 +158,144 @@ html, body {
 
 /* Tag buttons in filter */
 .tag-btn {
+    background: #ffffff !important;
+    color: #64748b !important;
+    border: 1px solid #e2e8f0 !important;
     border-radius: 20px !important;
+    padding: 8px 16px !important;
+    font-size: 14px !important;
+}
+
+.tag-btn:hover {
+    background: #f0fdfa !important;
+    color: #0d9488 !important;
+    border-color: #14b8a6 !important;
 }
 
 .tag-btn.active {
     background: #14b8a6 !important;
     color: #ffffff !important;
     border-color: #14b8a6 !important;
+}
+
+/* Active filters */
+.active-filters {
+    background: #f0fdfa !important;
+    border: 1px solid #ccfbf1 !important;
+    border-radius: 12px !important;
+}
+
+.filters-label {
+    color: #64748b !important;
+}
+
+.filter-chip {
+    background: #14b8a6 !important;
+    color: #ffffff !important;
+    border-radius: 20px !important;
+}
+
+.filter-chip-remove {
+    color: rgba(255, 255, 255, 0.8) !important;
+}
+
+.filter-chip-remove:hover {
+    color: #ffffff !important;
+}
+
+/* Section divider */
+.section-divider {
+    background: #e2e8f0 !important;
+}
+
+/* Tags section */
+.tags-section {
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 16px !important;
+    padding: 20px !important;
+}
+
+.tags-container {
+    background: transparent !important;
+    border: none !important;
+    padding: 0 !important;
+}
+
+.tags-header {
+    margin-bottom: 16px !important;
+}
+
+.tags-label {
+    color: #64748b !important;
+}
+
+.clear-tags-btn {
+    color: #0d9488 !important;
+}
+
+.clear-tags-btn:hover {
+    color: #14b8a6 !important;
+}
+
+/* Backlinks */
+.backlinks-section {
+    border-top-color: #e2e8f0 !important;
+}
+
+.backlinks-title {
+    color: #64748b !important;
+}
+
+.backlink-title {
+    color: #334155 !important;
+}
+
+.backlink-excerpt {
+    color: #64748b !important;
+}
+
+/* Clear button */
+.clear-btn {
+    color: #94a3b8 !important;
+}
+
+.clear-btn:hover {
+    color: #64748b !important;
+}
+
+/* Google Maps */
+.zen-view-body .maps-embed {
+    border-color: #e2e8f0 !important;
+    background: #f8fafc !important;
+}
+
+.zen-view-body .maps-iframe-container {
+    background: #f1f5f9 !important;
+}
+
+.zen-view-body .maps-loading {
+    color: #94a3b8 !important;
+}
+
+.zen-view-body .maps-link {
+    color: #0d9488 !important;
+    background: linear-gradient(135deg, #f0fdfa 0%, #ccfbf1 100%) !important;
+    border-top-color: #99f6e4 !important;
+}
+
+.zen-view-body .maps-link:hover {
+    background: linear-gradient(135deg, #ccfbf1 0%, #99f6e4 100%) !important;
+}
+
+.zen-view-body .maps-icon {
+    color: #14b8a6 !important;
+}
+
+.zen-view-body .maps-text {
+    color: #0d9488 !important;
+}
+
+.zen-view-body .maps-arrow {
+    color: #94a3b8 !important;
 }
