@@ -107,6 +107,7 @@ type noteData struct {
 	Backlinks   []*org.Note
 	DisplayTags []string    // tags to display (filtered for publish)
 	Publish     bool        // true for published/static output
+	Site        string      // site name (poyo.co, jitensha.coffee, etc.)
 }
 
 func (s *Server) HandleList(w http.ResponseWriter, r *http.Request) {
@@ -227,6 +228,7 @@ func (s *Server) HandleView(w http.ResponseWriter, r *http.Request) {
 		Backlinks:   s.findBacklinks(id),
 		DisplayTags: note.Tags, // show all tags in normal view
 		Publish:     false,
+		Site:        "", // empty for normal view
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := s.renderTemplate(w, "view.html", data); err != nil {

@@ -161,11 +161,12 @@ func copyStaticAssets(outDir, site string) error {
 	outStaticDir := filepath.Join(outDir, "static")
 
 	// Rsync specific CSS files
-	indexCSS := "index.css" // default for poyo.co
+	indexCSS := "index.css" // use base index for both sites
+	viewCSS := "view.css"
 	if site == "jitensha.coffee" {
-		indexCSS = "index-jitensha.css"
+		indexCSS = "index.css"
 	}
-	cssFiles := []string{"view.css", indexCSS, "hljs-modus-operandi.css"}
+	cssFiles := []string{viewCSS, indexCSS, "hljs-modus-operandi.css"}
 	if err := os.MkdirAll(filepath.Join(outStaticDir, "css"), 0755); err != nil {
 		return err
 	}
@@ -273,7 +274,7 @@ func generateIndex(notes []*org.Note, outDir string) error {
 	// Determine which index CSS to use
 	indexCSS := "index.css"
 	if *site == "jitensha.coffee" {
-		indexCSS = "index-jitensha.css"
+		indexCSS = "index.css"
 	}
 
 	return tmpl.Execute(f, map[string]any{
