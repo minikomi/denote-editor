@@ -30,6 +30,12 @@
     let lastUndoSnapshot = null;
     let undoDebounceTimeout = null;
     
+    // Debounce for overlay and resize updates (to improve typing performance)
+    let overlayTimeout = null;
+    let resizeTimeout = null;
+    let pendingOverlayUpdate = false;
+    let pendingResizeUpdate = false;
+    
     // Initialize (done at end of script after all functions defined)
     
     // ==================== UNDO/REDO SYSTEM ====================
@@ -74,6 +80,52 @@
             undoDebounceTimeout = null;
         }
         saveUndoState();
+    }
+    
+    // ==================== DEBOUNCE HELPER ====================
+    
+    function scheduleUpdateOverlay() {
+        if (!pendingOverlayUpdate) {
+            pendingOverlayUpdate = true;
+            if (overlayTimeout) clearTimeout(overlayTimeout);
+            // Debounce overlay update - runs on idle or after 150ms
+            overlayTimeout = setTimeout(() => {
+                if (pendingOverlayUpdate) {
+                    updateOverlay();
+                    pendingOverlayUpdate = false;
+                }
+            }, 150);
+        }
+    }
+    
+    function scheduleAutoResize() {
+        if (!pendingResizeUpdate) {
+            pendingResizeUpdate = true;
+            if (resizeTimeout) clearTimeout(resizeTimeout);
+            // Debounce resize update
+            resizeTimeout = setTimeout(() => {
+                if (pendingResizeUpdate) {
+                    autoResize();
+                    pendingResizeUpdate = false;
+                }
+            }, 100);
+        }
+    }
+    
+    // Run any pending updates immediately (for operations that need sync)
+    function flushPendingUpdates() {
+        if (pendingOverlayUpdate) {
+            if (overlayTimeout) clearTimeout(overlayTimeout);
+            overlayTimeout = null;
+            updateOverlay();
+            pendingOverlayUpdate = false;
+        }
+        if (pendingResizeUpdate) {
+            if (resizeTimeout) clearTimeout(resizeTimeout);
+            resizeTimeout = null;
+            autoResize();
+            pendingResizeUpdate = false;
+        }
     }
     
     function performUndo() {
@@ -153,8 +205,8 @@
             }
         }
         saveUndoStateDebounced();
-        updateOverlay();
-        autoResize();
+        scheduleUpdateOverlay();
+        scheduleAutoResize();
         scheduleSave();
     });
     
