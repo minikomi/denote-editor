@@ -248,7 +248,8 @@ func generateIndex(notes []*org.Note, outDir string) error {
 	for _, n := range notes {
 		dn := displayNote{Note: n}
 		for _, t := range n.Tags {
-			if t != "publish" && t != "prepublish" {
+			// Exclude site-specific and publishing tags from display and tag cloud
+			if t != "publish" && t != "prepublish" && t != "jitensha" && t != "poyo" {
 				dn.DisplayTags = append(dn.DisplayTags, t)
 				tagCounts[t]++
 			}
@@ -305,7 +306,8 @@ func generateNotePage(note *org.Note, allNotes []*org.Note, publishableIDs map[s
 	// Filter display tags
 	var displayTags []string
 	for _, t := range note.Tags {
-		if t != "publish" && t != "prepublish" {
+		// Exclude site-specific and publishing tags from display
+		if t != "publish" && t != "prepublish" && t != "jitensha" && t != "poyo" {
 			displayTags = append(displayTags, t)
 		}
 	}
