@@ -88,13 +88,13 @@
         if (!pendingOverlayUpdate) {
             pendingOverlayUpdate = true;
             if (overlayTimeout) clearTimeout(overlayTimeout);
-            // Debounce overlay update - runs on idle or after 150ms
+            // Short debounce - update quickly after typing stops
             overlayTimeout = setTimeout(() => {
                 if (pendingOverlayUpdate) {
                     updateOverlay();
                     pendingOverlayUpdate = false;
                 }
-            }, 150);
+            }, 50);
         }
     }
     
