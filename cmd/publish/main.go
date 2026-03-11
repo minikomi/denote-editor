@@ -19,9 +19,11 @@ import (
 )
 
 var (
-	notesDir  = flag.String("notes", os.ExpandEnv("$HOME/org/notes"), "Notes directory")
-	outputDir = flag.String("out", "./published", "Output directory")
-	site      = flag.String("site", "poyo.co", "Site name (poyo.co or jitensha.coffee)")
+	notesDir     = flag.String("notes", os.ExpandEnv("$HOME/org/notes"), "Notes directory")
+	outputDir    = flag.String("out", "./published", "Output directory")
+	site         = flag.String("site", "poyo.co", "Site name (poyo.co or jitensha.coffee)")
+	publishTag   = flag.String("publish-tag", "publish", "Tag marking notes as published")
+	prepublishTag = flag.String("prepublish-tag", "prepublish", "Tag marking notes as draft published")
 )
 
 // templateDir returns the path to srv/templates
@@ -53,8 +55,8 @@ func run() error {
 	}
 
 	// Filter publishable notes
-	published := filterPublished(notes, *site)  // publish tag - shown in index
-	prepublish := filterPrepublish(notes, *site) // prepublish tag - not in index
+	published := filterPublished(notes, *site, *publishTag, *prepublishTag)  // publish tag - shown in index
+	prepublish := filterPrepublish(notes, *site, *publishTag, *prepublishTag) // prepublish tag - not in index
 
 	// Build set of all publishable IDs for link filtering
 	publishableIDs := make(map[string]bool)
@@ -85,7 +87,7 @@ func run() error {
 	// Generate note pages (both published and prepublish)
 	allPublishable := append(published, prepublish...)
 	for _, note := range allPublishable {
-		if err := generateNotePage(note, allPublishable, publishableIDs, *outputDir); err != nil {
+		if err := generateNotePage(note, allPublishable, publishableIDs, *outputDir, *publishTag, *prepublishTag); err != nil {
 			return fmt.Errorf("generate note %s: %w", note.Identifier, err)
 		}
 	}
@@ -99,11 +101,11 @@ func run() error {
 	return nil
 }
 
-func filterPublished(notes []*org.Note, site string) []*org.Note {
+func filterPublished(notes []*org.Note, site, publishTag, _ string) []*org.Note {
 	var result []*org.Note
 	for _, n := range notes {
 		for _, tag := range n.Tags {
-			if tag == "publish" {
+			if tag == publishTag {
 				// For jitensha.coffee, also check for jitensha tag
 				if site != "jitensha.coffee" || hasTag(n, "jitensha") {
 					result = append(result, n)
@@ -115,16 +117,16 @@ func filterPublished(notes []*org.Note, site string) []*org.Note {
 	return result
 }
 
-func filterPrepublish(notes []*org.Note, site string) []*org.Note {
+func filterPrepublish(notes []*org.Note, site, publishTag, prepublishTag string) []*org.Note {
 	var result []*org.Note
 	for _, n := range notes {
 		hasPublish := false
 		hasPrepublish := false
 		for _, tag := range n.Tags {
-			if tag == "publish" {
+			if tag == publishTag {
 				hasPublish = true
 			}
-			if tag == "prepublish" {
+			if tag == prepublishTag {
 				hasPrepublish = true
 			}
 		}
@@ -245,11 +247,13 @@ func generateIndex(notes []*org.Note, outDir string) error {
 
 	tagCounts := make(map[string]int)
 	var displayNotes []displayNote
+	// Tags to exclude from display
+	excludeTags := map[string]bool{*publishTag: true, *prepublishTag: true, "jitensha": true, "poyo": true}
 	for _, n := range notes {
 		dn := displayNote{Note: n}
 		for _, t := range n.Tags {
 			// Exclude site-specific and publishing tags from display and tag cloud
-			if t != "publish" && t != "prepublish" && t != "jitensha" && t != "poyo" {
+			if !excludeTags[t] {
 				dn.DisplayTags = append(dn.DisplayTags, t)
 				tagCounts[t]++
 			}
@@ -287,7 +291,7 @@ func generateIndex(notes []*org.Note, outDir string) error {
 	})
 }
 
-func generateNotePage(note *org.Note, allNotes []*org.Note, publishableIDs map[string]bool, outDir string) error {
+func generateNotePage(note *org.Note, allNotes []*org.Note, publishableIDs map[string]bool, outDir, publishTag, prepublishTag string) error {
 	// Re-render content with filtered links and resolved maps
 	filteredContent := filterDenoteLinks(note.Content, publishableIDs)
 	filteredContent = resolveMapsEmbeds(filteredContent)
@@ -305,9 +309,11 @@ func generateNotePage(note *org.Note, allNotes []*org.Note, publishableIDs map[s
 
 	// Filter display tags
 	var displayTags []string
+	// Tags to exclude from display
+	excludeTags := map[string]bool{publishTag: true, prepublishTag: true, "jitensha": true, "poyo": true}
 	for _, t := range note.Tags {
 		// Exclude site-specific and publishing tags from display
-		if t != "publish" && t != "prepublish" && t != "jitensha" && t != "poyo" {
+		if !excludeTags[t] {
 			displayTags = append(displayTags, t)
 		}
 	}

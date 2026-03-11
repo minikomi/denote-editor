@@ -32,29 +32,86 @@ import (
 )
 
 type Server struct {
-	NotesDir     string
-	TemplatesDir string
-	StaticDir    string
-	KagiAPIKey   string
-	notes        []*org.Note
+	NotesDir           string
+	TemplatesDir       string
+	StaticDir          string
+	KagiAPIKey         string
+	PublishedSiteHosts []string   // Hosts that serve published static site
+	PublishedDir       string     // Directory for static site build
+	PublishTag         string     // Tag marking notes as published (default: "publish")
+	PrepublishTag      string     // Tag marking notes as draft published (default: "prepublish")
+	PublishRsyncTarget string     // Optional rsync destination for deploy
+	notes              []*org.Note
 
 	// Build note jobs (polling-based)
 }
 
-func New(notesDir string) (*Server, error) {
+func New(notesDir string, opts ...Option) (*Server, error) {
 	_, thisFile, _, _ := runtime.Caller(0)
 	baseDir := filepath.Dir(thisFile)
 	srv := &Server{
-		NotesDir:     notesDir,
-		TemplatesDir: filepath.Join(baseDir, "templates"),
-		StaticDir:    filepath.Join(baseDir, "static"),
-		KagiAPIKey:   loadKagiAPIKey(),
-
+		NotesDir:           notesDir,
+		TemplatesDir:       filepath.Join(baseDir, "templates"),
+		StaticDir:          filepath.Join(baseDir, "static"),
+		KagiAPIKey:         loadKagiAPIKey(),
+		PublishedSiteHosts: parseHosts(os.Getenv("PUBLISHED_HOSTS")),
+		PublishedDir:       os.Getenv("PUBLISHED_DIR"),
+		PublishTag:         getEnvDefault("PUBLISH_TAG", "publish"),
+		PrepublishTag:      getEnvDefault("PREPUBLISH_TAG", "prepublish"),
+		PublishRsyncTarget: os.Getenv("PUBLISH_RSYNC_TARGET"),
 	}
+
+	// Apply functional options
+	for _, opt := range opts {
+		opt(srv)
+	}
+
 	if err := srv.reloadNotes(); err != nil {
 		return nil, err
 	}
 	return srv, nil
+}
+
+// Option is a functional option for Server
+type Option func(*Server)
+
+// WithPublishedSite configures published site settings
+func WithPublishedSite(hosts []string, dir, rsyncTarget string) Option {
+	return func(s *Server) {
+		s.PublishedSiteHosts = hosts
+		s.PublishedDir = dir
+		s.PublishRsyncTarget = rsyncTarget
+	}
+}
+
+// WithPublishTags configures the publish/prepublish tags
+func WithPublishTags(publish, prepublish string) Option {
+	return func(s *Server) {
+		s.PublishTag = publish
+		s.PrepublishTag = prepublish
+	}
+}
+
+// parseHosts splits a comma-separated list of hosts
+func parseHosts(s string) []string {
+	if s == "" {
+		return nil
+	}
+	var hosts []string
+	for _, h := range strings.Split(s, ",") {
+		if h = strings.TrimSpace(h); h != "" {
+			hosts = append(hosts, h)
+		}
+	}
+	return hosts
+}
+
+// getEnvDefault returns env var or default
+func getEnvDefault(key, def string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return def
 }
 
 // loadKagiAPIKey reads the Kagi API key from env, secrets file, or ~/.authinfo
@@ -421,7 +478,11 @@ func (s *Server) HandlePublish(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Run publish-notes binary
-	publishCmd := exec.Command("./publish-notes", "-notes", s.NotesDir, "-out", "/home/exedev/published")
+	outputDir := s.PublishedDir
+	if outputDir == "" {
+		outputDir = filepath.Join(os.Getenv("HOME"), "published")
+	}
+	publishCmd := exec.Command("./publish-notes", "-notes", s.NotesDir, "-out", outputDir)
 	publishCmd.Dir = projectRoot
 	publishOutput, err := publishCmd.CombinedOutput()
 	if err != nil {
@@ -437,25 +498,30 @@ func (s *Server) HandlePublish(w http.ResponseWriter, r *http.Request) {
 
 	slog.Info("publish completed", "output", string(publishOutput))
 
-	// Rsync to poyo.co
-	rsyncCmd := exec.Command("rsync", "-av", "--delete", "/home/exedev/published/", "minikomi@poyo.co:/home/minikomi/nginx/")
-	rsyncOutput, err := rsyncCmd.CombinedOutput()
-	if err != nil {
-		slog.Error("rsync failed", "error", err, "output", string(rsyncOutput))
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(500)
-		json.NewEncoder(w).Encode(map[string]string{
-			"error":  "rsync failed: " + err.Error(),
-			"output": string(publishOutput) + "\n" + string(rsyncOutput),
-		})
-		return
+	// Rsync if configured
+	rsycOutput := []byte{}
+	if s.PublishRsyncTarget != "" {
+		rsyncCmd := exec.Command("rsync", "-av", "--delete", outputDir+"/", s.PublishRsyncTarget)
+		rsycOutput, err = rsyncCmd.CombinedOutput()
+		if err != nil {
+			slog.Error("rsync failed", "error", err, "output", string(rsycOutput))
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(500)
+			json.NewEncoder(w).Encode(map[string]string{
+				"error":  "rsync failed: " + err.Error(),
+				"output": string(publishOutput) + "\n" + string(rsycOutput),
+			})
+			return
+		}
+		slog.Info("rsync completed", "output", string(rsycOutput))
 	}
 
-	slog.Info("rsync completed", "output", string(rsyncOutput))
+	// Update s.PublishedDir for serving
+	s.PublishedDir = outputDir
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]string{
 		"status": "ok",
-		"output": string(publishOutput) + "\n" + string(rsyncOutput),
+		"output": string(publishOutput) + "\n" + string(rsycOutput),
 	})
 }
 
@@ -930,10 +996,10 @@ func (s *Server) HandlePublishPage(w http.ResponseWriter, r *http.Request) {
 		hasPublish := false
 		hasPrepublish := false
 		for _, tag := range note.Tags {
-			if tag == "publish" {
+			if tag == s.PublishTag {
 				hasPublish = true
 			}
-			if tag == "prepublish" {
+			if tag == s.PrepublishTag {
 				hasPrepublish = true
 			}
 		}
@@ -947,9 +1013,13 @@ func (s *Server) HandlePublishPage(w http.ResponseWriter, r *http.Request) {
 	data := struct {
 		PublishedCount  int
 		PrepublishCount int
+		PublishTag      string
+		PrepublishTag   string
 	}{
 		PublishedCount:  publishedCount,
 		PrepublishCount: prepublishCount,
+		PublishTag:      s.PublishTag,
+		PrepublishTag:   s.PrepublishTag,
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -2651,10 +2721,13 @@ func (s *Server) Serve(addr string, publishedDir string) error {
 	mux.HandleFunc("/.attach/", func(w http.ResponseWriter, r *http.Request) {
 		serveResizedImage(w, r, attachDir, "/.attach/")
 	})
-	// Published site file server for poyo.co
-	publishedFS := http.FileServer(http.Dir(publishedDir))
+	// Published site file server
+	var publishedFS http.Handler
+	if s.PublishedDir != "" {
+		publishedFS = http.FileServer(http.Dir(s.PublishedDir))
+	}
 
-	// Router that checks Host header
+	// Router that checks Host header for published sites
 	router := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		host := r.Host
 		// Strip port if present
@@ -2662,16 +2735,22 @@ func (s *Server) Serve(addr string, publishedDir string) error {
 			host = host[:idx]
 		}
 
-		if host == "poyo.co" || host == "www.poyo.co" {
-			// Serve published static site
-			publishedFS.ServeHTTP(w, r)
-			return
+		// Check if this host should serve published static site
+		for _, publishedHost := range s.PublishedSiteHosts {
+			if host == publishedHost {
+				if publishedFS != nil {
+					publishedFS.ServeHTTP(w, r)
+				} else {
+					http.Error(w, "Published site not configured", http.StatusServiceUnavailable)
+				}
+				return
+			}
 		}
 
 		// Default: serve main app
 		mux.ServeHTTP(w, r)
 	})
 
-	slog.Info("starting server", "addr", addr, "publishedDir", publishedDir)
+	slog.Info("starting server", "addr", addr, "publishedHosts", s.PublishedSiteHosts, "publishedDir", s.PublishedDir)
 	return http.ListenAndServe(addr, router)
 }

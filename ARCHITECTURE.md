@@ -360,14 +360,6 @@ The `/voice` page allows recording voice memos that are automatically transcribe
 - AI suggests title and tags based on content
 - User can edit before saving
 
-### Configuration
-
-Requires `OPENROUTER_API_KEY` environment variable or in `~/.config/shelley/secrets.env`:
-
-```
-OPENROUTER_API_KEY=sk-or-...
-```
-
 ### Editor Integration
 
 The **Summarize** button in the editor overflow menu uses the same API to clean up/summarize existing note content.
@@ -813,6 +805,16 @@ KAGI_API_KEY=your-kagi-api-key
 OPENROUTER_API_KEY=sk-or-...
 ```
 
+**Environment variables:**
+
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `PUBLISHED_HOSTS` | Comma-separated hosts for static site | `""` |
+| `PUBLISHED_DIR` | Directory for static site build | `~/published` |
+| `PUBLISH_RSYNC_TARGET` | Rsync destination for auto-deploy | `""` |
+| `PUBLISH_TAG` | Tag marking notes as published | `publish` |
+| `PREPUBLISH_TAG` | Tag marking notes as draft published | `prepublish` |
+
 ### Build
 
 ```bash
@@ -823,9 +825,17 @@ make build
 ### Run
 
 ```bash
+# Basic
 ./denote-srv                           # Uses ~/org/notes
 ./denote-srv -notes /path/to/notes     # Custom path
 ./denote-srv -listen :8080             # Custom port
+
+# With published site
+./denote-srv -published-hosts example.com,www.example.com -published ~/published
+./denote-srv -published-hosts example.com -publish-rsync user@host:/path -published ~/published
+
+# Custom publish tags
+./denote-srv -publish-tag pub -prepublish-tag draft
 ```
 
 ### Systemd Service
@@ -902,15 +912,22 @@ The `cmd/publish` tool exports selected notes as a static HTML site suitable for
 
 The publisher supports multiple sites with unique styling:
 
-| Site | Tag Requirement | Output Dir | Port | Style |
-|------|----------------|------------|------|-------|
-| poyo.co | `publish` tag | `~/published/` | 8767 | Dark theme, blue accents |
-| jitensha.coffee | `publish` + `jitensha` tags | `~/jitensha-published/` | 8768 | Off-white theme, whimsical |
+| Site | Favicon | Theme |
+|------|---------|-------|
+| `poyo.co` | `favicon-poyo.svg` | Dark theme, blue accents |
+| `jitensha.coffee` | `favicon-jitensha.svg` | Off-white theme, whimsical |
 
-To publish a note to jitensha.coffee, add both `publish` and `jitensha` tags:
+### Configuration
 
-```org
-#+filetags: :publish:jitensha:coffee:```
+Publisher settings are configurable via command-line flags:
+
+| Flag | Description | Default |
+|------|-------------|---------|
+| `-notes` | Notes directory | `~/org/notes` |
+| `-out` | Output directory | `./published` |
+| `-site` | Site name for styling (determines favicon/CSS) | `poyo.co` |
+| `-publish-tag` | Tag marking notes as published | `publish` |
+| `-prepublish-tag` | Tag marking notes as draft published | `prepublish` |
 
 ### Shared Templates
 
@@ -946,14 +963,15 @@ Template files:
 # Build the publisher
 make publish
 
-# Generate poyo.co site
+# Generate site with default settings
+./publish-notes -out ./published
+
+# Generate site with custom tags
+./publish-notes -out ./published -publish-tag pub -prepublish-tag draft
+
+# Generate for specific site styling
 ./publish-notes -out ./published -site poyo.co
-
-# Generate jitensha.coffee site
-./publish-notes -out ./jitensha-published -site jitensha.coffee
-
-# Or publish both sites at once
-./republish-all.sh
+./publish-notes -out ./published -site jitensha.coffee
 ```
 
 ### Output Structure
