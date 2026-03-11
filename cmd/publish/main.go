@@ -16,15 +16,30 @@ import (
 	"time"
 
 	"github.com/minikomi/denote-web/srv/org"
+	"github.com/pelletier/go-toml/v2"
 )
 
 var (
-	notesDir     = flag.String("notes", os.ExpandEnv("$HOME/org/notes"), "Notes directory")
-	outputDir    = flag.String("out", "./published", "Output directory")
-	site         = flag.String("site", "poyo.co", "Site name (poyo.co or jitensha.coffee)")
-	publishTag   = flag.String("publish-tag", "publish", "Tag marking notes as published")
-	prepublishTag = flag.String("prepublish-tag", "prepublish", "Tag marking notes as draft published")
+	flagConfig     = flag.String("config", "", "Path to config file (TOML)")
+	notesDir      = flag.String("notes", "", "Notes directory")
+	outputDir     = flag.String("out", "", "Output directory")
+	site          = flag.String("site", "poyo.co", "Site name for styling")
+	publishTag    = flag.String("publish-tag", "", "Tag marking notes as published")
+	prepublishTag  = flag.String("prepublish-tag", "", "Tag marking notes as draft published")
+	siteTag       = flag.String("site-tag", "", "Additional tag required (e.g., 'jitensha' for jitensha.coffee)")
 )
+
+// Config represents the TOML config structure
+type Config struct {
+	Server struct {
+		NotesDir string `toml:"notes_dir"`
+	} `toml:"server"`
+	Publish struct {
+		Dir           string `toml:"dir"`
+		PublishTag    string `toml:"publish_tag"`
+		PrepublishTag string `toml:"prepublish_tag"`
+	} `toml:"publish"`
+}
 
 // templateDir returns the path to srv/templates
 func templateDir() string {
@@ -48,6 +63,41 @@ func main() {
 }
 
 func run() error {
+	// Load config if specified
+	if *flagConfig != "" {
+		cfg, err := loadConfig(*flagConfig)
+		if err != nil {
+			return fmt.Errorf("load config: %w", err)
+		}
+		// Use config values if not overridden by CLI flags
+		if *notesDir == "" && cfg.Server.NotesDir != "" {
+			*notesDir = expandHome(cfg.Server.NotesDir)
+		}
+		if *outputDir == "" && cfg.Publish.Dir != "" {
+			*outputDir = expandHome(cfg.Publish.Dir)
+		}
+		if *publishTag == "" && cfg.Publish.PublishTag != "" {
+			*publishTag = cfg.Publish.PublishTag
+		}
+		if *prepublishTag == "" && cfg.Publish.PrepublishTag != "" {
+			*prepublishTag = cfg.Publish.PrepublishTag
+		}
+	}
+
+	// Set defaults
+	if *notesDir == "" {
+		*notesDir = expandHome("~/org/notes")
+	}
+	if *outputDir == "" {
+		*outputDir = "./published"
+	}
+	if *publishTag == "" {
+		*publishTag = "publish"
+	}
+	if *prepublishTag == "" {
+		*prepublishTag = "prepublish"
+	}
+
 	// Load all notes
 	notes, err := org.LoadNotesDir(*notesDir)
 	if err != nil {
@@ -55,8 +105,8 @@ func run() error {
 	}
 
 	// Filter publishable notes
-	published := filterPublished(notes, *site, *publishTag, *prepublishTag)  // publish tag - shown in index
-	prepublish := filterPrepublish(notes, *site, *publishTag, *prepublishTag) // prepublish tag - not in index
+	published := filterPublished(notes, *site, *publishTag, *prepublishTag, *siteTag)  // publish tag - shown in index
+	prepublish := filterPrepublish(notes, *site, *publishTag, *prepublishTag, *siteTag) // prepublish tag - not in index
 
 	// Build set of all publishable IDs for link filtering
 	publishableIDs := make(map[string]bool)
@@ -101,13 +151,87 @@ func run() error {
 	return nil
 }
 
-func filterPublished(notes []*org.Note, site, publishTag, _ string) []*org.Note {
+// loadConfig loads the TOML config file
+func loadConfig(path string) (*Config, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+
+	var cfg Config
+	if err := toml.Unmarshal(data, &cfg); err != nil {
+		return nil, err
+	}
+
+	return &cfg, nil
+}
+
+// expandHome expands ~ to the user's home directory
+func expandHome(path string) string {
+	if strings.HasPrefix(path, "~/") {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return path
+		}
+		return home + path[1:]
+	}
+	return path
+}
+
+// Filter publishable notes
+	published := filterPublished(notes, *site, *publishTag, *prepublishTag, *siteTag)  // publish tag - shown in index
+	prepublish := filterPrepublish(notes, *site, *publishTag, *prepublishTag, *siteTag) // prepublish tag - not in index
+
+	// Build set of all publishable IDs for link filtering
+	publishableIDs := make(map[string]bool)
+	for _, n := range published {
+		publishableIDs[n.Identifier] = true
+	}
+	for _, n := range prepublish {
+		publishableIDs[n.Identifier] = true
+	}
+
+	fmt.Printf("Found %d published notes, %d prepublish notes\n", len(published), len(prepublish))
+
+	// Create output directory
+	if err := os.MkdirAll(*outputDir, 0755); err != nil {
+		return fmt.Errorf("create output dir: %w", err)
+	}
+
+	// Copy static assets from srv/static
+	if err := copyStaticAssets(*outputDir, *site); err != nil {
+		return fmt.Errorf("copy static assets: %w", err)
+	}
+
+	// Generate index
+	if err := generateIndex(published, *outputDir); err != nil {
+		return fmt.Errorf("generate index: %w", err)
+	}
+
+	// Generate note pages (both published and prepublish)
+	allPublishable := append(published, prepublish...)
+	for _, note := range allPublishable {
+		if err := generateNotePage(note, allPublishable, publishableIDs, *outputDir, *publishTag, *prepublishTag); err != nil {
+			return fmt.Errorf("generate note %s: %w", note.Identifier, err)
+		}
+	}
+
+	// Copy images
+	if err := copyImages(*notesDir, *outputDir, allPublishable); err != nil {
+		return fmt.Errorf("copy images: %w", err)
+	}
+
+	fmt.Printf("Published to %s\n", *outputDir)
+	return nil
+}
+
+func filterPublished(notes []*org.Note, site, publishTag, _, siteTag string) []*org.Note {
 	var result []*org.Note
 	for _, n := range notes {
 		for _, tag := range n.Tags {
 			if tag == publishTag {
-				// For jitensha.coffee, also check for jitensha tag
-				if site != "jitensha.coffee" || hasTag(n, "jitensha") {
+				// If site_tag is specified, note must also have it
+				if siteTag == "" || hasTag(n, siteTag) {
 					result = append(result, n)
 					break
 				}
@@ -117,7 +241,7 @@ func filterPublished(notes []*org.Note, site, publishTag, _ string) []*org.Note 
 	return result
 }
 
-func filterPrepublish(notes []*org.Note, site, publishTag, prepublishTag string) []*org.Note {
+func filterPrepublish(notes []*org.Note, site, publishTag, prepublishTag, siteTag string) []*org.Note {
 	var result []*org.Note
 	for _, n := range notes {
 		hasPublish := false
@@ -131,8 +255,8 @@ func filterPrepublish(notes []*org.Note, site, publishTag, prepublishTag string)
 			}
 		}
 		if hasPrepublish && !hasPublish {
-			// For jitensha.coffee, also check for jitensha tag
-			if site != "jitensha.coffee" || hasTag(n, "jitensha") {
+			// If site_tag is specified, note must also have it
+			if siteTag == "" || hasTag(n, siteTag) {
 				result = append(result, n)
 			}
 		}

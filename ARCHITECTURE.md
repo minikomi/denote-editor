@@ -791,11 +791,13 @@ On each save, the previous version is copied to:
 
 ---
 
-## Running the Server
+## Configuration
 
-### Configuration
+Denote Web uses a TOML configuration file for all settings. Create `denote-web.toml` in your home directory or specify with `-config`.
 
-Optional API keys for enhanced features (place in `~/.config/shelley/secrets.env`):
+### API Keys (Optional)
+
+Place in `~/.config/shelley/secrets.env`:
 
 ```bash
 # For URL summarization (Kagi)
@@ -805,38 +807,47 @@ KAGI_API_KEY=your-kagi-api-key
 OPENROUTER_API_KEY=sk-or-...
 ```
 
-**Environment variables:**
+### Config File Format
 
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `PUBLISHED_HOSTS` | Comma-separated hosts for static site | `""` |
-| `PUBLISHED_DIR` | Directory for static site build | `~/published` |
-| `PUBLISH_RSYNC_TARGET` | Rsync destination for auto-deploy | `""` |
-| `PUBLISH_TAG` | Tag marking notes as published | `publish` |
-| `PREPUBLISH_TAG` | Tag marking notes as draft published | `prepublish` |
+```toml
+# denote-web.toml
+[server]
+listen = ":8000"
+notes_dir = "~/org/notes"
 
-### Build
+[publish]
+publish_tag = "publish"    # Tag for public notes
+prepublish_tag = "prepublish"  # Tag for draft notes
 
-```bash
-cd /home/exedev/denote-web
-make build
+[[publish.sites]]
+name = "example.com"
+hosts = ["example.com", "www.example.com"]
+dir = "~/published"
+rsync_target = "user@server:/var/www"  # Optional
+site_tag = ""  # Optional: additional required tag
+
+# You can add multiple [[publish.sites]] sections
 ```
 
-### Run
+**Key Concepts:**
+- **No default site**: You must define at least one `[[publish.sites]]` to enable publishing
+- **site_tag**: When set, notes need BOTH the `publish_tag` AND this tag (e.g., `:publish:jitensha:`)
+- **Multiple sites**: Add more `[[publish.sites]]` sections for different domains
+- **No publish button**: If no sites are configured, the publish button is hidden
 
-```bash
-# Basic
-./denote-srv                           # Uses ~/org/notes
-./denote-srv -notes /path/to/notes     # Custom path
-./denote-srv -listen :8080             # Custom port
+### CLI Flags Override
 
-# With published site
-./denote-srv -published-hosts example.com,www.example.com -published ~/published
-./denote-srv -published-hosts example.com -publish-rsync user@host:/path -published ~/published
+CLI flags override config file values:
 
-# Custom publish tags
-./denote-srv -publish-tag pub -prepublish-tag draft
-```
+| Flag | Description |
+|------|-------------|
+| `-config` | Path to config file |
+| `-listen` | Address to listen on |
+| `-notes` | Notes directory |
+| `-publish-tag` | Publish tag override |
+| `-prepublish-tag` | Prepublish tag override |
+
+## Running the Server
 
 ### Systemd Service
 
@@ -908,26 +919,41 @@ go test ./srv/...
 
 The `cmd/publish` tool exports selected notes as a static HTML site suitable for hosting on any static file server.
 
-### Multi-Site Support
+### Site Configuration
 
-The publisher supports multiple sites with unique styling:
+Sites are defined in `denote-web.toml` under the `[[publish.sites]]` section:
 
-| Site | Favicon | Theme |
-|------|---------|-------|
+| Field | Description | Required |
+|-------|-------------|----------|
+| `name` | Site name (determines favicon/CSS) | Yes |
+| `hosts` | List of hostnames that serve this site | Yes |
+| `dir` | Output directory for generated files | Yes |
+| `rsync_target` | Optional rsync destination for deploy | No |
+| `site_tag` | Optional additional tag required | No |
+
+### Site Tag Behavior
+
+When `site_tag` is set:
+- Notes need **both** `publish_tag` AND `site_tag` to be included
+- Example: `site_tag = "jitensha"` means notes need `:publish:jitensha:` tags
+- When empty, notes only need `publish_tag`
+
+### Site Styling
+
+| Site Name | Favicon | Theme |
+|-----------|----------|-------|
 | `poyo.co` | `favicon-poyo.svg` | Dark theme, blue accents |
 | `jitensha.coffee` | `favicon-jitensha.svg` | Off-white theme, whimsical |
+| Other names | Falls back to `favicon-poyo.svg` | Default theme |
 
-### Configuration
+### CLI Override
 
-Publisher settings are configurable via command-line flags:
+You can also run publish directly with CLI flags (overrides config):
 
-| Flag | Description | Default |
-|------|-------------|---------|
-| `-notes` | Notes directory | `~/org/notes` |
-| `-out` | Output directory | `./published` |
-| `-site` | Site name for styling (determines favicon/CSS) | `poyo.co` |
-| `-publish-tag` | Tag marking notes as published | `publish` |
-| `-prepublish-tag` | Tag marking notes as draft published | `prepublish` |
+```bash
+./publish-notes -notes ~/org/notes -out ./published -site poyo.co
+./publish-notes -site-tag jitensha -site jitensha.coffee
+```
 
 ### Shared Templates
 

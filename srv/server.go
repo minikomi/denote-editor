@@ -31,17 +31,24 @@ import (
 	xdraw "golang.org/x/image/draw"
 )
 
+// SiteInfo represents a single published site configuration
+type SiteInfo struct {
+	Name        string   // Site name for styling (e.g., "poyo.co", "jitensha.coffee")
+	Hosts       []string // Hosts that serve this site
+	Dir         string   // Directory for static site build
+	RsyncTarget string   // Optional rsync destination
+	SiteTag     string   // Additional tag required (e.g., "jitensha")
+}
+
 type Server struct {
-	NotesDir           string
-	TemplatesDir       string
-	StaticDir          string
-	KagiAPIKey         string
-	PublishedSiteHosts []string   // Hosts that serve published static site
-	PublishedDir       string     // Directory for static site build
-	PublishTag         string     // Tag marking notes as published (default: "publish")
-	PrepublishTag      string     // Tag marking notes as draft published (default: "prepublish")
-	PublishRsyncTarget string     // Optional rsync destination for deploy
-	notes              []*org.Note
+	NotesDir      string
+	TemplatesDir  string
+	StaticDir     string
+	KagiAPIKey    string
+	Sites         []SiteInfo // Published sites configuration
+	PublishTag    string   // Tag marking notes as published (default: "publish")
+	PrepublishTag string   // Tag marking notes as draft published (default: "prepublish")
+	notes         []*org.Note
 
 	// Build note jobs (polling-based)
 }
@@ -50,15 +57,12 @@ func New(notesDir string, opts ...Option) (*Server, error) {
 	_, thisFile, _, _ := runtime.Caller(0)
 	baseDir := filepath.Dir(thisFile)
 	srv := &Server{
-		NotesDir:           notesDir,
-		TemplatesDir:       filepath.Join(baseDir, "templates"),
-		StaticDir:          filepath.Join(baseDir, "static"),
-		KagiAPIKey:         loadKagiAPIKey(),
-		PublishedSiteHosts: parseHosts(os.Getenv("PUBLISHED_HOSTS")),
-		PublishedDir:       os.Getenv("PUBLISHED_DIR"),
-		PublishTag:         getEnvDefault("PUBLISH_TAG", "publish"),
-		PrepublishTag:      getEnvDefault("PREPUBLISH_TAG", "prepublish"),
-		PublishRsyncTarget: os.Getenv("PUBLISH_RSYNC_TARGET"),
+		NotesDir:      notesDir,
+		TemplatesDir:  filepath.Join(baseDir, "templates"),
+		StaticDir:     filepath.Join(baseDir, "static"),
+		KagiAPIKey:    loadKagiAPIKey(),
+		PublishTag:    getEnvDefault("PUBLISH_TAG", "publish"),
+		PrepublishTag: getEnvDefault("PREPUBLISH_TAG", "prepublish"),
 	}
 
 	// Apply functional options
@@ -75,12 +79,10 @@ func New(notesDir string, opts ...Option) (*Server, error) {
 // Option is a functional option for Server
 type Option func(*Server)
 
-// WithPublishedSite configures published site settings
-func WithPublishedSite(hosts []string, dir, rsyncTarget string) Option {
+// WithSites configures published sites from a slice of SiteInfo
+func WithSites(sites []SiteInfo) Option {
 	return func(s *Server) {
-		s.PublishedSiteHosts = hosts
-		s.PublishedDir = dir
-		s.PublishRsyncTarget = rsyncTarget
+		s.Sites = sites
 	}
 }
 
@@ -89,6 +91,19 @@ func WithPublishTags(publish, prepublish string) Option {
 	return func(s *Server) {
 		s.PublishTag = publish
 		s.PrepublishTag = prepublish
+	}
+}
+
+// WithSite adds a single site configuration (for CLI compatibility)
+func WithSite(name string, hosts []string, dir, rsyncTarget, siteTag string) Option {
+	return func(s *Server) {
+		s.Sites = append(s.Sites, SiteInfo{
+			Name:        name,
+			Hosts:       hosts,
+			Dir:         dir,
+			RsyncTarget: rsyncTarget,
+			SiteTag:     siteTag,
+		})
 	}
 }
 
@@ -161,14 +176,15 @@ func (s *Server) reloadNotes() error {
 }
 
 type listData struct {
-	Notes      []*org.Note
-	NotesJSON  template.JS
-	Query      string
-	Tag        string
-	Tags       []string
-	TagCounts  []org.TagCount
-	Count      int
-	Publish    bool
+	Notes           []*org.Note
+	NotesJSON       template.JS
+	Query           string
+	Tag             string
+	Tags            []string
+	TagCounts       []org.TagCount
+	Count           int
+	Publish         bool
+	HasPublishSites bool
 }
 
 type noteData struct {
@@ -214,14 +230,15 @@ func (s *Server) HandleList(w http.ResponseWriter, r *http.Request) {
 	notesJSON, _ := json.Marshal(notes)
 	tagCountsJSON, _ := json.Marshal(org.GetTagCounts(s.notes))
 	data := listData{
-		Notes:      notes,
-		NotesJSON:  template.JS(notesJSON),
-		Query:      query,
-		Tag:        tag,
-		Tags:       org.GetAllTags(s.notes),
-		TagCounts:  org.GetTagCounts(s.notes),
-		Count:      len(notes),
-		Publish:    false,
+		Notes:           notes,
+		NotesJSON:       template.JS(notesJSON),
+		Query:           query,
+		Tag:             tag,
+		Tags:            org.GetAllTags(s.notes),
+		TagCounts:       org.GetTagCounts(s.notes),
+		Count:           len(notes),
+		Publish:         false,
+		HasPublishSites: len(s.Sites) > 0,
 	}
 	_ = tagCountsJSON // available if needed
 
@@ -462,66 +479,86 @@ func (s *Server) HandlePublish(w http.ResponseWriter, r *http.Request) {
 	// Project root is two levels up from templates dir
 	projectRoot := filepath.Dir(filepath.Dir(s.TemplatesDir))
 
-	// Run the publish command to build the binary
-	cmd := exec.Command("make", "publish")
-	cmd.Dir = projectRoot
-	output, err := cmd.CombinedOutput()
+	// Build the publish binary if needed
+	buildCmd := exec.Command("make", "publish")
+	buildCmd.Dir = projectRoot
+	buildOutput, err := buildCmd.CombinedOutput()
 	if err != nil {
-		slog.Error("publish failed", "error", err, "output", string(output))
+		slog.Error("build publish failed", "error", err, "output", string(buildOutput))
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(500)
 		json.NewEncoder(w).Encode(map[string]string{
 			"error":  err.Error(),
-			"output": string(output),
+			"output": string(buildOutput),
 		})
 		return
 	}
 
-	// Run publish-notes binary
-	outputDir := s.PublishedDir
-	if outputDir == "" {
-		outputDir = filepath.Join(os.Getenv("HOME"), "published")
-	}
-	publishCmd := exec.Command("./publish-notes", "-notes", s.NotesDir, "-out", outputDir)
-	publishCmd.Dir = projectRoot
-	publishOutput, err := publishCmd.CombinedOutput()
-	if err != nil {
-		slog.Error("publish-notes failed", "error", err, "output", string(publishOutput))
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(500)
-		json.NewEncoder(w).Encode(map[string]string{
-			"error":  err.Error(),
-			"output": string(publishOutput),
-		})
-		return
-	}
+	// Publish each configured site
+	var allOutputs []string
+	hasError := false
 
-	slog.Info("publish completed", "output", string(publishOutput))
-
-	// Rsync if configured
-	rsycOutput := []byte{}
-	if s.PublishRsyncTarget != "" {
-		rsyncCmd := exec.Command("rsync", "-av", "--delete", outputDir+"/", s.PublishRsyncTarget)
-		rsycOutput, err = rsyncCmd.CombinedOutput()
-		if err != nil {
-			slog.Error("rsync failed", "error", err, "output", string(rsycOutput))
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(500)
-			json.NewEncoder(w).Encode(map[string]string{
-				"error":  "rsync failed: " + err.Error(),
-				"output": string(publishOutput) + "\n" + string(rsycOutput),
-			})
-			return
+	for _, site := range s.Sites {
+		siteName := site.Name
+		if siteName == "" {
+			siteName = strings.Join(site.Hosts, ",")
 		}
-		slog.Info("rsync completed", "output", string(rsycOutput))
+
+		slog.Info("publishing site", "site", siteName, "dir", site.Dir)
+
+		// Run publish-notes binary for this site
+		publishArgs := []string{"-notes", s.NotesDir, "-out", site.Dir, "-site", site.Name}
+		if s.PublishTag != "publish" {
+			publishArgs = append(publishArgs, "-publish-tag", s.PublishTag)
+		}
+		if s.PrepublishTag != "prepublish" {
+			publishArgs = append(publishArgs, "-prepublish-tag", s.PrepublishTag)
+		}
+		if site.SiteTag != "" {
+			publishArgs = append(publishArgs, "-site-tag", site.SiteTag)
+		}
+
+		publishCmd := exec.Command("./publish-notes", publishArgs...)
+		publishCmd.Dir = projectRoot
+		publishOutput, err := publishCmd.CombinedOutput()
+		if err != nil {
+			slog.Error("publish-notes failed", "site", siteName, "error", err, "output", string(publishOutput))
+			hasError = true
+			allOutputs = append(allOutputs, fmt.Sprintf("[%s] Error: %s\n%s", siteName, err, string(publishOutput)))
+			continue
+		}
+		slog.Info("site published", "site", siteName)
+		allOutputs = append(allOutputs, fmt.Sprintf("[%s] Published successfully\n%s", siteName, string(publishOutput)))
+
+		// Rsync if configured for this site
+		if site.RsyncTarget != "" {
+			rsyncCmd := exec.Command("rsync", "-av", "--delete", site.Dir+"/", site.RsyncTarget)
+			rsyncOutput, err := rsyncCmd.CombinedOutput()
+			if err != nil {
+				slog.Error("rsync failed", "site", siteName, "error", err, "output", string(rsyncOutput))
+				hasError = true
+				allOutputs = append(allOutputs, fmt.Sprintf("[%s] Rsync Error: %s\n%s", siteName, err, string(rsyncOutput)))
+			} else {
+				slog.Info("rsync completed", "site", siteName)
+				allOutputs = append(allOutputs, fmt.Sprintf("[%s] Rsync: %s", siteName, string(rsyncOutput)))
+			}
+		}
 	}
 
-	// Update s.PublishedDir for serving
-	s.PublishedDir = outputDir
+	if hasError {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(500)
+		json.NewEncoder(w).Encode(map[string]string{
+			"error":  "Some sites failed to publish",
+			"output": strings.Join(allOutputs, "\n---\n"),
+		})
+		return
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]string{
 		"status": "ok",
-		"output": string(publishOutput) + "\n" + string(rsycOutput),
+		"output": strings.Join(allOutputs, "\n---\n"),
 	})
 }
 
@@ -2721,10 +2758,12 @@ func (s *Server) Serve(addr string, publishedDir string) error {
 	mux.HandleFunc("/.attach/", func(w http.ResponseWriter, r *http.Request) {
 		serveResizedImage(w, r, attachDir, "/.attach/")
 	})
-	// Published site file server
-	var publishedFS http.Handler
-	if s.PublishedDir != "" {
-		publishedFS = http.FileServer(http.Dir(s.PublishedDir))
+	// Build map of hosts to site directories
+	hostToSite := make(map[string]*SiteInfo)
+	for i := range s.Sites {
+		for _, h := range s.Sites[i].Hosts {
+			hostToSite[h] = &s.Sites[i]
+		}
 	}
 
 	// Router that checks Host header for published sites
@@ -2735,22 +2774,25 @@ func (s *Server) Serve(addr string, publishedDir string) error {
 			host = host[:idx]
 		}
 
-		// Check if this host should serve published static site
-		for _, publishedHost := range s.PublishedSiteHosts {
-			if host == publishedHost {
-				if publishedFS != nil {
-					publishedFS.ServeHTTP(w, r)
-				} else {
-					http.Error(w, "Published site not configured", http.StatusServiceUnavailable)
-				}
-				return
+		// Check if this host should serve a published static site
+		if site, ok := hostToSite[host]; ok {
+			if site.Dir != "" {
+				http.FileServer(http.Dir(site.Dir)).ServeHTTP(w, r)
+			} else {
+				http.Error(w, "Published site directory not configured", http.StatusServiceUnavailable)
 			}
+			return
 		}
 
 		// Default: serve main app
 		mux.ServeHTTP(w, r)
 	})
 
-	slog.Info("starting server", "addr", addr, "publishedHosts", s.PublishedSiteHosts, "publishedDir", s.PublishedDir)
+	// Log site names
+	var siteNames []string
+	for _, site := range s.Sites {
+		siteNames = append(siteNames, site.Name)
+	}
+	slog.Info("starting server", "addr", addr, "sites", siteNames)
 	return http.ListenAndServe(addr, router)
 }

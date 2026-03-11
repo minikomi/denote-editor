@@ -1,0 +1,48 @@
+# Denote Web Configuration File
+# Copy to denote-web.toml and customize for your setup
+
+[server]
+# Address to listen on
+listen = ":8000"
+
+# Path to Denote notes directory
+notes_dir = "~/org/notes"
+
+[publish]
+# Tag marking notes as published (shown in index)
+publish_tag = "publish"
+
+# Tag marking notes as draft published (exported but not in index)
+prepublish_tag = "prepublish"
+
+# Define one or more published sites
+# Each site can have its own hosts, directory, rsync target, and optional site tag
+
+[[publish.sites]]
+# Site name (used for styling/favicon selection)
+name = "example.com"
+
+# Hosts that should serve this site
+# When a request comes in with one of these hosts, the static site is served
+hosts = ["example.com", "www.example.com"]
+
+# Directory where static site will be generated
+dir = "~/published"
+
+# Optional: Rsync target for auto-deploy after publishing
+# Format: user@host:/path
+rsync_target = ""
+
+# Optional: Additional tag required for notes to be included
+# If empty, notes only need the publish_tag to be included
+# If set, notes need BOTH publish_tag AND this tag
+# Example: site_tag = "jitensha" means notes need :publish:jitensha: tags
+site_tag = ""
+
+# You can define multiple sites for different domains
+# [[publish.sites]]
+# name = "blog.example.com"
+# hosts = ["blog.example.com"]
+# dir = "~/blog-published"
+# rsync_target = "user@server:/var/www/blog"
+# site_tag = "blog"

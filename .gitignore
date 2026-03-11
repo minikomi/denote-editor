@@ -1,28 +1,29 @@
 # Binaries
-denote-web
 denote-srv
-*.exe
+publish-notes
+denote-srv-*
 
-# Logs
-*.log
+# Build artifacts
+bin/
 
-# Database
-*.db
-*.db-journal
-*.db-wal
-*.db-shm
+# Published output
+published/
+jitensha-published/
+*-published/
 
-# Editor/IDE
-.idea/
+# Backup files
+*.bak
+*.backup
+
+# IDE
 .vscode/
+.idea/
 *.swp
 *.swo
-*~
 
 # OS
 .DS_Store
 Thumbs.db
 
-# Local agent instructions
-AGENT.md
-publish-notes
+# Test notes
+testnotes/
