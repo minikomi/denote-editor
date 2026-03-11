@@ -746,19 +746,37 @@
         }
     }
     
+    // Check if there are any pending operations
+    function hasPendingOperations() {
+        return activeUploads > 0 || voiceProcessing;
+    }
+    
+    // Wait for all pending operations to complete
+    async function waitForPendingOperations() {
+        while (hasPendingOperations()) {
+            await new Promise(r => setTimeout(r, 100));
+        }
+    }
+    
     titleInput.addEventListener('input', scheduleSave);
     tagsInput.addEventListener('input', scheduleSave);
     window.addEventListener('beforeunload', (e) => {
-        if (isDirty) {
+        if (isDirty || hasPendingOperations()) {
             e.preventDefault();
             e.returnValue = '';
         }
     });
     
-    // Intercept back button - wait for save to complete
+    // Intercept back button - wait for uploads and save to complete
     document.querySelector('.editor-back').addEventListener('click', async (e) => {
-        if (isSaving || isDirty) {
+        if (isSaving || isDirty || hasPendingOperations()) {
             e.preventDefault();
+            
+            // First wait for any pending uploads
+            while (hasPendingOperations()) {
+                await new Promise(r => setTimeout(r, 100));
+            }
+            
             // If dirty but not saving, trigger immediate save
             if (isDirty && !isSaving) {
                 if (saveTimeout) clearTimeout(saveTimeout);
@@ -3436,6 +3454,7 @@
     let mediaRecorder = null;
     let audioChunks = [];
     let voiceModal = null;
+    let voiceProcessing = false;
     
     function openVoiceRecorder() {
         // Create modal if it doesn't exist
@@ -3574,6 +3593,7 @@
         document.getElementById('voice-playback-section').style.display = 'none';
         document.getElementById('voice-processing').style.display = 'block';
         const processingStatus = document.getElementById('voice-processing-status');
+        voiceProcessing = true;
         
         try {
             // Upload audio
@@ -3611,6 +3631,7 @@
             scheduleSave();
             
             closeVoiceModal();
+            voiceProcessing = false;
             
         } catch (err) {
             processingStatus.textContent = 'Error: ' + err.message;
@@ -3618,6 +3639,7 @@
                 document.getElementById('voice-processing').style.display = 'none';
                 document.getElementById('voice-playback-section').style.display = 'block';
             }, 2000);
+            voiceProcessing = false;
         }
     }
 
