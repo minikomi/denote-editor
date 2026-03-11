@@ -1,7 +1,7 @@
 # Denote Web Configuration File
 
 [server]
-listen = ":8000"
+listen = ":8001"
 notes_dir = "~/org/notes"
 
 [publish]
