@@ -57,26 +57,39 @@ func New(notesDir string) (*Server, error) {
 	return srv, nil
 }
 
-// loadKagiAPIKey reads the Kagi API key from ~/.authinfo
+// loadKagiAPIKey reads the Kagi API key from env, secrets file, or ~/.authinfo
 func loadKagiAPIKey() string {
+	// Check env var first
+	if key := os.Getenv("KAGI_API_KEY"); key != "" {
+		return key
+	}
+
+	// Check secrets file
 	home, err := os.UserHomeDir()
-	if err != nil {
-		return ""
-	}
-	data, err := os.ReadFile(filepath.Join(home, ".authinfo"))
-	if err != nil {
-		return ""
-	}
-	for _, line := range strings.Split(string(data), "\n") {
-		if strings.Contains(line, "kagi.com") && strings.Contains(line, "password") {
-			parts := strings.Fields(line)
-			for i, p := range parts {
-				if p == "password" && i+1 < len(parts) {
-					return parts[i+1]
+	if err == nil {
+		if data, err := os.ReadFile(filepath.Join(home, ".config/shelley/secrets.env")); err == nil {
+			for _, line := range strings.Split(string(data), "\n") {
+				if strings.HasPrefix(line, "KAGI_API_KEY=") {
+					return strings.TrimPrefix(line, "KAGI_API_KEY=")
+				}
+			}
+		}
+
+		// Fall back to .authinfo for backward compatibility
+		if data, err := os.ReadFile(filepath.Join(home, ".authinfo")); err == nil {
+			for _, line := range strings.Split(string(data), "\n") {
+				if strings.Contains(line, "kagi.com") && strings.Contains(line, "password") {
+					parts := strings.Fields(line)
+					for i, p := range parts {
+						if p == "password" && i+1 < len(parts) {
+							return parts[i+1]
+						}
+					}
 				}
 			}
 		}
 	}
+
 	return ""
 }
 

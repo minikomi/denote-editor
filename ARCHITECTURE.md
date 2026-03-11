@@ -9,12 +9,17 @@ This document details all features, architectural decisions, and implementation 
 3. [Architecture Decisions](#architecture-decisions)
 4. [Server Components](#server-components)
 5. [Org-Mode Parser](#org-mode-parser)
-6. [Editor Features](#editor-features)
-7. [View Mode Features](#view-mode-features)
-8. [API Endpoints](#api-endpoints)
-9. [File Conventions](#file-conventions)
-10. [PWA Features](#pwa-features)
-11. [Versioning & Backup](#versioning--backup)
+6. [Build Note (Web Research)](#build-note-web-research)
+7. [Voice Notes](#voice-notes)
+8. [Editor Features](#editor-features)
+9. [View Mode Features](#view-mode-features)
+10. [TODO Tracking](#todo-tracking)
+11. [API Endpoints](#api-endpoints)
+12. [File Conventions](#file-conventions)
+13. [PWA Features](#pwa-features)
+14. [Versioning & Backup](#versioning--backup)
+15. [Configuration](#configuration)
+16. [Running the Server](#running-the-server)
 
 ---
 
@@ -307,7 +312,7 @@ The `/build-note` page allows users to research a topic using Kagi FastGPT and b
 ### Technical Details
 
 - **API**: Kagi FastGPT (`/api/kagi-fastgpt`)
-- **Auth**: Kagi API key from `~/.authinfo` (line: `machine kagi.com login apikey password YOUR_KEY`)
+- **Auth**: Kagi API key via `KAGI_API_KEY` env var or `~/.config/shelley/secrets.env`
 - **Output**: Answers with citation markers 【1】【2】 and references array
 - **Conversion**: Citations stripped, markdown bold converted to org-mode bold
 - **Sources**: Compiled into org-mode links section
@@ -795,6 +800,18 @@ On each save, the previous version is copied to:
 ---
 
 ## Running the Server
+
+### Configuration
+
+Optional API keys for enhanced features (place in `~/.config/shelley/secrets.env`):
+
+```bash
+# For URL summarization (Kagi)
+KAGI_API_KEY=your-kagi-api-key
+
+# For voice transcription (OpenRouter)
+OPENROUTER_API_KEY=sk-or-...
+```
 
 ### Build
 
