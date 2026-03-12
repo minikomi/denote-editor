@@ -56,7 +56,7 @@ var (
 	rawUrlRe       = regexp.MustCompile(`(https?://[^\s<>"]+)`)
 	attachmentRe   = regexp.MustCompile(`attachment:([^\s]+)`)
 	headingTagsRe  = regexp.MustCompile(`\s+:(\w+:)+$`)
-	mapsUrlRe      = regexp.MustCompile(`^https://maps\.app\.goo\.gl/[A-Za-z0-9]+$`)
+	mapsUrlRe      = regexp.MustCompile(`^https://maps\.app\.goo\.gl/[A-Za-z0-9]+(?:\?.*)?$`)
 	
 	// DEADLINE and SCHEDULED patterns
 	deadlineRe     = regexp.MustCompile(`^\s*DEADLINE:\s*<([^>]+)>`)
