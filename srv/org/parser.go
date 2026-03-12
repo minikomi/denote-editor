@@ -32,40 +32,40 @@ type Note struct {
 }
 
 var (
-	titleRe        = regexp.MustCompile(`^#\+title:\s*(.+)$`)
-	dateRe         = regexp.MustCompile(`^#\+date:\s*\[(.+?)\]`)
-	filetagsRe     = regexp.MustCompile(`^#\+filetags:\s*:(.+):$`)
-	identifierRe   = regexp.MustCompile(`^#\+identifier:\s*(.+)$`)
-	headingRe      = regexp.MustCompile(`^(\*+)\s+(.+)$`)
-	linkRe         = regexp.MustCompile(`\[\[([^\]]+)\](?:\[([^\]]+)\])?\]`)
+	titleRe      = regexp.MustCompile(`^#\+title:\s*(.+)$`)
+	dateRe       = regexp.MustCompile(`^#\+date:\s*\[(.+?)\]`)
+	filetagsRe   = regexp.MustCompile(`^#\+filetags:\s*:(.+):$`)
+	identifierRe = regexp.MustCompile(`^#\+identifier:\s*(.+)$`)
+	headingRe    = regexp.MustCompile(`^(\*+)\s+(.+)$`)
+	linkRe       = regexp.MustCompile(`\[\[([^\]]+)\](?:\[([^\]]+)\])?\]`)
 	// Org-mode emphasis patterns with proper boundary detection
 	// Pre-boundary: start of string, whitespace, or -({'"{
 	// Post-boundary: end of string, whitespace, or -.,:!?;'")}
 	// Content: non-whitespace at borders, marker char not allowed inside
-	emphasisPre    = `(^|[\s\-\(\'\"\{])`
-	emphasisPost   = `($|[\s\-\.\,\:\!\?\;\'\"\)\}\]\[])`
-	boldRe         = regexp.MustCompile(emphasisPre + `(\*([^\s*](?:[^*]*[^\s*])?)\*)` + emphasisPost)
-	italicRe       = regexp.MustCompile(emphasisPre + `(/([^\s/](?:[^/]*[^\s/])?)/)` + emphasisPost)
-	underlineRe    = regexp.MustCompile(emphasisPre + `(_([^\s_](?:[^_]*[^\s_])?)_)` + emphasisPost)
-	strikeRe       = regexp.MustCompile(emphasisPre + `(\+([^\s+](?:[^+]*[^\s+])?)\+)` + emphasisPost)
-	codeRe         = regexp.MustCompile(emphasisPre + `(~([^\s~](?:[^~]*[^\s~])?)~)` + emphasisPost)
-	verbatimRe     = regexp.MustCompile(emphasisPre + `(=([^\s=](?:[^=]*[^\s=])?)=)` + emphasisPost)
-	denoteFileRe   = regexp.MustCompile(`^(\d{8}T\d{6})--(.+?)(__(.+))?\.org$`)
-	tableRowRe     = regexp.MustCompile(`^\s*\|(.+)\|\s*$`)
-	tableSepRe     = regexp.MustCompile(`^\s*\|[-+]+\|\s*$`)
-	rawUrlRe       = regexp.MustCompile(`(https?://[^\s<>"]+)`)
-	attachmentRe   = regexp.MustCompile(`attachment:([^\s]+)`)
-	headingTagsRe  = regexp.MustCompile(`\s+:(\w+:)+$`)
-	mapsUrlRe      = regexp.MustCompile(`^https://maps\.app\.goo\.gl/[A-Za-z0-9]+(?:\?.*)?$`)
-	
+	emphasisPre   = `(^|[\s\-\(\'\"\{])`
+	emphasisPost  = `($|[\s\-\.\,\:\!\?\;\'\"\)\}\]\[])`
+	boldRe        = regexp.MustCompile(emphasisPre + `(\*([^\s*](?:[^*]*[^\s*])?)\*)` + emphasisPost)
+	italicRe      = regexp.MustCompile(emphasisPre + `(/([^\s/](?:[^/]*[^\s/])?)/)` + emphasisPost)
+	underlineRe   = regexp.MustCompile(emphasisPre + `(_([^\s_](?:[^_]*[^\s_])?)_)` + emphasisPost)
+	strikeRe      = regexp.MustCompile(emphasisPre + `(\+([^\s+](?:[^+]*[^\s+])?)\+)` + emphasisPost)
+	codeRe        = regexp.MustCompile(emphasisPre + `(~([^\s~](?:[^~]*[^\s~])?)~)` + emphasisPost)
+	verbatimRe    = regexp.MustCompile(emphasisPre + `(=([^\s=](?:[^=]*[^\s=])?)=)` + emphasisPost)
+	denoteFileRe  = regexp.MustCompile(`^(\d{8}T\d{6})--(.+?)(__(.+))?\.org$`)
+	tableRowRe    = regexp.MustCompile(`^\s*\|(.+)\|\s*$`)
+	tableSepRe    = regexp.MustCompile(`^\s*\|[-+]+\|\s*$`)
+	rawUrlRe      = regexp.MustCompile(`(https?://[^\s<>"]+)`)
+	attachmentRe  = regexp.MustCompile(`attachment:([^\s]+)`)
+	headingTagsRe = regexp.MustCompile(`\s+:(\w+:)+$`)
+	mapsUrlRe     = regexp.MustCompile(`^https://maps\.app\.goo\.gl/[A-Za-z0-9]+(?:\?.*)?$`)
+
 	// DEADLINE and SCHEDULED patterns
-	deadlineRe     = regexp.MustCompile(`^\s*DEADLINE:\s*<([^>]+)>`)
-	scheduledRe    = regexp.MustCompile(`^\s*SCHEDULED:\s*<([^>]+)>`)
-	
+	deadlineRe  = regexp.MustCompile(`^\s*DEADLINE:\s*<([^>]+)>`)
+	scheduledRe = regexp.MustCompile(`^\s*SCHEDULED:\s*<([^>]+)>`)
+
 	// TODO states and checkboxes
-	todoKeywordRe  = regexp.MustCompile(`^(TODO|DOING|DONE|WAITING|CANCELLED|NEXT|STARTED)\s+`)
-	priorityRe     = regexp.MustCompile(`^\[#([A-C])\]\s+`)
-	checkboxRe     = regexp.MustCompile(`^(\s*)([-+])\s+\[([ Xx-])\]\s+(.*)$`)
+	todoKeywordRe = regexp.MustCompile(`^(TODO|DOING|DONE|WAITING|CANCELLED|NEXT|STARTED)\s+`)
+	priorityRe    = regexp.MustCompile(`^\[#([A-C])\]\s+`)
+	checkboxRe    = regexp.MustCompile(`^(\s*)([-+])\s+\[([ Xx-])\]\s+(.*)$`)
 	// Org-mode escapes special syntax in blocks with a leading comma
 	escapedOrgLineRe = regexp.MustCompile(`^,(\*+\s|#\+)`)
 )
@@ -161,8 +161,8 @@ func ParseFile(path string) (*Note, error) {
 func LoadNotesDir(dir string) ([]*Note, error) {
 	// Directories to skip (assets, images, etc.)
 	skipDirs := map[string]bool{
-		"images": true,
-		"assets": true,
+		"images":  true,
+		"assets":  true,
 		".attach": true,
 	}
 
@@ -365,14 +365,14 @@ type TagCount struct {
 type TodoItem struct {
 	NoteID       string     `json:"noteId"`
 	NoteTitle    string     `json:"noteTitle"`
-	State        string     `json:"state"`       // TODO, DONE, WAITING, etc.
-	Priority     string     `json:"priority"`    // A, B, C or empty
-	Text         string     `json:"text"`        // The heading/item text
-	LineNumber   int        `json:"lineNumber"`  // For linking/editing
-	IsCheckbox   bool       `json:"isCheckbox"`  // True if checkbox item vs heading
-	IsChecked    bool       `json:"isChecked"`   // For checkboxes: [X] vs [ ]
+	State        string     `json:"state"`                  // TODO, DONE, WAITING, etc.
+	Priority     string     `json:"priority"`               // A, B, C or empty
+	Text         string     `json:"text"`                   // The heading/item text
+	LineNumber   int        `json:"lineNumber"`             // For linking/editing
+	IsCheckbox   bool       `json:"isCheckbox"`             // True if checkbox item vs heading
+	IsChecked    bool       `json:"isChecked"`              // For checkboxes: [X] vs [ ]
 	Deadline     *time.Time `json:"deadline,omitempty"`     // DEADLINE timestamp
-	DeadlineStr  string     `json:"deadlineStr,omitempty"` // Raw deadline string
+	DeadlineStr  string     `json:"deadlineStr,omitempty"`  // Raw deadline string
 	Scheduled    *time.Time `json:"scheduled,omitempty"`    // SCHEDULED timestamp
 	ScheduledStr string     `json:"scheduledStr,omitempty"` // Raw scheduled string
 }
@@ -461,22 +461,22 @@ func ExtractTodos(note *Note) []TodoItem {
 		// Check for heading TODOs: * TODO Something or ** DONE Something
 		if m := headingRe.FindStringSubmatch(line); m != nil {
 			headingText := m[2]
-			
+
 			// Check for TODO keyword
 			if km := todoKeywordRe.FindStringSubmatch(headingText); km != nil {
 				state := km[1]
 				rest := strings.TrimPrefix(headingText, km[0])
-				
+
 				// Check for priority
 				var priority string
 				if pm := priorityRe.FindStringSubmatch(rest); pm != nil {
 					priority = pm[1]
 					rest = strings.TrimPrefix(rest, pm[0])
 				}
-				
+
 				// Strip org tags from end
 				rest = headingTagsRe.ReplaceAllString(rest, "")
-				
+
 				todo := TodoItem{
 					NoteID:     note.Identifier,
 					NoteTitle:  note.Title,
@@ -486,7 +486,7 @@ func ExtractTodos(note *Note) []TodoItem {
 					LineNumber: lineNum + 1,
 					IsCheckbox: false,
 				}
-				
+
 				// Look at following lines for DEADLINE/SCHEDULED (may be after property drawer)
 				for scanLine := lineNum + 1; scanLine < len(lines) && scanLine <= lineNum+10; scanLine++ {
 					scanText := strings.TrimSpace(lines[scanLine])
@@ -514,7 +514,7 @@ func ExtractTodos(note *Note) []TodoItem {
 						break
 					}
 				}
-				
+
 				todos = append(todos, todo)
 			}
 			continue
@@ -525,7 +525,7 @@ func ExtractTodos(note *Note) []TodoItem {
 			checkState := m[3]
 			text := m[4]
 			isChecked := checkState == "X" || checkState == "x"
-			
+
 			todos = append(todos, TodoItem{
 				NoteID:     note.Identifier,
 				NoteTitle:  note.Title,
@@ -556,7 +556,7 @@ func GetAllTodos(notes []*Note, includeCompleted bool) []TodoItem {
 			todos = append(todos, todo)
 		}
 	}
-	
+
 	// Sort by: DOING first, then priority (A > B > C > none)
 	sort.Slice(todos, func(i, j int) bool {
 		// DOING items always come first
@@ -579,7 +579,7 @@ func GetAllTodos(notes []*Note, includeCompleted bool) []TodoItem {
 		}
 		return false // maintain original order otherwise
 	})
-	
+
 	return todos
 }
 
@@ -640,14 +640,14 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 	var inPropertyDrawer bool
 	var codeBlockContent []string
 	var codeBlockLang string
-	var currentOrgID string // Track org ID for attachment resolution
+	var currentOrgID string            // Track org ID for attachment resolution
 	var pendingProperties []PropertyKV // Properties to attach to next heading
-	var collectingHeadingProps bool // True if we just saw a heading and are collecting its props
-	
+	var collectingHeadingProps bool    // True if we just saw a heading and are collecting its props
+
 	// Track list state with a stack of indent levels
-	var listStack []int // stack of indent levels for unordered lists
+	var listStack []int    // stack of indent levels for unordered lists
 	var inOrderedList bool // track if we're in an ordered list
-	
+
 	// Track heading levels for folding with <details>
 	var headingStack []int // stack of heading levels (1-6)
 
@@ -685,7 +685,7 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 		if len(props) == 0 {
 			return ""
 		}
-		
+
 		// Filter out internal properties
 		var visibleProps []PropertyKV
 		for _, p := range props {
@@ -695,11 +695,11 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 			}
 			visibleProps = append(visibleProps, p)
 		}
-		
+
 		if len(visibleProps) == 0 {
 			return ""
 		}
-		
+
 		var propSB strings.Builder
 		propSB.WriteString(`<details class="org-properties-details">`)
 		propSB.WriteString(`<summary class="org-properties-summary">Properties</summary>`)
@@ -782,7 +782,7 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 					// Handle quoted or unquoted title
 					if rest[0] == '"' {
 						if endIdx := strings.Index(rest[1:], "\""); endIdx > 0 {
-							roleTitle = rest[1:endIdx+1]
+							roleTitle = rest[1 : endIdx+1]
 						}
 					} else {
 						roleTitle = strings.Fields(rest)[0]
@@ -818,7 +818,7 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 					// Handle quoted or unquoted title
 					if rest[0] == '"' {
 						if endIdx := strings.Index(rest[1:], "\""); endIdx > 0 {
-							roleTitle = rest[1:endIdx+1]
+							roleTitle = rest[1 : endIdx+1]
 						}
 					} else {
 						roleTitle = strings.Fields(rest)[0]
@@ -1059,12 +1059,12 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 				idx := strings.Index(trimmed[1:], ":")
 				key := trimmed[1 : idx+1]
 				value := strings.TrimSpace(trimmed[idx+2:])
-				
+
 				// Extract ID for attachment resolution
 				if strings.ToUpper(key) == "ID" {
 					currentOrgID = value
 				}
-				
+
 				// Store all properties
 				pendingProperties = append(pendingProperties, PropertyKV{Key: key, Value: value})
 				continue
@@ -1080,8 +1080,8 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 		}
 
 		// Handle raw HTML blocks (iframes, etc.) - pass through without escaping
-		if strings.HasPrefix(trimmed, "<iframe") || strings.HasPrefix(trimmed, "<video") || 
-		   strings.HasPrefix(trimmed, "<audio") || strings.HasPrefix(trimmed, "<embed") {
+		if strings.HasPrefix(trimmed, "<iframe") || strings.HasPrefix(trimmed, "<video") ||
+			strings.HasPrefix(trimmed, "<audio") || strings.HasPrefix(trimmed, "<embed") {
 			closeAllLists()
 			// Clear pending caption (not an image)
 			pendingCaption = ""
@@ -1120,7 +1120,7 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 			var hasSeparator bool
 			var separatorIdx int = -1
 			var lastTableLine int = i
-			
+
 			// Collect current and remaining table rows
 			for j := i; j < len(lines); j++ {
 				if tableRowRe.MatchString(lines[j]) {
@@ -1134,19 +1134,19 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 					break
 				}
 			}
-			
+
 			// Render the table
 			sb.WriteString(`<div class="org-table-wrapper"><table class="org-table">` + "\n")
-			
+
 			// If separator found, rows before it are headers
 			for rowIdx, row := range tableRows {
 				if tableSepRe.MatchString(row) {
 					continue // skip separator rows
 				}
-				
+
 				isHeader := hasSeparator && separatorIdx > 0 && rowIdx < separatorIdx
 				cells := strings.Split(strings.Trim(strings.TrimSpace(row), "|"), "|")
-				
+
 				if isHeader {
 					sb.WriteString("<tr class=\"org-table-header\">")
 					for _, cell := range cells {
@@ -1160,9 +1160,9 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 				}
 				sb.WriteString("</tr>\n")
 			}
-			
+
 			sb.WriteString("</table></div>\n")
-			
+
 			// Skip past the table rows we just processed
 			i = lastTableLine
 			continue
@@ -1179,30 +1179,30 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 			}
 			// Strip org-mode tags like :ATTACH: from heading
 			headingText := headingTagsRe.ReplaceAllString(m[2], "")
-			
+
 			// Check for TODO keyword
 			var todoState, priority string
 			if km := todoKeywordRe.FindStringSubmatch(headingText); km != nil {
 				todoState = km[1]
 				headingText = strings.TrimPrefix(headingText, km[0])
 			}
-			
+
 			// Check for priority [#A], [#B], [#C]
 			if pm := priorityRe.FindStringSubmatch(headingText); pm != nil {
 				priority = pm[1]
 				headingText = strings.TrimPrefix(headingText, pm[0])
 			}
-			
+
 			// Close any open details at same or deeper level
 			for len(headingStack) > 0 && headingStack[len(headingStack)-1] >= level {
 				sb.WriteString("</details>\n")
 				headingStack = headingStack[:len(headingStack)-1]
 			}
-			
+
 			// Build heading content with TODO badge and priority
 			// Calculate actual line number (1-indexed, including frontmatter)
 			actualLine := i + 1 + lineOffset
-			
+
 			var headingContent strings.Builder
 			if todoState != "" {
 				todoClass := "org-todo"
@@ -1210,24 +1210,24 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 					todoClass = "org-done"
 				} else if todoState == "WAITING" {
 					todoClass = "org-waiting"
-                } else if todoState == "NEXT" || todoState == "STARTED" {
-                    todoClass = "org-next"
-                } else if todoState == "DOING" {
-                    todoClass = "org-doing"
-                }
+				} else if todoState == "NEXT" || todoState == "STARTED" {
+					todoClass = "org-next"
+				} else if todoState == "DOING" {
+					todoClass = "org-doing"
+				}
 				headingContent.WriteString(fmt.Sprintf(`<button type="button" class="%s" data-line="%d" data-note="%s" title="Toggle state">%s</button> `, todoClass, actualLine, noteID, todoState))
 			}
 			if priority != "" {
 				headingContent.WriteString(fmt.Sprintf(`<span class="org-priority org-priority-%s">[#%s]</span> `, strings.ToLower(priority), priority))
 			}
 			headingContent.WriteString(formatInline(headingText))
-			
+
 			// Add done class to fold if completed
 			foldClass := fmt.Sprintf("org-fold org-fold-%d", level)
 			if todoState == "DONE" || todoState == "CANCELLED" {
 				foldClass += " org-fold-done"
 			}
-			
+
 			// Open new details for this heading (level 5+ starts closed)
 			if level >= 5 {
 				sb.WriteString(fmt.Sprintf(`<details class="%s" data-level="%d">`, foldClass, level))
@@ -1237,7 +1237,7 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 			sb.WriteString(fmt.Sprintf(`<summary class="org-fold-summary"><h%d>%s</h%d></summary>`, level, headingContent.String(), level))
 			sb.WriteString("\n")
 			headingStack = append(headingStack, level)
-			
+
 			// Mark that we should collect properties for this heading
 			collectingHeadingProps = true
 			pendingProperties = nil
@@ -1249,13 +1249,13 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 			indent := len(m[1])
 			checkState := m[3]
 			content := m[4]
-			
+
 			isChecked := checkState == "X" || checkState == "x"
 			isPartial := checkState == "-"
-			
+
 			// Calculate actual line number (1-indexed, including frontmatter)
 			actualLine := i + 1 + lineOffset
-			
+
 			var checkboxHTML string
 			if isChecked {
 				checkboxHTML = fmt.Sprintf(`<button type="button" class="org-checkbox org-checkbox-checked" data-line="%d" data-note="%s" title="Toggle checkbox">☑</button>`, actualLine, noteID)
@@ -1264,14 +1264,14 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 			} else {
 				checkboxHTML = fmt.Sprintf(`<button type="button" class="org-checkbox" data-line="%d" data-note="%s" title="Toggle checkbox">☐</button>`, actualLine, noteID)
 			}
-			
+
 			liClass := "org-checkbox-item"
 			if isChecked {
 				liClass += " org-checkbox-item-done"
 			}
-			
+
 			formattedContent := checkboxHTML + formatInline(content)
-			
+
 			if len(listStack) == 0 {
 				sb.WriteString(fmt.Sprintf(`<ul class="org-checklist">%s<li class="%s">%s`, "\n", liClass, formattedContent))
 				listStack = append(listStack, indent)
@@ -1302,7 +1302,7 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 		if m := listItemRe.FindStringSubmatch(line); m != nil {
 			indent := len(m[1])
 			content := m[3]
-			
+
 			if len(listStack) == 0 {
 				// Start new list
 				sb.WriteString("<ul>\n<li>" + formatInline(content))
@@ -1371,7 +1371,7 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 			attachPath := fmt.Sprintf("/.attach/%s/%s/%s", idPrefix, idRest, filePath)
 			escapedPath := html.EscapeString(attachPath)
 			escapedName := html.EscapeString(filepath.Base(filePath))
-			
+
 			// Check for images
 			if strings.HasSuffix(lower, ".jpg") || strings.HasSuffix(lower, ".jpeg") ||
 				strings.HasSuffix(lower, ".png") || strings.HasSuffix(lower, ".gif") ||
@@ -1429,12 +1429,12 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 		// Single newlines become <br>, blank lines create new paragraphs
 		var paragraphLines []string
 		paragraphLines = append(paragraphLines, trimmed)
-		
+
 		// Look ahead to collect more lines until we hit a blank line or special content
 		for i+1 < len(lines) {
 			nextLine := lines[i+1]
 			nextTrimmed := strings.TrimSpace(nextLine)
-			
+
 			// Stop at blank lines (paragraph break)
 			if nextTrimmed == "" {
 				break
@@ -1468,12 +1468,12 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 			if mapsUrlRe.MatchString(nextTrimmed) {
 				break
 			}
-			
+
 			// Continue the paragraph
 			i++
 			paragraphLines = append(paragraphLines, nextTrimmed)
 		}
-		
+
 		// Join with <br> and wrap in <p>
 		var formattedLines []string
 		for _, pl := range paragraphLines {
@@ -1486,7 +1486,7 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 
 	closeAllLists()
 	// Tables are now processed in one pass, no need to close here
-	
+
 	// Close any remaining open heading details
 	for len(headingStack) > 0 {
 		sb.WriteString("</details>\n")
@@ -1550,9 +1550,9 @@ func formatInlineWithOrgID(text string, orgID string, pendingCaption string) str
 		matches := linkRe.FindStringSubmatch(m)
 		url := matches[1]
 		label := matches[2]
-		
+
 		var htmlOut string
-		
+
 		// Handle file links to images and audio
 		if strings.HasPrefix(url, "file:") {
 			filePath := strings.TrimPrefix(url, "file:")
@@ -1599,26 +1599,26 @@ func formatInlineWithOrgID(text string, orgID string, pendingCaption string) str
 				htmlOut = `<a href="` + resolvedPath + `" class="org-attachment">` + escapedName + `</a>`
 			}
 		}
-		
+
 		if htmlOut == "" {
 			if label == "" {
 				label = url
 			}
 			htmlOut = `<a href="` + html.EscapeString(url) + `" target="_blank" rel="noopener">` + html.EscapeString(label) + `</a>`
 		}
-		
+
 		placeholder := fmt.Sprintf("\x00LINK%d\x00", len(links))
 		links = append(links, linkInfo{original: m, html: htmlOut})
 		return placeholder
 	})
-	
+
 	// Handle attachment: links (convert to images/video/audio if applicable)
 	text = attachmentRe.ReplaceAllStringFunc(text, func(m string) string {
 		matches := attachmentRe.FindStringSubmatch(m)
 		filePath := matches[1]
 		resolvedPath := html.EscapeString(resolveAttachmentPath(filePath, orgID))
 		escapedName := html.EscapeString(filepath.Base(filePath))
-		
+
 		var htmlOut string
 		if isImage(filePath) {
 			alt := escapedName
@@ -1635,12 +1635,12 @@ func formatInlineWithOrgID(text string, orgID string, pendingCaption string) str
 		} else {
 			htmlOut = `<a href="` + resolvedPath + `" class="org-attachment">` + escapedName + `</a>`
 		}
-		
+
 		placeholder := fmt.Sprintf("\x00LINK%d\x00", len(links))
 		links = append(links, linkInfo{original: m, html: htmlOut})
 		return placeholder
 	})
-	
+
 	// Handle raw URLs (before escaping)
 	text = rawUrlRe.ReplaceAllStringFunc(text, func(m string) string {
 		htmlOut := `<a href="` + html.EscapeString(m) + `" target="_blank" rel="noopener">` + html.EscapeString(m) + `</a>`
@@ -1648,12 +1648,12 @@ func formatInlineWithOrgID(text string, orgID string, pendingCaption string) str
 		links = append(links, linkInfo{original: m, html: htmlOut})
 		return placeholder
 	})
-	
+
 	// Apply emphasis formatting BEFORE HTML escaping
 	// Org-mode emphasis uses boundary detection: markers must be at word boundaries
 	// Capture groups: $1=pre-boundary, $2=full markup, $3=content, $4=post-boundary
 	// Process code/verbatim FIRST to protect their content from other formatting
-	
+
 	// Code: ~text~ - content not processed for other markup, escape content
 	var codeBlocks []string
 	text = codeRe.ReplaceAllStringFunc(text, func(m string) string {
@@ -1665,7 +1665,7 @@ func formatInlineWithOrgID(text string, orgID string, pendingCaption string) str
 		codeBlocks = append(codeBlocks, html.EscapeString(matches[1])+"<code>"+html.EscapeString(matches[3])+"</code>"+html.EscapeString(matches[4]))
 		return placeholder
 	})
-	
+
 	// Verbatim: =text= - content not processed for other markup, escape content
 	var verbatimBlocks []string
 	text = verbatimRe.ReplaceAllStringFunc(text, func(m string) string {
