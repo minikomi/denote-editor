@@ -221,6 +221,7 @@ Location: `srv/org/parser.go`
 | Audio | `[[file:audio/x.webm]]` | `<audio controls>` |
 | Video | `[[file:video/x.mp4]]` | `<video controls>` |
 | Attachments | `attachment:file.pdf` | Various media tags |
+| CAPTION | `#+CAPTION: text`\n`[[attachment:img.jpg]]` | Uses caption as alt text for following image |
 | Code blocks | `#+begin_src lang`...`#+end_src` | `<pre><code class="language-lang">` (with highlight.js) |
 | Tables | `\| col1 \| col2 \|` | `<table>` with headers |
 | Properties | `:PROPERTIES:` drawer | Collapsible badges |
@@ -289,6 +290,25 @@ var listStack []int // stack of indent levels
 Where `XX` is the first 2 characters of the org ID.
 
 **Implementation:** Track `currentOrgID` while parsing, use it to resolve `attachment:` links to full paths.
+
+### CAPTION Directive
+
+**Syntax:** `#+CAPTION: <caption text>`
+
+**Behavior:** The CAPTION directive sets alt text for the immediately following image. If the next line is not an image, the caption is discarded.
+
+**Examples:**
+```org
+#+CAPTION: A beautiful sunset
+attachment:sunset.jpg
+
+#+CAPTION: My cat sleeping
+[[attachment:cat.png]]
+```
+
+**Implementation:** While parsing, `#+CAPTION:` is captured and stored in `pendingCaption`. When an image is encountered, the pending caption is used as the alt text and then cleared. The caption is also cleared when other elements (headings, lists, tables, etc.) are encountered.
+
+**Note:** CAPTION is only applied to images (jpg, jpeg, png, gif, webp, svg), not other media types.
 
 ---
 

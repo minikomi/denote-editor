@@ -650,10 +650,13 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 	
 	// Track heading levels for folding with <details>
 	var headingStack []int // stack of heading levels (1-6)
-	
-	// Local formatInline that captures currentOrgID for attachment resolution
+
+	// Track pending caption from #+CAPTION: directive
+	var pendingCaption string
+
+	// Local formatInline that captures currentOrgID and pending caption for attachment resolution
 	formatInline := func(text string) string {
-		return formatInlineWithOrgID(text, currentOrgID)
+		return formatInlineWithOrgID(text, currentOrgID, pendingCaption)
 	}
 
 	closeListsToLevel := func(targetIndent int) {
@@ -742,12 +745,16 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 				}
 			}
 			sb.WriteString(`<div class="org-planning">` + strings.Join(parts, " ") + "</div>\n")
+			// Clear pending caption (not an image)
+			pendingCaption = ""
 			continue
 		}
 
 		// Handle export html blocks (pass through raw)
 		if strings.HasPrefix(strings.ToLower(trimmed), "#+begin_export html") {
 			closeAllLists()
+			// Clear pending caption (not an image)
+			pendingCaption = ""
 			collectingHeadingProps = false
 			// Collect until #+end_export
 			var htmlContent []string
@@ -765,6 +772,8 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 		if strings.HasPrefix(strings.ToLower(trimmed), "#+begin_user") {
 			closeAllLists()
 			collectingHeadingProps = false
+			// Clear pending caption (not an image)
+			pendingCaption = ""
 			// Extract optional title from #+begin_user :title "Custom Name"
 			roleTitle := "User"
 			if idx := strings.Index(trimmed, ":title"); idx > 0 {
@@ -799,6 +808,8 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 		if strings.HasPrefix(strings.ToLower(trimmed), "#+begin_assistant") {
 			closeAllLists()
 			collectingHeadingProps = false
+			// Clear pending caption (not an image)
+			pendingCaption = ""
 			// Extract optional title from #+begin_assistant :title "Custom Name"
 			roleTitle := "Assistant"
 			if idx := strings.Index(trimmed, ":title"); idx > 0 {
@@ -833,6 +844,8 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 		if strings.HasPrefix(strings.ToLower(trimmed), "#+begin_tool") {
 			closeAllLists()
 			collectingHeadingProps = false
+			// Clear pending caption (not an image)
+			pendingCaption = ""
 			var content []string
 			for i++; i < len(lines); i++ {
 				if strings.HasPrefix(strings.ToLower(strings.TrimSpace(lines[i])), "#+end_tool") {
@@ -915,6 +928,8 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 			strings.HasPrefix(strings.ToLower(trimmed), "#+begin_example") {
 			closeAllLists()
 			collectingHeadingProps = false
+			// Clear pending caption (not an image)
+			pendingCaption = ""
 			inCodeBlock = true
 			codeBlockContent = nil
 			// Extract language from #+begin_src LANG
@@ -948,6 +963,8 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 		if strings.HasPrefix(strings.ToLower(trimmed), "#+begin_quote") {
 			closeAllLists()
 			collectingHeadingProps = false
+			// Clear pending caption (not an image)
+			pendingCaption = ""
 			var content []string
 			for i++; i < len(lines); i++ {
 				if strings.HasPrefix(strings.ToLower(strings.TrimSpace(lines[i])), "#+end_quote") {
@@ -1000,8 +1017,21 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 			continue
 		}
 
+		// Handle #+CAPTION: directive - capture caption for next image
+		if strings.HasPrefix(strings.ToUpper(trimmed), "#+CAPTION:") {
+			// Extract caption text after "#+CAPTION:"
+			caption := strings.TrimSpace(trimmed[len("#+CAPTION:"):])
+			// Store for next image
+			if caption != "" {
+				pendingCaption = caption
+			}
+			continue
+		}
+
 		// Skip other org-mode directives
 		if strings.HasPrefix(trimmed, "#+") {
+			// Clear pending caption if another directive is encountered
+			pendingCaption = ""
 			continue
 		}
 
@@ -1013,6 +1043,8 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 		}
 		if trimmed == ":END:" {
 			inPropertyDrawer = false
+			// Clear pending caption after property drawer (not an image)
+			pendingCaption = ""
 			// If we were collecting props for a heading, render them now
 			if collectingHeadingProps && len(pendingProperties) > 0 {
 				sb.WriteString(renderProperties(pendingProperties))
@@ -1051,6 +1083,8 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 		if strings.HasPrefix(trimmed, "<iframe") || strings.HasPrefix(trimmed, "<video") || 
 		   strings.HasPrefix(trimmed, "<audio") || strings.HasPrefix(trimmed, "<embed") {
 			closeAllLists()
+			// Clear pending caption (not an image)
+			pendingCaption = ""
 			// Collect the entire HTML block (might span multiple lines)
 			htmlBlock := line
 			tagName := ""
@@ -1079,6 +1113,8 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 		// Handle tables - collect all table rows first to detect headers
 		if tableRowRe.MatchString(line) {
 			closeAllLists()
+			// Clear pending caption (not an image)
+			pendingCaption = ""
 			// Peek ahead to collect all table rows and detect header
 			var tableRows []string
 			var hasSeparator bool
@@ -1135,6 +1171,8 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 		// Handle headings with folding
 		if m := headingRe.FindStringSubmatch(line); m != nil {
 			closeAllLists()
+			// Clear pending caption (not an image)
+			pendingCaption = ""
 			level := len(m[1])
 			if level > 6 {
 				level = 6
@@ -1338,24 +1376,30 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 			if strings.HasSuffix(lower, ".jpg") || strings.HasSuffix(lower, ".jpeg") ||
 				strings.HasSuffix(lower, ".png") || strings.HasSuffix(lower, ".gif") ||
 				strings.HasSuffix(lower, ".webp") || strings.HasSuffix(lower, ".svg") {
-				sb.WriteString(`<p><img src="` + escapedPath + `" alt="` + escapedName + `" class="org-image"></p>` + "\n")
+				// Use pending caption as alt text if available
+				altText := escapedName
+				if pendingCaption != "" {
+					altText = html.EscapeString(pendingCaption)
+					pendingCaption = ""
+				}
+				sb.WriteString(`<p><img src="` + escapedPath + `" alt="` + altText + `" class="org-image org-attachment"></p>` + "\n")
 				continue
 			}
 			// Check for videos
 			if strings.HasSuffix(lower, ".mp4") || strings.HasSuffix(lower, ".webm") ||
 				strings.HasSuffix(lower, ".mov") || strings.HasSuffix(lower, ".m4v") {
-				sb.WriteString(`<p><video src="` + escapedPath + `" controls class="org-video"></video></p>` + "\n")
+				sb.WriteString(`<p><video src="` + escapedPath + `" controls class="org-video org-attachment"></video></p>` + "\n")
 				continue
 			}
 			// Check for audio
 			if strings.HasSuffix(lower, ".mp3") || strings.HasSuffix(lower, ".wav") ||
 				strings.HasSuffix(lower, ".ogg") || strings.HasSuffix(lower, ".m4a") {
-				sb.WriteString(`<p><audio src="` + escapedPath + `" controls class="org-audio"></audio></p>` + "\n")
+				sb.WriteString(`<p><audio src="` + escapedPath + `" controls class="org-audio org-attachment"></audio></p>` + "\n")
 				continue
 			}
 			// Check for PDF
 			if strings.HasSuffix(lower, ".pdf") {
-				sb.WriteString(`<div class="org-pdf-preview"><iframe src="` + escapedPath + `" class="org-pdf-frame"></iframe><a href="` + escapedPath + `" class="org-pdf-link" target="_blank">` + escapedName + `</a></div>` + "\n")
+				sb.WriteString(`<div class="org-pdf-preview org-attachment"><iframe src="` + escapedPath + `" class="org-pdf-frame"></iframe><a href="` + escapedPath + `" class="org-pdf-link" target="_blank">` + escapedName + `</a></div>` + "\n")
 				continue
 			}
 			// Other files - just link
@@ -1365,6 +1409,8 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 
 		// Handle standalone maps links - embed an interactive map
 		if mapsUrlRe.MatchString(trimmed) {
+			// Clear pending caption (not an image)
+			pendingCaption = ""
 			escapedUrl := html.EscapeString(trimmed)
 			sb.WriteString(`<div class="maps-embed" data-maps-url="` + escapedUrl + `">`)
 			sb.WriteString(`<div class="maps-iframe-container">`)
@@ -1434,6 +1480,8 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 			formattedLines = append(formattedLines, formatInline(pl))
 		}
 		sb.WriteString("<p>" + strings.Join(formattedLines, "<br>") + "</p>\n")
+		// Clear pending caption after paragraph (already used by formatInline)
+		pendingCaption = ""
 	}
 
 	closeAllLists()
@@ -1462,7 +1510,7 @@ func resolveAttachmentPath(filePath, orgID string) string {
 	return fmt.Sprintf("/.attach/%s/%s/%s", idPrefix, idRest, filePath)
 }
 
-func formatInlineWithOrgID(text string, orgID string) string {
+func formatInlineWithOrgID(text string, orgID string, pendingCaption string) string {
 	// First, extract and replace org links with placeholders
 	type linkInfo struct {
 		original string
@@ -1513,6 +1561,10 @@ func formatInlineWithOrgID(text string, orgID string) string {
 				if alt == "" {
 					alt = filepath.Base(filePath)
 				}
+				// Use pending caption as alt text if available
+				if pendingCaption != "" {
+					alt = pendingCaption
+				}
 				htmlOut = `<img src="/` + html.EscapeString(filePath) + `" alt="` + html.EscapeString(alt) + `" class="org-image">`
 			} else if isAudio(filePath) {
 				htmlOut = `<audio src="/` + html.EscapeString(filePath) + `" controls class="org-audio"></audio>`
@@ -1532,7 +1584,11 @@ func formatInlineWithOrgID(text string, orgID string) string {
 			resolvedPath := html.EscapeString(resolveAttachmentPath(filePath, orgID))
 			escapedName := html.EscapeString(filepath.Base(filePath))
 			if isImage(filePath) {
-				htmlOut = `<img src="` + resolvedPath + `" alt="` + escapedName + `" class="org-image org-attachment">`
+				alt := escapedName
+				if pendingCaption != "" {
+					alt = html.EscapeString(pendingCaption)
+				}
+				htmlOut = `<img src="` + resolvedPath + `" alt="` + alt + `" class="org-image org-attachment">`
 			} else if isVideo(filePath) {
 				htmlOut = `<video src="` + resolvedPath + `" controls class="org-video org-attachment"></video>`
 			} else if isAudio(filePath) {
@@ -1565,7 +1621,11 @@ func formatInlineWithOrgID(text string, orgID string) string {
 		
 		var htmlOut string
 		if isImage(filePath) {
-			htmlOut = `<img src="` + resolvedPath + `" alt="` + escapedName + `" class="org-image org-attachment">`
+			alt := escapedName
+			if pendingCaption != "" {
+				alt = html.EscapeString(pendingCaption)
+			}
+			htmlOut = `<img src="` + resolvedPath + `" alt="` + alt + `" class="org-image org-attachment">`
 		} else if isVideo(filePath) {
 			htmlOut = `<video src="` + resolvedPath + `" controls class="org-video org-attachment"></video>`
 		} else if isAudio(filePath) {
