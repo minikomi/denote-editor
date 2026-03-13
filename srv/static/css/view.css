@@ -665,6 +665,7 @@ html, body {
 
 .org-image-grid .org-image-wrapper {
     width: calc(50% - 4px);
+    flex-shrink: 0;
 }
 
 .org-image-grid .org-image-wrapper img.org-image {
@@ -1159,12 +1160,23 @@ html.modal-open body {
         min-height: 300px;
     }
     
-    /* Single images smaller on mobile */
-    .zen-view-body img.org-image {
+    /* Single images smaller on mobile (not in grid or wrapper) */
+    .zen-view-body p > img.org-image:only-child,
+    .zen-view-body > img.org-image {
         max-width: 60%;
     }
     
-
+    /* Fix grid images on mobile */
+    .org-image-grid .org-image-wrapper,
+    .org-image-grid img.org-image {
+        max-width: calc(50% - 3px);
+        width: calc(50% - 3px);
+    }
+    
+    .org-image-grid .org-image-caption {
+        font-size: 0.75em;
+        margin-top: 3px;
+    }
 }
 
 /* Backlinks */
