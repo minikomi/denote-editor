@@ -3548,8 +3548,8 @@
                     showVoicePlayback();
                 };
 
-                // Use smaller timeslice (100ms) so short recordings get data
-                mediaRecorder.start(100);
+                // No timeslice - lets browser manage chunking efficiently
+                mediaRecorder.start();
                 btn.classList.add('recording');
                 status.textContent = 'Recording... tap to stop';
                 

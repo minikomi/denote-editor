@@ -73,7 +73,7 @@ async function startRecording() {
             showPlayback();
         };
         
-        mediaRecorder.start(100); // Collect data every 100ms so short recordings work
+        mediaRecorder.start(); // Let browser manage chunking efficiently
         
         recordBtn.classList.add('recording');
         recordText.textContent = 'Tap to Stop';
