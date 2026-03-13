@@ -2379,12 +2379,12 @@ func (s *Server) HandleVoicePage(w http.ResponseWriter, r *http.Request) {
 
 // HandleUploadAudio handles audio file uploads
 func (s *Server) HandleUploadAudio(w http.ResponseWriter, r *http.Request) {
-	// Limit upload size to 25MB
-	r.Body = http.MaxBytesReader(w, r.Body, 25<<20)
+	// Limit upload size to 100MB
+	r.Body = http.MaxBytesReader(w, r.Body, 100<<20)
 
 	file, header, err := r.FormFile("audio")
 	if err != nil {
-		http.Error(w, "Failed to read audio", 400)
+		http.Error(w, "Failed to read audio: "+err.Error(), 400)
 		return
 	}
 	defer file.Close()
@@ -2444,12 +2444,12 @@ func (s *Server) HandleUploadAudio(w http.ResponseWriter, r *http.Request) {
 
 // HandleTranscribe transcribes audio using OpenRouter
 func (s *Server) HandleTranscribe(w http.ResponseWriter, r *http.Request) {
-	// Limit upload size to 25MB
-	r.Body = http.MaxBytesReader(w, r.Body, 25<<20)
+	// Limit upload size to 100MB
+	r.Body = http.MaxBytesReader(w, r.Body, 100<<20)
 
 	file, header, err := r.FormFile("audio")
 	if err != nil {
-		http.Error(w, "Failed to read audio", 400)
+		http.Error(w, "Failed to read audio: "+err.Error(), 400)
 		return
 	}
 	defer file.Close()
@@ -2457,7 +2457,7 @@ func (s *Server) HandleTranscribe(w http.ResponseWriter, r *http.Request) {
 	// Read audio data
 	audioData, err := io.ReadAll(file)
 	if err != nil {
-		http.Error(w, "Failed to read audio data", 400)
+		http.Error(w, "Failed to read audio data: "+err.Error(), 400)
 		return
 	}
 

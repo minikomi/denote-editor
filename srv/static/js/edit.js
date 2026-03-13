@@ -3604,8 +3604,17 @@
             formData.append('audio', audioBlob, `recording.${ext}`);
             
             const uploadResp = await fetch('/api/upload-audio', { method: 'POST', body: formData });
-            if (!uploadResp.ok) throw new Error('Upload failed');
-            const { path } = await uploadResp.json();
+            if (!uploadResp.ok) {
+                const errText = await uploadResp.text();
+                throw new Error('Upload failed: ' + errText);
+            }
+            let result;
+            try {
+                result = await uploadResp.json();
+            } catch {
+                throw new Error('Upload succeeded but response was invalid');
+            }
+            const { path } = result;
             
             let insertText = `[[file:${path}]]`;
             

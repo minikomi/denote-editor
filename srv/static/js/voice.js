@@ -186,11 +186,12 @@ async function uploadAudio() {
         method: 'POST',
         body: formData
     });
-    
+
     if (!resp.ok) {
-        throw new Error('Upload failed');
+        const errText = await resp.text();
+        throw new Error('Upload failed: ' + errText);
     }
-    
+
     return resp.json();
 }
 
