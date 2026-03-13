@@ -655,8 +655,11 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 	var pendingCaption string
 
 	// Local formatInline that captures currentOrgID and pending caption for attachment resolution
+	// Updates pendingCaption after processing to track caption consumption
 	formatInline := func(text string) string {
-		return formatInlineWithOrgID(text, currentOrgID, pendingCaption)
+		html, newCaption := formatInlineWithOrgID(text, currentOrgID, pendingCaption)
+		pendingCaption = newCaption
+		return html
 	}
 
 	closeListsToLevel := func(targetIndent int) {
@@ -1535,7 +1538,9 @@ func resolveAttachmentPath(filePath, orgID string) string {
 	return fmt.Sprintf("/.attach/%s/%s/%s", idPrefix, idRest, filePath)
 }
 
-func formatInlineWithOrgID(text string, orgID string, pendingCaption string) string {
+func formatInlineWithOrgID(text string, orgID string, pendingCaption string) (string, string) {
+	// Make pendingCaption a local variable so closures can modify it
+	var caption = pendingCaption
 	// First, extract and replace org links with placeholders
 	type linkInfo struct {
 		original string
@@ -1588,9 +1593,10 @@ func formatInlineWithOrgID(text string, orgID string, pendingCaption string) str
 				}
 				// Use pending caption as alt text and visible caption if available
 				var captionText string
-				if pendingCaption != "" {
-					alt = pendingCaption
-					captionText = html.EscapeString(pendingCaption)
+				if caption != "" {
+					alt = caption
+					captionText = html.EscapeString(caption)
+					caption = "" // Consume the caption
 				}
 				if captionText != "" {
 					htmlOut = `<div class="org-image-wrapper"><img src="/` + html.EscapeString(filePath) + `" alt="` + html.EscapeString(alt) + `" class="org-image" data-caption="` + captionText + `"><span class="org-image-caption">` + captionText + `</span></div>`
@@ -1617,9 +1623,10 @@ func formatInlineWithOrgID(text string, orgID string, pendingCaption string) str
 			if isImage(filePath) {
 				alt := escapedName
 				var captionText string
-				if pendingCaption != "" {
-					alt = html.EscapeString(pendingCaption)
-					captionText = html.EscapeString(pendingCaption)
+				if caption != "" {
+					alt = html.EscapeString(caption)
+					captionText = html.EscapeString(caption)
+					caption = "" // Consume the caption
 				}
 				if captionText != "" {
 					htmlOut = `<div class="org-image-wrapper"><img src="` + resolvedPath + `" alt="` + alt + `" class="org-image org-attachment" data-caption="` + captionText + `"><span class="org-image-caption">` + captionText + `</span></div>`
@@ -1660,9 +1667,10 @@ func formatInlineWithOrgID(text string, orgID string, pendingCaption string) str
 		if isImage(filePath) {
 			alt := escapedName
 			var captionText string
-			if pendingCaption != "" {
-				alt = html.EscapeString(pendingCaption)
-				captionText = html.EscapeString(pendingCaption)
+			if caption != "" {
+				alt = html.EscapeString(caption)
+				captionText = html.EscapeString(caption)
+				caption = "" // Consume the caption
 			}
 			if captionText != "" {
 				htmlOut = `<div class="org-image-wrapper"><img src="` + resolvedPath + `" alt="` + alt + `" class="org-image org-attachment" data-caption="` + captionText + `"><span class="org-image-caption">` + captionText + `</span></div>`
@@ -1688,11 +1696,11 @@ func formatInlineWithOrgID(text string, orgID string, pendingCaption string) str
 	text = rawUrlRe.ReplaceAllStringFunc(text, func(m string) string {
 		// Check if it's an image URL with a pending caption
 		var htmlOut string
-		if isImage(m) && pendingCaption != "" {
+		if isImage(m) && caption != "" {
 			// Render as captioned image
-			captionText := html.EscapeString(pendingCaption)
+			captionText := html.EscapeString(caption)
 			htmlOut = `<div class="org-image-wrapper"><img src="` + html.EscapeString(m) + `" alt="` + captionText + `" class="org-image" data-caption="` + captionText + `"><span class="org-image-caption">` + captionText + `</span></div>`
-			pendingCaption = "" // Consume the caption
+			caption = "" // Consume the caption
 		} else if isImage(m) {
 			// Render as image without caption
 			htmlOut = `<img src="` + html.EscapeString(m) + `" alt="` + html.EscapeString(filepath.Base(m)) + `" class="org-image">`
@@ -1816,5 +1824,5 @@ func formatInlineWithOrgID(text string, orgID string, pendingCaption string) str
 		text = strings.Replace(text, html.EscapeString(placeholder), link.html, 1)
 	}
 
-	return text
+	return text, caption
 }
