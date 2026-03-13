@@ -3590,7 +3590,15 @@
         if (!audioBlob) return;
         
         const shouldTranscribe = document.getElementById('voice-transcribe').checked;
+        const audioSizeMB = audioBlob.size / (1024 * 1024);
         
+        // Warn if file is too large for transcription (OpenRouter limit ~25MB)
+        if (shouldTranscribe && audioSizeMB > 25) {
+            if (!confirm(`Recording is ${audioSizeMB.toFixed(1)}MB. Transcription may fail or be slow. Continue anyway?`)) {
+                return;
+            }
+        }
+
         document.getElementById('voice-playback-section').style.display = 'none';
         document.getElementById('voice-processing').style.display = 'block';
         const processingStatus = document.getElementById('voice-processing-status');

@@ -135,6 +135,17 @@ async function processAudio() {
     playbackSection.classList.add('hidden');
     processingSection.classList.remove('hidden');
     
+    // Warn if file is too large for transcription (OpenRouter limit ~25MB)
+    const audioSizeMB = audioBlob.size / (1024 * 1024);
+    if (audioSizeMB > 25) {
+        if (!confirm(`Recording is ${audioSizeMB.toFixed(1)}MB. Transcription may fail or be slow. Continue anyway?`)) {
+            // Cancel and go back to playback
+            processingSection.classList.add('hidden');
+            playbackSection.classList.remove('hidden');
+            return;
+        }
+    }
+
     try {
         // Step 1: Upload audio
         processingStatus.textContent = 'Uploading audio...';
