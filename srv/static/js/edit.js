@@ -3547,8 +3547,9 @@
                     audioBlob = new Blob(audioChunks, { type: mimeType });
                     showVoicePlayback();
                 };
-                
-                mediaRecorder.start(1000);
+
+                // Use smaller timeslice (100ms) so short recordings get data
+                mediaRecorder.start(100);
                 btn.classList.add('recording');
                 status.textContent = 'Recording... tap to stop';
                 
