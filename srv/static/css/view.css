@@ -618,10 +618,71 @@ html, body {
     object-fit: cover;
     border-radius: 6px;
     box-shadow: 0 0 1px rgba(0,0,0,0.35), 0 3px 10px rgba(0,0,0,0.12);
+    flex-shrink: 0;
 }
 
-/* Single images (not in grid) */
-.zen-view-body img.org-image {
+/* Mobile: larger images in grid */
+@media (max-width: 480px) {
+    .org-image-grid {
+        gap: 6px;
+    }
+    
+    .org-image-grid .org-image-wrapper {
+        width: calc(50% - 3px);
+    }
+}
+
+/* Captioned image wrapper */
+.org-image-wrapper {
+    display: inline-block;
+    margin: 0;
+}
+
+.org-image-wrapper img.org-image {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    border-radius: 6px;
+    box-shadow: 0 0 1px rgba(0,0,0,0.35), 0 4px 12px rgba(0,0,0,0.15);
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+    margin: 0;
+}
+
+.org-image-wrapper img.org-image:hover {
+    transform: scale(1.02);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+
+.org-image-caption {
+    display: block;
+    font-size: 0.85em;
+    color: var(--text-muted, #666);
+    text-align: center;
+    margin: 8px 0 0;
+    line-height: 1.4;
+}
+
+.org-image-grid .org-image-wrapper {
+    width: calc(50% - 4px);
+}
+
+.org-image-grid .org-image-wrapper img.org-image {
+    width: 100%;
+    height: auto;
+    object-fit: cover;
+    aspect-ratio: 4/3;
+    margin: 0;
+}
+
+.org-image-grid .org-image-caption {
+    font-size: 0.8em;
+    margin-top: 4px;
+}
+
+/* Single images (not in grid, not in wrapper) - uncaptioned */
+.zen-view-body p > img.org-image:only-child,
+.zen-view-body > img.org-image {
     max-width: 100%;
     height: auto;
     border-radius: 6px;
@@ -632,9 +693,23 @@ html, body {
     transition: transform 0.15s, box-shadow 0.15s;
 }
 
-.zen-view-body img.org-image:hover {
+.zen-view-body p > img.org-image:only-child:hover,
+.zen-view-body > img.org-image:hover {
     transform: scale(1.02);
     box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+
+/* Captioned single image wrapper */
+.zen-view-body p > .org-image-wrapper:only-child {
+    margin: 0;
+}
+
+.zen-view-body p:not(:empty) {
+    margin: 16px 0;
+}
+
+.org-image-grid + .org-image-grid {
+    margin-top: -8px;
 }
 
 /* Image modal */
@@ -664,24 +739,27 @@ html.modal-open body {
     position: relative;
     min-height: 100vh;
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: center;
-    padding: 60px 20px 20px;
+    padding: 60px 20px 80px;
     background: #000;
 }
 
 .image-modal-img {
     max-width: calc(100vw - 40px);
+    max-height: calc(100vh - 120px);
     border-radius: 4px;
     position: absolute;
     opacity: 0;
-    transition: opacity 0.15s ease-out, transform 0.15s ease-out;
+    transition: opacity 0.2s ease-out, transform 0.2s ease-out;
+    pointer-events: none;
 }
 
 .image-modal-img.active {
     opacity: 1;
     position: relative;
     transform: translateX(0);
+    pointer-events: auto;
 }
 
 .image-modal-img.slide-left {
@@ -733,6 +811,29 @@ html.modal-open body {
     background: rgba(255,255,255,0.4);
 }
 
+/* Modal caption */
+.image-modal-caption {
+    position: absolute;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: 80%;
+    text-align: center;
+    color: white;
+    font-size: 1rem;
+    line-height: 1.5;
+    padding: 12px 24px;
+    background: rgba(0,0,0,0.7);
+    border-radius: 6px;
+    margin-top: 16px;
+    backdrop-filter: blur(4px);
+    z-index: 1002;
+}
+
+.image-modal-caption:empty {
+    display: none;
+}
+
 .image-modal-prev {
     left: 16px;
 }
@@ -741,12 +842,69 @@ html.modal-open body {
     right: 16px;
 }
 
-/* Vertically center images in modal on mobile */
+/* Mobile modal improvements */
 @media (max-width: 720px) {
     .image-modal-container {
-        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
         align-items: center;
-        padding: 60px 10px 20px;
+        justify-content: center;
+        min-height: 100vh;
+        padding: 70px 8px 80px;
+        gap: 0;
+    }
+    
+    .image-modal-img {
+        max-width: 100%;
+        max-height: 55vh;
+        object-fit: contain;
+    }
+    
+    .image-modal-img.active {
+        position: relative;
+        opacity: 1;
+        transform: none;
+    }
+    
+    .image-modal-img.slide-left,
+    .image-modal-img.slide-right {
+        position: absolute;
+        opacity: 0;
+        pointer-events: none;
+    }
+    
+    .image-modal-caption {
+        position: relative;
+        bottom: auto;
+        left: auto;
+        transform: none;
+        margin-top: 12px;
+        font-size: 0.9rem;
+        padding: 10px 16px;
+        max-width: 95%;
+    }
+    
+    .image-modal-prev,
+    .image-modal-next {
+        width: 44px;
+        height: 44px;
+        font-size: 28px;
+    }
+    
+    .image-modal-prev {
+        left: 6px;
+    }
+    
+    .image-modal-next {
+        right: 6px;
+    }
+    
+    .image-modal-close {
+        width: 40px;
+        height: 40px;
+        font-size: 20px;
+        top: 12px;
+        right: 12px;
     }
 }
 

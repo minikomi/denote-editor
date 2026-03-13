@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/css/site.css">
-<link rel="stylesheet" href="/static/css/view.css?v=33">
+<link rel="stylesheet" href="/static/css/view.css?v=35">
 <link rel="stylesheet" href="/static/css/hljs-modus-operandi.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/lisp.min.js"></script>
@@ -71,10 +71,11 @@
     <div class="image-modal-container" id="image-modal-container">
         <img class="image-modal-img" src="" alt="">
         <img class="image-modal-img" src="" alt="">
+        <div class="image-modal-caption" id="image-modal-caption"></div>
     </div>
 </div>
 
-<script src="/static/js/view-shared.js?v=19"></script>
+<script src="/static/js/view-shared.js?v=20"></script>
 {{if not .Publish}}
 <script src="/static/js/view.js?v=5"></script>
 {{end}}

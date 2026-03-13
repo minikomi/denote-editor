@@ -9,12 +9,14 @@
     const modal = document.getElementById('image-modal');
     const modalContainer = document.getElementById('image-modal-container');
     const modalImgs = modalContainer ? modalContainer.querySelectorAll('.image-modal-img') : [];
+    const modalCaption = document.getElementById('image-modal-caption');
     const modalClose = document.getElementById('image-modal-close');
+    const modalImg = modalContainer?.querySelector('.image-modal-img') || null;
     
     if (!modal || modalImgs.length < 2) return;
     
     // Image gallery state
-    let currentImages = [];
+    let currentImages = [];  // { src, caption }
     let currentIndex = 0;
     let activeImgIndex = 0; // Which of the two img elements is active
     let savedScrollY = 0;
@@ -31,26 +33,112 @@
                 groupConsecutiveImages(child);
                 continue;
             }
-            
-            // Check if this paragraph contains multiple images (separated by BR)
-            if (child.tagName === 'P') {
-                const images = Array.from(child.querySelectorAll('img.org-image'));
-                
-                if (images.length >= 2) {
-                    // Create grid and move images into it
-                    const grid = document.createElement('div');
-                    grid.className = 'org-image-grid';
-                    
-                    images.forEach(img => {
-                        grid.appendChild(img);
-                    });
-                    
-                    // Replace paragraph content with grid
-                    child.innerHTML = '';
-                    child.appendChild(grid);
-                }
-            }
         }
+        
+        // Group consecutive image elements (either wrappers or images)
+        // into grids regardless of whether they're in <p> tags
+        const allImageElements = container.querySelectorAll('.org-image-wrapper, p > img.org-image:only-child');
+        
+        let currentGroup = [];
+        
+        allImageElements.forEach((el, idx) => {
+            const prevEl = idx > 0 ? allImageElements[idx - 1] : null;
+            
+            // Check if this is consecutive with the previous element
+            // (no text or other elements between them)
+            if (prevEl && areConsecutive(prevEl, el)) {
+                currentGroup.push(el);
+            } else {
+                // Finish previous group if it has >= 2 images
+                if (currentGroup.length >= 2) {
+                    createGrid(currentGroup);
+                }
+                currentGroup = [el];
+            }
+            
+            // Handle last element
+            if (idx === allImageElements.length - 1 && currentGroup.length >= 2) {
+                createGrid(currentGroup);
+            }
+        });
+        
+        // Also handle images within paragraphs (legacy behavior)
+        const paragraphs = container.querySelectorAll('p');
+        paragraphs.forEach(p => {
+            const images = Array.from(p.querySelectorAll('img.org-image'));
+            
+            // Skip if already in a wrapper or grid
+            const wrappedImages = images.filter(img => 
+                !img.closest('.org-image-wrapper') && !img.closest('.org-image-grid')
+            );
+            
+            if (wrappedImages.length >= 2) {
+                const grid = document.createElement('div');
+                grid.className = 'org-image-grid';
+                wrappedImages.forEach(img => grid.appendChild(img));
+                p.innerHTML = '';
+                p.appendChild(grid);
+            }
+        });
+    }
+    
+    // Check if two elements are consecutive (no other content between)
+    function areConsecutive(el1, el2) {
+        // Get the next sibling after el1
+        let next = el1.nextElementSibling;
+        
+        // Skip empty text nodes and comments
+        while (next) {
+            if (next.nodeType === Node.ELEMENT_NODE) {
+                if (next === el2) return true;
+                // If there's any other element between, they're not consecutive
+                if (!isImageElement(next)) {
+                    // Allow whitespace-only elements like <br> or other <p> wrappers
+                    // but only if they're empty
+                    if (!isEmptyElement(next)) {
+                        return false;
+                    }
+                }
+            } else if (next.nodeType === Node.TEXT_NODE) {
+                if (next.textContent.trim() !== '') {
+                    return false; // Non-whitespace text breaks the group
+                }
+            } else {
+                // Comments or other node types are fine
+            }
+            next = next.nextSibling;
+        }
+        return next === el2;
+    }
+    
+    function isImageElement(el) {
+        return el.classList && (el.classList.contains('org-image-wrapper') || 
+               el.classList.contains('org-image'));
+    }
+    
+    function isEmptyElement(el) {
+        return el.tagName === 'P' && el.textContent.trim() === '';
+    }
+    
+    function createGrid(elements) {
+        if (elements.length < 2) return;
+        
+        const grid = document.createElement('div');
+        grid.className = 'org-image-grid';
+        
+        // Insert before the first element
+        elements[0].parentNode.insertBefore(grid, elements[0]);
+        
+        // Move all elements into the grid
+        elements.forEach(el => grid.appendChild(el));
+        
+        // Clean up empty paragraphs left behind
+        const emptyPs = grid.parentNode.querySelectorAll('p:empty');
+        emptyPs.forEach(p => {
+            if (p.previousElementSibling === grid && !p.nextElementSibling) {
+                p.remove();
+            }
+        });
     }
     
     groupConsecutiveImages(document.querySelector('.zen-view-body'));
@@ -78,6 +166,15 @@
     modal.appendChild(prevBtn);
     modal.appendChild(nextBtn);
     
+    function updateCaption() {
+        if (modalCaption && currentImages[currentIndex]?.caption) {
+            modalCaption.textContent = currentImages[currentIndex].caption;
+            modalCaption.style.display = '';
+        } else if (modalCaption) {
+            modalCaption.style.display = 'none';
+        }
+    }
+    
     function updateNav() {
         prevBtn.style.display = currentImages.length > 1 ? '' : 'none';
         nextBtn.style.display = currentImages.length > 1 ? '' : 'none';
@@ -95,7 +192,7 @@
         const nextImg = modalImgs[1 - activeImgIndex];
         
         // Preload next image
-        nextImg.src = currentImages[index];
+        nextImg.src = currentImages[index].src;
         
         if (direction !== 0) {
             // Current image slides out in direction of travel
@@ -118,11 +215,13 @@
         } else {
             // Initial load - no animation
             currentImg.classList.remove('active', 'slide-left', 'slide-right');
-            nextImg.src = currentImages[index];
+            nextImg.src = currentImages[index].src;
             nextImg.classList.remove('slide-left', 'slide-right');
             nextImg.classList.add('active');
             activeImgIndex = 1 - activeImgIndex;
         }
+        
+        updateCaption();
     }
     
     function showPrev() {
@@ -133,12 +232,12 @@
         showImage(currentIndex + 1, 1);
     }
     
-    // Helper to get full-res URL for modal viewing
-    function getFullResUrl(src) {
-        // Add ?full=1 to get original resolution
-        const url = new URL(src, window.location.origin);
+    // Helper to get full-res URL and caption for modal viewing
+    function getImageData(img) {
+        const url = new URL(img.src, window.location.origin);
         url.searchParams.set('full', '1');
-        return url.toString();
+        const caption = img.dataset.caption || '';
+        return { src: url.toString(), caption };
     }
 
     // Handle image clicks - open modal
@@ -147,20 +246,22 @@
             // Find images in the same grid, or just this image if not in grid
             const grid = img.closest('.org-image-grid');
             if (grid) {
-                currentImages = Array.from(grid.querySelectorAll('img.org-image')).map(i => getFullResUrl(i.src));
-                currentIndex = Array.from(grid.querySelectorAll('img.org-image')).indexOf(img);
+                const gridImages = Array.from(grid.querySelectorAll('img.org-image'));
+                currentImages = gridImages.map(i => getImageData(i));
+                currentIndex = gridImages.indexOf(img);
                 if (currentIndex === -1) currentIndex = 0;
             } else {
-                currentImages = [getFullResUrl(img.src)];
+                currentImages = [getImageData(img)];
                 currentIndex = 0;
             }
             // Reset state
             modalImgs.forEach(m => m.classList.remove('active', 'slide-left', 'slide-right'));
             activeImgIndex = 0;
-            modalImgs[0].src = currentImages[currentIndex];
+            modalImgs[0].src = currentImages[currentIndex].src;
             modalImgs[0].classList.add('active');
             modal.classList.add('open');
             lockScroll();
+            updateCaption();
             updateNav();
         });
     });
@@ -185,6 +286,9 @@
             m.src = '';
             m.classList.remove('active', 'slide-left', 'slide-right');
         });
+        if (modalCaption) {
+            modalCaption.style.display = 'none';
+        }
         currentImages = [];
         currentIndex = 0;
     }

@@ -1376,13 +1376,23 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 			if strings.HasSuffix(lower, ".jpg") || strings.HasSuffix(lower, ".jpeg") ||
 				strings.HasSuffix(lower, ".png") || strings.HasSuffix(lower, ".gif") ||
 				strings.HasSuffix(lower, ".webp") || strings.HasSuffix(lower, ".svg") {
-				// Use pending caption as alt text if available
+				// Use pending caption as alt text and visible caption if available
 				altText := escapedName
+				var captionText string
 				if pendingCaption != "" {
 					altText = html.EscapeString(pendingCaption)
+					captionText = html.EscapeString(pendingCaption)
 					pendingCaption = ""
 				}
-				sb.WriteString(`<p><img src="` + escapedPath + `" alt="` + altText + `" class="org-image org-attachment"></p>` + "\n")
+				if captionText != "" {
+					// Wrap in a container with caption
+					sb.WriteString(`<div class="org-image-wrapper">\n`)
+					sb.WriteString(`  <img src="` + escapedPath + `" alt="` + altText + `" class="org-image org-attachment" data-caption="` + captionText + `">\n`)
+					sb.WriteString(`  <span class="org-image-caption">` + captionText + `</span>\n`)
+					sb.WriteString(`</div>\n`)
+				} else {
+					sb.WriteString(`<p><img src="` + escapedPath + `" alt="` + altText + `" class="org-image org-attachment"></p>` + "\n")
+				}
 				continue
 			}
 			// Check for videos
@@ -1479,7 +1489,22 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 		for _, pl := range paragraphLines {
 			formattedLines = append(formattedLines, formatInline(pl))
 		}
-		sb.WriteString("<p>" + strings.Join(formattedLines, "<br>") + "</p>\n")
+		// Check if any line contains block-level elements (captioned images with wrappers)
+		hasBlockContent := false
+		for _, line := range formattedLines {
+			if strings.HasPrefix(strings.TrimSpace(line), "<div") || strings.Contains(line, "org-image-wrapper") {
+				hasBlockContent = true
+				break
+			}
+		}
+		if hasBlockContent {
+			// Don't wrap block-level content in <p> - output directly
+			for _, line := range formattedLines {
+				sb.WriteString(line + "\n")
+			}
+		} else {
+			sb.WriteString("<p>" + strings.Join(formattedLines, "<br>") + "</p>\n")
+		}
 		// Clear pending caption after paragraph (already used by formatInline)
 		pendingCaption = ""
 	}
@@ -1561,11 +1586,17 @@ func formatInlineWithOrgID(text string, orgID string, pendingCaption string) str
 				if alt == "" {
 					alt = filepath.Base(filePath)
 				}
-				// Use pending caption as alt text if available
+				// Use pending caption as alt text and visible caption if available
+				var captionText string
 				if pendingCaption != "" {
 					alt = pendingCaption
+					captionText = html.EscapeString(pendingCaption)
 				}
-				htmlOut = `<img src="/` + html.EscapeString(filePath) + `" alt="` + html.EscapeString(alt) + `" class="org-image">`
+				if captionText != "" {
+					htmlOut = `<div class="org-image-wrapper"><img src="/` + html.EscapeString(filePath) + `" alt="` + html.EscapeString(alt) + `" class="org-image" data-caption="` + captionText + `"><span class="org-image-caption">` + captionText + `</span></div>`
+				} else {
+					htmlOut = `<img src="/` + html.EscapeString(filePath) + `" alt="` + html.EscapeString(alt) + `" class="org-image">`
+				}
 			} else if isAudio(filePath) {
 				htmlOut = `<audio src="/` + html.EscapeString(filePath) + `" controls class="org-audio"></audio>`
 			} else if isVideo(filePath) {
@@ -1585,10 +1616,16 @@ func formatInlineWithOrgID(text string, orgID string, pendingCaption string) str
 			escapedName := html.EscapeString(filepath.Base(filePath))
 			if isImage(filePath) {
 				alt := escapedName
+				var captionText string
 				if pendingCaption != "" {
 					alt = html.EscapeString(pendingCaption)
+					captionText = html.EscapeString(pendingCaption)
 				}
-				htmlOut = `<img src="` + resolvedPath + `" alt="` + alt + `" class="org-image org-attachment">`
+				if captionText != "" {
+					htmlOut = `<div class="org-image-wrapper"><img src="` + resolvedPath + `" alt="` + alt + `" class="org-image org-attachment" data-caption="` + captionText + `"><span class="org-image-caption">` + captionText + `</span></div>`
+				} else {
+					htmlOut = `<img src="` + resolvedPath + `" alt="` + alt + `" class="org-image org-attachment">`
+				}
 			} else if isVideo(filePath) {
 				htmlOut = `<video src="` + resolvedPath + `" controls class="org-video org-attachment"></video>`
 			} else if isAudio(filePath) {
@@ -1622,10 +1659,16 @@ func formatInlineWithOrgID(text string, orgID string, pendingCaption string) str
 		var htmlOut string
 		if isImage(filePath) {
 			alt := escapedName
+			var captionText string
 			if pendingCaption != "" {
 				alt = html.EscapeString(pendingCaption)
+				captionText = html.EscapeString(pendingCaption)
 			}
-			htmlOut = `<img src="` + resolvedPath + `" alt="` + alt + `" class="org-image org-attachment">`
+			if captionText != "" {
+				htmlOut = `<div class="org-image-wrapper"><img src="` + resolvedPath + `" alt="` + alt + `" class="org-image org-attachment" data-caption="` + captionText + `"><span class="org-image-caption">` + captionText + `</span></div>`
+			} else {
+				htmlOut = `<img src="` + resolvedPath + `" alt="` + alt + `" class="org-image org-attachment">`
+			}
 		} else if isVideo(filePath) {
 			htmlOut = `<video src="` + resolvedPath + `" controls class="org-video org-attachment"></video>`
 		} else if isAudio(filePath) {
@@ -1643,7 +1686,19 @@ func formatInlineWithOrgID(text string, orgID string, pendingCaption string) str
 
 	// Handle raw URLs (before escaping)
 	text = rawUrlRe.ReplaceAllStringFunc(text, func(m string) string {
-		htmlOut := `<a href="` + html.EscapeString(m) + `" target="_blank" rel="noopener">` + html.EscapeString(m) + `</a>`
+		// Check if it's an image URL with a pending caption
+		var htmlOut string
+		if isImage(m) && pendingCaption != "" {
+			// Render as captioned image
+			captionText := html.EscapeString(pendingCaption)
+			htmlOut = `<div class="org-image-wrapper"><img src="` + html.EscapeString(m) + `" alt="` + captionText + `" class="org-image" data-caption="` + captionText + `"><span class="org-image-caption">` + captionText + `</span></div>`
+			pendingCaption = "" // Consume the caption
+		} else if isImage(m) {
+			// Render as image without caption
+			htmlOut = `<img src="` + html.EscapeString(m) + `" alt="` + html.EscapeString(filepath.Base(m)) + `" class="org-image">`
+		} else {
+			htmlOut = `<a href="` + html.EscapeString(m) + `" target="_blank" rel="noopener">` + html.EscapeString(m) + `</a>`
+		}
 		placeholder := fmt.Sprintf("\x00LINK%d\x00", len(links))
 		links = append(links, linkInfo{original: m, html: htmlOut})
 		return placeholder
