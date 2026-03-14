@@ -52,12 +52,20 @@ async function startRecording() {
     try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         
-        // Try to use webm, fall back to whatever is available
-        const mimeType = MediaRecorder.isTypeSupported('audio/webm') 
-            ? 'audio/webm' 
-            : 'audio/mp4';
+        // Try to use webm with compression, fall back to mp4 or default
+        let mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') 
+            ? 'audio/webm;codecs=opus' 
+            : (MediaRecorder.isTypeSupported('audio/webm') 
+                ? 'audio/webm' 
+                : 'audio/mp4');
         
-        mediaRecorder = new MediaRecorder(stream, { mimeType });
+        // Set low bitrate for voice (24kbps - good quality, small files)
+        const options = { 
+            mimeType,
+            audioBitsPerSecond: 24000  // ~50KB per minute, ~750KB for 90 seconds
+        };
+        
+        mediaRecorder = new MediaRecorder(stream, options);
         audioChunks = [];
         
         mediaRecorder.ondataavailable = (e) => {
@@ -189,6 +197,9 @@ async function processAudio() {
 }
 
 async function uploadAudio() {
+    const sizeMB = (audioBlob.size / (1024 * 1024)).toFixed(2);
+    console.log('Uploading audio:', { size: sizeMB + 'MB', type: audioBlob.type });
+    
     const formData = new FormData();
     const ext = audioBlob.type.includes('webm') ? 'webm' : 'm4a';
     formData.append('audio', audioBlob, `recording.${ext}`);
@@ -200,13 +211,16 @@ async function uploadAudio() {
 
     if (!resp.ok) {
         const errText = await resp.text();
-        throw new Error('Upload failed: ' + errText);
+        throw new Error(`Upload failed (${sizeMB}MB): ` + errText);
     }
 
     return resp.json();
 }
 
 async function transcribeAudio() {
+    const sizeMB = (audioBlob.size / (1024 * 1024)).toFixed(2);
+    console.log('Transcribing audio:', { size: sizeMB + 'MB' });
+    
     const formData = new FormData();
     formData.append('audio', audioBlob);
     
@@ -217,7 +231,7 @@ async function transcribeAudio() {
     
     if (!resp.ok) {
         const err = await resp.text();
-        throw new Error(err);
+        throw new Error(`Transcription failed (${sizeMB}MB): ` + err);
     }
     
     const data = await resp.json();
