@@ -192,7 +192,7 @@ We stayed for about two hours and got some work done. The wifi was fast enough f
 	}
 
 	req := OpenRouterRequest{
-		Model:     "z-ai/glm-5",
+		Model:     "google/gemini-3-flash-preview",
 		Messages:  messages,
 		Reasoning: &ReasoningConfig{Effort: "low"},
 	}
@@ -220,7 +220,7 @@ Text:
 	}
 
 	req := OpenRouterRequest{
-		Model:     "z-ai/glm-5",
+		Model:     "google/gemini-3-flash-preview",
 		Messages:  messages,
 		Reasoning: &ReasoningConfig{Effort: "low"},
 	}
