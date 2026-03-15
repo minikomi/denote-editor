@@ -27,6 +27,9 @@
         
         const children = Array.from(container.children);
         
+        // Check if this is a details/fold element - if so, only process its children
+        const isDetails = container.tagName === 'DETAILS';
+        
         for (const child of children) {
             // Recurse into details/fold elements
             if (child.tagName === 'DETAILS') {
@@ -35,9 +38,24 @@
             }
         }
         
-        // Group consecutive image elements (either wrappers or images)
-        // into grids regardless of whether they're in <p> tags
-        const allImageElements = container.querySelectorAll('.org-image-wrapper, p > img.org-image:only-child');
+        // Get all image wrappers and all unwrapped images from this container only
+        const wrappers = [];
+        const unwrappedImages = [];
+        
+        Array.from(container.children).forEach(child => {
+            // Skip summary elements inside details
+            if (child.tagName === 'SUMMARY') return;
+            
+            if (child.classList && child.classList.contains('org-image-wrapper')) {
+                wrappers.push(child);
+            } else if (child.tagName === 'IMG' && child.classList && child.classList.contains('org-image')) {
+                unwrappedImages.push(child);
+            }
+        });
+        
+        const allImageElements = [...wrappers, ...unwrappedImages];
+        
+        console.log('groupConsecutiveImages:', container.tagName, 'allImageElements:', allImageElements.length);
         
         let currentGroup = [];
         
@@ -62,9 +80,10 @@
             }
         });
         
-        // Also handle images within paragraphs (legacy behavior)
-        const paragraphs = container.querySelectorAll('p');
-        paragraphs.forEach(p => {
+        // Also handle images within paragraphs (legacy behavior) - only for root container
+        if (container.classList && container.classList.contains('zen-view-body')) {
+            const paragraphs = container.querySelectorAll('p');
+            paragraphs.forEach(p => {
             const images = Array.from(p.querySelectorAll('img.org-image'));
             
             // Skip if already in a wrapper or grid
@@ -79,7 +98,8 @@
                 p.innerHTML = '';
                 p.appendChild(grid);
             }
-        });
+            });
+        }
     }
     
     // Check if two elements are consecutive (no other content between)
@@ -91,6 +111,14 @@
         while (next) {
             if (next.nodeType === Node.ELEMENT_NODE) {
                 if (next === el2) return true;
+                
+                // Handle details/summary containers that only contain image wrappers
+                if (isContainerWithOnlyImage(next)) {
+                    // Continue to next sibling
+                    next = next.nextElementSibling;
+                    continue;
+                }
+                
                 // If there's any other element between, they're not consecutive
                 if (!isImageElement(next)) {
                     // Allow whitespace-only elements like <br> or other <p> wrappers
@@ -112,8 +140,22 @@
     }
     
     function isImageElement(el) {
-        return el.classList && (el.classList.contains('org-image-wrapper') || 
-               el.classList.contains('org-image'));
+        return (el.classList && el.classList.contains('org-image-wrapper')) ||
+               (el.tagName === 'IMG' && el.classList && el.classList.contains('org-image'));
+    }
+    
+    function isContainerWithOnlyImage(el) {
+        // Check if this is a details/summary container that only has an image wrapper
+        if (el.tagName === 'DETAILS') {
+            const content = el.querySelector(':scope > .org-image-wrapper');
+            // Also check if there's only the summary and image wrapper (no other content)
+            const summary = el.querySelector(':scope > summary');
+            const otherContent = Array.from(el.children).filter(child => 
+                child.tagName !== 'SUMMARY' && !child.classList.contains('org-image-wrapper')
+            );
+            return content && otherContent.length === 0;
+        }
+        return false;
     }
     
     function isEmptyElement(el) {

@@ -609,6 +609,7 @@ html, body {
     flex-wrap: wrap;
     gap: 8px;
     margin: 16px 0;
+    align-items: flex-start;
 }
 
 .zen-view-body .org-image-grid img.org-image {
@@ -647,6 +648,7 @@ html, body {
     cursor: pointer;
     transition: transform 0.15s, box-shadow 0.15s;
     margin: 0;
+    flex-shrink: 0;
 }
 
 .org-image-wrapper img.org-image:hover {
@@ -666,13 +668,16 @@ html, body {
 .org-image-grid .org-image-wrapper {
     width: calc(50% - 4px);
     flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    /* Override inline-block */
+    display: flex !important;
 }
 
 .org-image-grid .org-image-wrapper img.org-image {
     width: 100%;
     height: auto;
     object-fit: cover;
-    aspect-ratio: 4/3;
     margin: 0;
 }
 
