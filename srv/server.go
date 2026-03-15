@@ -2519,20 +2519,25 @@ func (s *Server) HandleSummarize(w http.ResponseWriter, r *http.Request) {
 
 // HandleSuggestTitleTags suggests title and tags for text
 func (s *Server) HandleSuggestTitleTags(w http.ResponseWriter, r *http.Request) {
+	slog.Info("suggest title/tags request received")
 	var req struct {
 		Text string `json:"text"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		slog.Error("failed to decode suggest title/tags request", "error", err)
 		http.Error(w, "Invalid request", 400)
 		return
 	}
 
 	if req.Text == "" {
+		slog.Warn("suggest title/tags request with empty text")
 		http.Error(w, "No text provided", 400)
 		return
 	}
 
+	slog.Info("suggesting title/tags", "length", len(req.Text))
 	title, tags, err := SuggestTitleAndTags(req.Text)
+	slog.Info("suggest title/tags completed", "title", title, "tags", tags, "error", err)
 	if err != nil {
 		slog.Error("suggest title/tags failed", "error", err)
 		// Return empty rather than error - it's not critical

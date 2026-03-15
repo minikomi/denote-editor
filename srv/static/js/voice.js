@@ -224,49 +224,86 @@ async function transcribeAudio() {
     const formData = new FormData();
     formData.append('audio', audioBlob);
     
-    const resp = await fetch('/api/transcribe', {
-        method: 'POST',
-        body: formData
-    });
+    // Add timeout for transcription
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 60000); // 60 second timeout
     
-    if (!resp.ok) {
-        const err = await resp.text();
-        throw new Error(`Transcription failed (${sizeMB}MB): ` + err);
+    try {
+        const resp = await fetch('/api/transcribe', {
+            method: 'POST',
+            body: formData,
+            signal: controller.signal
+        });
+        
+        clearTimeout(timeoutId);
+        
+        if (!resp.ok) {
+            const err = await resp.text();
+            throw new Error(`Transcription failed (${sizeMB}MB): ` + err);
+        }
+        
+        const data = await resp.json();
+        return data.transcript;
+    } catch (err) {
+        clearTimeout(timeoutId);
+        throw err;
     }
-    
-    const data = await resp.json();
-    return data.transcript;
 }
 
 async function summarizeText(text) {
-    const resp = await fetch('/api/summarize', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text })
-    });
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 60000); // 60 second timeout
     
-    if (!resp.ok) {
-        const err = await resp.text();
-        throw new Error(err);
+    try {
+        const resp = await fetch('/api/summarize', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text }),
+            signal: controller.signal
+        });
+        
+        clearTimeout(timeoutId);
+        
+        if (!resp.ok) {
+            const err = await resp.text();
+            throw new Error(err);
+        }
+        
+        const data = await resp.json();
+        return data.summary;
+    } catch (err) {
+        clearTimeout(timeoutId);
+        throw err;
     }
-    
-    const data = await resp.json();
-    return data.summary;
 }
 
 async function suggestTitleTags(text) {
-    const resp = await fetch('/api/suggest-title-tags', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text })
-    });
+    // Add timeout to avoid hanging
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 30000); // 30 second timeout
     
-    if (!resp.ok) {
+    try {
+        const resp = await fetch('/api/suggest-title-tags', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text }),
+            signal: controller.signal
+        });
+        
+        clearTimeout(timeoutId);
+        
+        if (!resp.ok) {
+            // Non-fatal, just return empty
+            return { title: '', tags: [] };
+        }
+        
+        return resp.json();
+    } catch (err) {
+        clearTimeout(timeoutId);
         // Non-fatal, just return empty
+        console.warn('suggestTitleTags failed:', err.message);
         return { title: '', tags: [] };
     }
-    
-    return resp.json();
 }
 
 async function resummarize() {
