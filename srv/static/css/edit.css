@@ -460,21 +460,21 @@ html, body {
     color: #6a9fb5;
 }
 
+/* Image preview hidden in editor - only shown in view mode */
 .editor-overlay .image-preview-container {
     display: none;
 }
 
-/* When .show-images is on overlay: show preview below link */
-.editor-overlay.show-images .image-preview-container {
-    display: block;
+/* Caption display below image preview */
+.editor-overlay .image-caption-display {
+    font-size: 13px;
+    color: #666;
     margin-top: 4px;
-}
-
-.editor-overlay.show-images .image-preview {
-    max-width: 300px;
-    max-height: 200px;
-    border-radius: 6px;
-    display: block;
+    font-style: italic;
+    padding: 4px 8px;
+    background: rgba(0, 0, 0, 0.03);
+    border-radius: 4px;
+    border-left: 3px solid #6366f1;
 }
 
 /* Table block in overlay - wrapper */

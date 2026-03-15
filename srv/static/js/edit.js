@@ -20,7 +20,6 @@
     let saveTimeout = null;
     let currentDateStr = dateDisplay.dataset.date;
     let allTags = DENOTE_CONFIG.allTags || [];
-    let showImages = false;
     let foldedHeaders = new Set(); // Track folded header texts
     
     // Undo/Redo stacks
@@ -485,11 +484,11 @@
                 classes.push('org-block', `org-block-${block.type}`, `org-block-${block.position}`);
             }
             
-            // Image line detection
-            const imageMatch = line.match(/\[\[file:(images\/[^\]]+\.(jpg|jpeg|png|gif|webp))\]\]/i);
+            // Image line detection - handles [[file:path]] and [[file:path][caption]]
+            const imageMatch = line.match(/\[\[file:(images\/[^\]]+\.(?:jpg|jpeg|png|gif|webp))\](?:\[([^\]]+)\])?\]/i);
             if (imageMatch) {
-                classes.push('image-line');
-                content = renderImageLine(line, imageMatch[1]);
+                classes.push('image-line', 'has-image');
+                content = renderImageLine(line, imageMatch[1], imageMatch[2] || '');
             } else {
                 // Apply inline formatting
                 content = renderInlineFormatting(content);
@@ -577,10 +576,13 @@
         return html;
     }
     
-    function renderImageLine(line, imagePath) {
+    function renderImageLine(line, imagePath, caption) {
         let html = escapeHtml(line);
         html = renderInlineFormatting(html);
-        html += `<div class="image-preview-container"><img class="image-preview" src="/${imagePath}" alt="Preview"></div>`;
+        html += `<div class="image-preview-container" data-image-path="/${imagePath}">
+            <img class="image-preview" src="/${imagePath}" alt="Preview" tabindex="0">
+            ${caption ? `<div class="image-caption-display">${escapeHtml(caption)}</div>` : ''}
+        </div>`;
         return html;
     }
     
@@ -1591,7 +1593,6 @@
             case 'redo': performRedo(); break;
             case 'more': overflowMenu.classList.toggle('open'); break;
             case 'cycle-fold': cycleFold(); break;
-            case 'toggle-images': toggleImages(); break;
             case 'table': insertTable(); break;
             case 'todo-cycle': cycleTodo(); break;
             case 'move-up': moveBlockUp(); break;
@@ -1617,7 +1618,6 @@
             case 'move-up': moveBlockUp(); break;
             case 'move-down': moveBlockDown(); break;
             case 'properties': openPropertiesModal(); break;
-            case 'toggle-images': toggleImages(); break;
             case 'versions': openVersionsModal(); break;
             case 'summarize': summarizeContent(); break;
         }
@@ -1718,16 +1718,6 @@
         }
         
         updateOverlay();
-        textarea.focus();
-    }
-    
-    function toggleImages() {
-        showImages = !showImages;
-        if (showImages) {
-            overlay.classList.add('show-images');
-        } else {
-            overlay.classList.remove('show-images');
-        }
         textarea.focus();
     }
     
@@ -2575,6 +2565,65 @@
             scheduleSave();
         }
         dateModal.classList.remove('open');
+    });
+    
+    // ==================== CAPTION MODAL ====================
+    
+    const captionModal = document.getElementById('caption-modal');
+    const captionInput = document.getElementById('caption-input');
+    let captionLineIndex = -1;
+    
+    function showCaptionModal(lineIndex) {
+        captionLineIndex = lineIndex;
+        const lines = textarea.value.split('\n');
+        const line = lines[lineIndex] || '';
+        
+        // Extract current caption from image link: [[file:path][caption]]
+        const imageMatch = line.match(/\[\[file:(images\/[^\]]+\.(?:jpg|jpeg|png|gif|webp))\](?:\[([^\]]+)\])?\]/i);
+        const currentCaption = imageMatch && imageMatch[2] ? imageMatch[2] : '';
+
+        
+        captionInput.value = currentCaption;
+        captionModal.classList.add('open');
+        captionInput.focus();
+    }
+    
+    document.getElementById('caption-modal-close').addEventListener('click', () => captionModal.classList.remove('open'));
+    document.getElementById('caption-modal-cancel').addEventListener('click', () => captionModal.classList.remove('open'));
+    
+    document.getElementById('caption-modal-save').addEventListener('click', () => {
+        if (captionLineIndex >= 0) {
+            const lines = textarea.value.split('\n');
+            const line = lines[captionLineIndex] || '';
+            const caption = captionInput.value.trim();
+            
+            // Update the image link with the new caption
+            const newLine = line.replace(/\[\[file:(images\/[^\]]+\.(?:jpg|jpeg|png|gif|webp))\](?:\[[^\]]+\])?\]/i, (match, path) => {
+                return caption ? `[[file:${path}][${caption}]]` : `[[file:${path}]]`;
+            });
+            
+            lines[captionLineIndex] = newLine;
+            textarea.value = lines.join('\n');
+            updateOverlay();
+            scheduleSave();
+        }
+        captionModal.classList.remove('open');
+    });
+    
+    document.getElementById('caption-modal-remove').addEventListener('click', () => {
+        if (captionLineIndex >= 0) {
+            const lines = textarea.value.split('\n');
+            const line = lines[captionLineIndex] || '';
+            
+            // Remove the caption by replacing [[file:path][caption]] with [[file:path]]
+            const newLine = line.replace(/(\[\[file:(images\/[^\]]+\.(?:jpg|jpeg|png|gif|webp))\])\[[^\]]+\]/i, '$1');
+            
+            lines[captionLineIndex] = newLine;
+            textarea.value = lines.join('\n');
+            updateOverlay();
+            scheduleSave();
+        }
+        captionModal.classList.remove('open');
     });
     
     // ==================== PROPERTIES MODAL ====================
@@ -3827,15 +3876,26 @@
                     e.preventDefault();
                 }
                 
-                // Start long-press timer for TODO headings
+                // Start long-press timer for TODO headings or image links
                 const lines = textarea.value.split('\n');
                 const lineText = lines[lineIndex] || '';
-                if (/^\*+\s+(TODO|DOING|WAITING|NEXT|STARTED)\s/.test(lineText)) {
+                const isTodo = /^\*+\s+(TODO|DOING|WAITING|NEXT|STARTED)\s/.test(lineText);
+                const isImage = /\[\[file:(images\/[^\]]+\.(?:jpg|jpeg|png|gif|webp))\](?:\[[^\]]+\])?\]/i.test(lineText);
+                
+                if (isTodo) {
                     longPressLineIndex = lineIndex;
                     longPressTimer = setTimeout(() => {
                         if (longPressLineIndex === lineIndex) {
                             e.preventDefault();
                             showDeadlineMenu(lineIndex);
+                        }
+                    }, 500);
+                } else if (isImage) {
+                    longPressLineIndex = lineIndex;
+                    longPressTimer = setTimeout(() => {
+                        if (longPressLineIndex === lineIndex) {
+                            e.preventDefault();
+                            showCaptionModal(lineIndex);
                         }
                     }, 500);
                 }

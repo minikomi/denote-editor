@@ -91,7 +91,7 @@
             <button type="button" data-action="redo" title="Redo">↪ Redo</button>
             <button type="button" data-action="table" title="Insert Table">⊞ Table</button>
             <button type="button" data-action="properties" title="Properties">⚙ Properties</button>
-            <button type="button" data-action="toggle-images" id="toggle-images-btn" title="Toggle image previews">🖼 Images</button>
+
             <button type="button" data-action="versions" title="Version History">🕒 History</button>
             <button type="button" data-action="summarize" title="Summarize with AI">✨ Summarize</button>
         </div>
@@ -100,6 +100,27 @@
 
 <!-- Hidden file input for image upload (needed for mobile) -->
 <input type="file" id="image-file-input" accept="image/*" multiple style="display: none;">
+
+<!-- Caption Modal -->
+<div id="caption-modal" class="modal-overlay">
+    <div class="modal-content">
+        <div class="modal-header">
+            <span class="modal-title">Image Caption</span>
+            <button type="button" class="modal-close" id="caption-modal-close">✕</button>
+        </div>
+        <div class="modal-body">
+            <label class="modal-label">
+                Caption
+                <input type="text" id="caption-input" class="modal-input" placeholder="Enter image caption...">
+            </label>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="modal-btn modal-btn-secondary" id="caption-modal-remove">Remove Caption</button>
+            <button type="button" class="modal-btn modal-btn-secondary" id="caption-modal-cancel">Cancel</button>
+            <button type="button" class="modal-btn modal-btn-primary" id="caption-modal-save">Save</button>
+        </div>
+    </div>
+</div>
 
 <!-- Date Modal -->
 <div id="date-modal" class="modal-overlay">
