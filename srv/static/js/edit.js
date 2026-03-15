@@ -2581,9 +2581,16 @@
         // Extract current caption from image link: [[file:path][caption]]
         const imageMatch = line.match(/\[\[file:(images\/[^\]]+\.(?:jpg|jpeg|png|gif|webp))\](?:\[([^\]]+)\])?\]/i);
         const currentCaption = imageMatch && imageMatch[2] ? imageMatch[2] : '';
-
+        const imagePath = imageMatch ? imageMatch[1] : '';
         
         captionInput.value = currentCaption;
+        
+        // Set image preview
+        const captionImage = document.getElementById('caption-image');
+        if (captionImage && imagePath) {
+            captionImage.src = '/' + imagePath;
+        }
+        
         captionModal.classList.add('open');
         captionInput.focus();
     }
@@ -3860,7 +3867,7 @@
             
             // Find the line at this y position
             let foundLine = null;
-            overlay.querySelectorAll('.line.header, .line.list').forEach(line => {
+            overlay.querySelectorAll('.line.header, .line.list, .line.image-line').forEach(line => {
                 const lineRect = line.getBoundingClientRect();
                 if (touchY >= lineRect.top && touchY <= lineRect.bottom) {
                     foundLine = line;

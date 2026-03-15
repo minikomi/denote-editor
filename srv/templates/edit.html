@@ -103,12 +103,15 @@
 
 <!-- Caption Modal -->
 <div id="caption-modal" class="modal-overlay">
-    <div class="modal-content">
+    <div class="modal-content modal-content-wide">
         <div class="modal-header">
             <span class="modal-title">Image Caption</span>
             <button type="button" class="modal-close" id="caption-modal-close">✕</button>
         </div>
         <div class="modal-body">
+            <div id="caption-image-preview" class="caption-image-preview">
+                <img id="caption-image" src="" alt="Image preview">
+            </div>
             <label class="modal-label">
                 Caption
                 <input type="text" id="caption-input" class="modal-input" placeholder="Enter image caption...">
