@@ -38,8 +38,8 @@ A mobile-friendly web interface for viewing and editing [Denote](https://protesi
 ### Build
 
 ```bash
-git clone https://github.com/YOURUSER/denote-web.git
-cd denote-web
+git clone https://github.com/minikomi/denote-editor.git
+cd denote-editor
 make build
 ```
 
