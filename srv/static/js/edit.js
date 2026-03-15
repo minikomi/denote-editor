@@ -484,11 +484,20 @@
                 classes.push('org-block', `org-block-${block.type}`, `org-block-${block.position}`);
             }
             
-            // Image line detection - handles [[file:path]] and [[file:path][caption]]
-            const imageMatch = line.match(/\[\[file:(images\/[^\]]+\.(?:jpg|jpeg|png|gif|webp))\](?:\[([^\]]+)\])?\]/i);
+            // Image line detection - handles [[file:path]] and reads #+CAPTION: from line before
+            const imageMatch = line.match(/\[\[file:(images\/[^\]]+\.(?:jpg|jpeg|png|gif|webp))\](?:\[[^\]]+\])?\]/i);
             if (imageMatch) {
                 classes.push('image-line', 'has-image');
-                content = renderImageLine(line, imageMatch[1], imageMatch[2] || '');
+                // Look for #+CAPTION: on the line before
+                let caption = '';
+                if (i > 0) {
+                    const prevLine = lines[i - 1] || '';
+                    const captionMatch = prevLine.match(/^\s*#\+CAPTION:\s*(.*)$/i);
+                    if (captionMatch) {
+                        caption = captionMatch[1].trim();
+                    }
+                }
+                content = renderImageLine(line, imageMatch[1], caption);
             } else {
                 // Apply inline formatting
                 content = renderInlineFormatting(content);
@@ -2578,9 +2587,20 @@
         const lines = textarea.value.split('\n');
         const line = lines[lineIndex] || '';
         
-        // Extract current caption from image link: [[file:path][caption]]
-        const imageMatch = line.match(/\[\[file:(images\/[^\]]+\.(?:jpg|jpeg|png|gif|webp))\](?:\[([^\]]+)\])?\]/i);
-        const currentCaption = imageMatch && imageMatch[2] ? imageMatch[2] : '';
+        // Extract current caption from #+CAPTION: line before the image
+        let currentCaption = '';
+        
+        // Check line before
+        if (lineIndex > 0) {
+            const prevLine = lines[lineIndex - 1] || '';
+            const captionMatch = prevLine.match(/^\s*#\+CAPTION:\s*(.*)$/i);
+            if (captionMatch) {
+                currentCaption = captionMatch[1].trim();
+            }
+        }
+        
+        // Extract image path for preview
+        const imageMatch = line.match(/\[\[file:(images\/[^\]]+\.(?:jpg|jpeg|png|gif|webp))\]/i);
         const imagePath = imageMatch ? imageMatch[1] : '';
         
         captionInput.value = currentCaption;
@@ -2601,15 +2621,30 @@
     document.getElementById('caption-modal-save').addEventListener('click', () => {
         if (captionLineIndex >= 0) {
             const lines = textarea.value.split('\n');
-            const line = lines[captionLineIndex] || '';
             const caption = captionInput.value.trim();
             
-            // Update the image link with the new caption
-            const newLine = line.replace(/\[\[file:(images\/[^\]]+\.(?:jpg|jpeg|png|gif|webp))\](?:\[[^\]]+\])?\]/i, (match, path) => {
-                return caption ? `[[file:${path}][${caption}]]` : `[[file:${path}]]`;
-            });
+            // Check if there's already a #+CAPTION: line before the image
+            if (captionLineIndex > 0) {
+                const prevLine = lines[captionLineIndex - 1] || '';
+                const captionMatch = prevLine.match(/^\s*#\+CAPTION:/i);
+                
+                if (captionMatch) {
+                    // Update existing #+CAPTION: line
+                    if (caption) {
+                        lines[captionLineIndex - 1] = `#+CAPTION: ${caption}`;
+                    } else {
+                        // Remove empty caption line
+                        lines.splice(captionLineIndex - 1, 1);
+                    }
+                } else if (caption) {
+                    // Add new #+CAPTION: line before the image
+                    lines.splice(captionLineIndex, 0, `#+CAPTION: ${caption}`);
+                }
+            } else if (caption) {
+                // Add new #+CAPTION: line at the beginning
+                lines.splice(0, 0, `#+CAPTION: ${caption}`);
+            }
             
-            lines[captionLineIndex] = newLine;
             textarea.value = lines.join('\n');
             updateOverlay();
             scheduleSave();
@@ -2620,12 +2655,16 @@
     document.getElementById('caption-modal-remove').addEventListener('click', () => {
         if (captionLineIndex >= 0) {
             const lines = textarea.value.split('\n');
-            const line = lines[captionLineIndex] || '';
             
-            // Remove the caption by replacing [[file:path][caption]] with [[file:path]]
-            const newLine = line.replace(/(\[\[file:(images\/[^\]]+\.(?:jpg|jpeg|png|gif|webp))\])\[[^\]]+\]/i, '$1');
+            // Remove #+CAPTION: line if it exists before the image
+            if (captionLineIndex > 0) {
+                const prevLine = lines[captionLineIndex - 1] || '';
+                const captionMatch = prevLine.match(/^\s*#\+CAPTION:/i);
+                if (captionMatch) {
+                    lines.splice(captionLineIndex - 1, 1);
+                }
+            }
             
-            lines[captionLineIndex] = newLine;
             textarea.value = lines.join('\n');
             updateOverlay();
             scheduleSave();
