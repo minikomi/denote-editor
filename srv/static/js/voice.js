@@ -359,8 +359,8 @@ async function saveNote() {
         
         const resp = await fetch('/new', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: new URLSearchParams({
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
                 title: title,
                 tags: selectedTags.join(','),
                 body: body

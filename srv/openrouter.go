@@ -61,6 +61,7 @@ type OpenRouterRequest struct {
 	Model     string              `json:"model"`
 	Messages  []OpenRouterMessage `json:"messages"`
 	Reasoning *ReasoningConfig    `json:"reasoning,omitempty"`
+	MaxTokens int                 `json:"max_tokens,omitempty"`
 }
 
 // ReasoningConfig controls extended thinking
@@ -162,27 +163,17 @@ func Summarize(text string) (string, error) {
 		return "", fmt.Errorf("OPENROUTER_API_KEY not set")
 	}
 
-	systemPrompt := `You are a note-taking assistant. Clean up and structure the input text into org-mode format.
+	systemPrompt := `You are a note-taking assistant. Clean up voice transcription into concise org-mode notes.
 
 Style guidelines:
-- Use lowercase for headings (e.g., "* description" not "* Description")
-- Use simple unordered lists with hyphens for bullet points
-- Keep prose casual and conversational, like personal notes
-- Preserve the original meaning and tone
+- Use lowercase headings (e.g., "* description")
+- Use hyphens for bullet points
+- Keep it brief - 2-4 sentences max, 3-6 bullets max
 - Remove filler words (um, uh, like) and fix grammar
-- Use short, direct sentences
-- Don't add commentary or meta-text, just output the cleaned content
-- Don't wrap in code blocks, output raw org-mode text
+- Don't add commentary or meta-text
+- Output raw org-mode text, no code blocks`
 
-Example output style:
-* description
-- went to the coffee shop near the station
-- they had a really good flat white
-- the atmosphere was relaxed, good for working
-
-We stayed for about two hours and got some work done. The wifi was fast enough for video calls.`
-
-	userPrompt := `Clean up this text into org-mode format:
+	userPrompt := `Summarize briefly in org-mode:
 
 ` + text
 
@@ -195,6 +186,7 @@ We stayed for about two hours and got some work done. The wifi was fast enough f
 		Model:     "google/gemini-3-flash-preview",
 		Messages:  messages,
 		Reasoning: &ReasoningConfig{Effort: "none"},
+		MaxTokens: 150,
 	}
 
 	return callOpenRouter(apiKey, req)
@@ -223,6 +215,7 @@ Text:
 		Model:     "google/gemini-3-flash-preview",
 		Messages:  messages,
 		Reasoning: &ReasoningConfig{Effort: "none"},
+		MaxTokens: 100,
 	}
 
 	resp, err := callOpenRouter(apiKey, req)
