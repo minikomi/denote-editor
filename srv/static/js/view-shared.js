@@ -55,8 +55,6 @@
         
         const allImageElements = [...wrappers, ...unwrappedImages];
         
-        console.log('groupConsecutiveImages:', container.tagName, 'allImageElements:', allImageElements.length);
-        
         let currentGroup = [];
         
         allImageElements.forEach((el, idx) => {
