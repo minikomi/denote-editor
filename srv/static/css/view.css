@@ -612,7 +612,13 @@ html, body {
     align-items: flex-start;
 }
 
-.zen-view-body .org-image-grid img.org-image {
+/* Make captioned wrappers stretch to full height */
+.org-image-grid .org-image-wrapper {
+    align-self: stretch;
+}
+
+/* Only style unwrapped images directly in grids (not in wrappers) */
+.zen-view-body .org-image-grid > img.org-image {
     margin: 0;
     width: calc(50% - 4px);
     height: auto;
@@ -676,8 +682,9 @@ html, body {
 
 .org-image-grid .org-image-wrapper img.org-image {
     width: 100%;
-    height: auto;
-    object-fit: cover;
+    height: auto !important;
+    max-height: none !important;
+    object-fit: contain;
     margin: 0;
 }
 
@@ -1174,8 +1181,8 @@ html.modal-open body {
     /* Fix grid images on mobile */
     .org-image-grid .org-image-wrapper,
     .org-image-grid img.org-image {
-        max-width: calc(50% - 3px);
-        width: calc(50% - 3px);
+        max-width: calc(50% - 3px) !important;
+        width: calc(50% - 3px) !important;
     }
     
     .org-image-grid .org-image-caption {
