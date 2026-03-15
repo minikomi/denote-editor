@@ -466,17 +466,6 @@ html, body {
 }
 
 /* Caption display below image preview */
-.editor-overlay .image-caption-display {
-    font-size: 13px;
-    color: #666;
-    margin-top: 4px;
-    font-style: italic;
-    padding: 4px 8px;
-    background: rgba(0, 0, 0, 0.03);
-    border-radius: 4px;
-    border-left: 3px solid #6366f1;
-}
-
 /* Table block in overlay - wrapper */
 .editor-overlay .table-block {
     position: relative;

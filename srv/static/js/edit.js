@@ -484,20 +484,11 @@
                 classes.push('org-block', `org-block-${block.type}`, `org-block-${block.position}`);
             }
             
-            // Image line detection - handles [[file:path]] and reads #+CAPTION: from line before
-            const imageMatch = line.match(/\[\[file:(images\/[^\]]+\.(?:jpg|jpeg|png|gif|webp))\](?:\[[^\]]+\])?\]/i);
+            // Image line detection - handles [[file:path]]
+            const imageMatch = line.match(/\[\[file:(images\/[^\]]+\.(?:jpg|jpeg|png|gif|webp))\]/i);
             if (imageMatch) {
                 classes.push('image-line', 'has-image');
-                // Look for #+CAPTION: on the line before
-                let caption = '';
-                if (i > 0) {
-                    const prevLine = lines[i - 1] || '';
-                    const captionMatch = prevLine.match(/^\s*#\+CAPTION:\s*(.*)$/i);
-                    if (captionMatch) {
-                        caption = captionMatch[1].trim();
-                    }
-                }
-                content = renderImageLine(line, imageMatch[1], caption);
+                content = renderImageLine(line, imageMatch[1]);
             } else {
                 // Apply inline formatting
                 content = renderInlineFormatting(content);
@@ -585,12 +576,11 @@
         return html;
     }
     
-    function renderImageLine(line, imagePath, caption) {
+    function renderImageLine(line, imagePath) {
         let html = escapeHtml(line);
         html = renderInlineFormatting(html);
         html += `<div class="image-preview-container" data-image-path="/${imagePath}">
             <img class="image-preview" src="/${imagePath}" alt="Preview" tabindex="0">
-            ${caption ? `<div class="image-caption-display">${escapeHtml(caption)}</div>` : ''}
         </div>`;
         return html;
     }
@@ -3926,7 +3916,7 @@
                 const lines = textarea.value.split('\n');
                 const lineText = lines[lineIndex] || '';
                 const isTodo = /^\*+\s+(TODO|DOING|WAITING|NEXT|STARTED)\s/.test(lineText);
-                const isImage = /\[\[file:(images\/[^\]]+\.(?:jpg|jpeg|png|gif|webp))\](?:\[[^\]]+\])?\]/i.test(lineText);
+                const isImage = /\[\[file:(images\/[^\]]+\.(?:jpg|jpeg|png|gif|webp))\]/i.test(lineText);
                 
                 if (isTodo) {
                     longPressLineIndex = lineIndex;
