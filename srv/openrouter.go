@@ -194,7 +194,6 @@ We stayed for about two hours and got some work done. The wifi was fast enough f
 	req := OpenRouterRequest{
 		Model:     "google/gemini-3-flash-preview",
 		Messages:  messages,
-		Reasoning: &ReasoningConfig{Effort: "low"},
 	}
 
 	return callOpenRouter(apiKey, req)
@@ -222,7 +221,6 @@ Text:
 	req := OpenRouterRequest{
 		Model:     "google/gemini-3-flash-preview",
 		Messages:  messages,
-		Reasoning: &ReasoningConfig{Effort: "low"},
 	}
 
 	resp, err := callOpenRouter(apiKey, req)
