@@ -2318,8 +2318,8 @@ func (s *Server) HandleKagiSummarize(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Call Kagi Summarizer API with takeaway (bullet points) format
-	apiURL := "https://kagi.com/api/v0/summarize?url=" + url.QueryEscape(targetURL) + "&summary_type=takeaway"
+	// Call Kagi Summarizer API with summary format (lighter/faster than takeaway)
+	apiURL := "https://kagi.com/api/v0/summarize?url=" + url.QueryEscape(targetURL) + "&summary_type=summary"
 	req, err := http.NewRequest("GET", apiURL, nil)
 	if err != nil {
 		http.Error(w, "failed to create request", http.StatusInternalServerError)
@@ -2327,7 +2327,7 @@ func (s *Server) HandleKagiSummarize(w http.ResponseWriter, r *http.Request) {
 	}
 	req.Header.Set("Authorization", "Bot "+s.KagiAPIKey)
 
-	client := &http.Client{Timeout: 60 * time.Second}
+	client := &http.Client{Timeout: 30 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
 		http.Error(w, "failed to call Kagi API: "+err.Error(), http.StatusBadGateway)
@@ -2556,6 +2556,37 @@ func (s *Server) HandleSuggestTitleTags(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
+// HandleSuggestTags suggests 1-3 tags for text (lightweight, no title)
+func (s *Server) HandleSuggestTags(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Text string `json:"text"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request", 400)
+		return
+	}
+
+	if req.Text == "" {
+		http.Error(w, "No text provided", 400)
+		return
+	}
+
+	tags, err := SuggestTagsOnly(req.Text)
+	if err != nil {
+		// Return empty rather than error - it's not critical
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]any{
+			"tags": []string{},
+		})
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]any{
+		"tags": tags,
+	})
+}
+
 // HandleKagiFastGPT calls Kagi FastGPT API for web research
 func (s *Server) HandleKagiFastGPT(w http.ResponseWriter, r *http.Request) {
 	if s.KagiAPIKey == "" {
@@ -2733,6 +2764,7 @@ func (s *Server) Serve(addr string, publishedDir string) error {
 	mux.HandleFunc("POST /api/transcribe", s.HandleTranscribe)
 	mux.HandleFunc("POST /api/summarize", s.HandleSummarize)
 	mux.HandleFunc("POST /api/suggest-title-tags", s.HandleSuggestTitleTags)
+	mux.HandleFunc("POST /api/suggest-tags", s.HandleSuggestTags)
 	mux.HandleFunc("GET /research", s.HandleResearchPage)
 
 	mux.HandleFunc("POST /api/kagi-fastgpt", s.HandleKagiFastGPT)

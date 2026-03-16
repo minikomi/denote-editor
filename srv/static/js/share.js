@@ -10,6 +10,7 @@
     const bookmarkPreview = document.getElementById('bookmark-preview');
     const bookmarkTitleInput = document.getElementById('bookmark-title');
     const bookmarkSummaryTextarea = document.getElementById('bookmark-summary');
+    const bookmarkTagsInput = document.getElementById('bookmark-tags');
 
     // Tab elements
     const tabBtns = document.querySelectorAll('.tab-btn');
@@ -58,6 +59,7 @@
             bookmarkTitleInput.value = placeName || 'Location';
             bookmarkSummaryTextarea.value = '';
             bookmarkSummaryTextarea.placeholder = 'Add notes about this location...';
+            bookmarkTagsInput.value = 'location';
         } else {
             // Auto-run summarize after a brief delay for other URLs
             setTimeout(() => summarizeUrl(), 100);
@@ -151,6 +153,26 @@
             
             // Format key points nicely
             bookmarkSummaryTextarea.value = formatKeyPoints(data.summary);
+
+            // Suggest tags based on summary (non-blocking, ignore errors)
+            if (data.summary) {
+                try {
+                    const tagsResp = await fetch('/api/suggest-tags', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ text: data.summary })
+                    });
+                    if (tagsResp.ok) {
+                        const tagsData = await tagsResp.json();
+                        if (tagsData.tags && tagsData.tags.length > 0) {
+                            bookmarkTagsInput.value = tagsData.tags.join(', ');
+                        }
+                    }
+                } catch (tagsErr) {
+                    // Ignore tag errors, not critical
+                }
+            }
+
             bookmarkTitleInput.focus();
         } catch (err) {
             alert('Failed to summarize: ' + err.message);
@@ -229,8 +251,11 @@
             body += `\n${heading}\n\n${summary}`;
         }
 
-        // Use 'location' tag for maps links, 'bookmark' for others
-        const tags = isLocation ? 'location' : 'bookmark';
+        // Use tags from input if available, otherwise use default
+        let tags = bookmarkTagsInput.value.trim();
+        if (!tags) {
+            tags = isLocation ? 'location' : 'bookmark';
+        }
 
         const resp = await fetch('/quick-capture', {
             method: 'POST',

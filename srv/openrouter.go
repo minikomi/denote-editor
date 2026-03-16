@@ -297,3 +297,51 @@ func callOpenRouter(apiKey string, req OpenRouterRequest) (string, error) {
 	return orResp.Choices[0].Message.Content, nil
 }
 
+
+// SuggestTagsOnly suggests 1-3 tags for the content (lightweight for bookmark flow)
+func SuggestTagsOnly(text string) (tags []string, err error) {
+	apiKey := loadOpenRouterAPIKey()
+	if apiKey == "" {
+		return nil, fmt.Errorf("OPENROUTER_API_KEY not set")
+	}
+
+	prompt := `Suggest 1-3 relevant lowercase tags (hyphenated if multi-word).
+JSON only: {"tags":["tag1","tag2"]}
+
+` + text
+
+	messages := []OpenRouterMessage{
+		{Role: "user", Content: prompt},
+	}
+
+	req := OpenRouterRequest{
+		Model:     "google/gemini-3-flash-preview",
+		Messages:  messages,
+		Reasoning: &ReasoningConfig{Effort: "none"},
+		MaxTokens: 50,
+	}
+
+	resp, err := callOpenRouter(apiKey, req)
+	if err != nil {
+		return nil, err
+	}
+
+	// Parse JSON response
+	var result struct {
+		Tags []string `json:"tags"`
+	}
+	
+	// Try to extract JSON from response
+	jsonStr := resp
+	if idx := strings.Index(resp, "{"); idx >= 0 {
+		if endIdx := strings.LastIndex(resp, "}"); endIdx > idx {
+			jsonStr = resp[idx : endIdx+1]
+		}
+	}
+	
+	if err := json.Unmarshal([]byte(jsonStr), &result); err != nil {
+		return nil, fmt.Errorf("failed to parse response: %w", err)
+	}
+
+	return result.Tags, nil
+}
