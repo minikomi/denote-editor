@@ -1,7 +1,7 @@
 // Quick Todo Entry Page
 
 const STATE = {
-    mode: 'text', // 'text' or 'voice'
+    mode: 'voice', // 'text' or 'voice' (default to voice)
     isRecording: false,
     mediaRecorder: null,
     audioChunks: [],
@@ -31,6 +31,11 @@ const addBtn = document.getElementById('add-btn');
 const loading = document.getElementById('loading');
 const loadingText = document.getElementById('loading-text');
 
+// Initialize with voice mode active
+document.addEventListener('DOMContentLoaded', () => {
+    setMode('voice');
+});
+
 // Mode Toggle
 textModeBtn.addEventListener('click', () => setMode('text'));
 voiceModeBtn.addEventListener('click', () => setMode('voice'));
@@ -44,8 +49,9 @@ function setMode(mode) {
     updateButtonStates();
 }
 
-// Recording Controls
-recordBtn.addEventListener('click', async () => {
+// Recording Controls - using pointerdown for better response
+recordBtn.addEventListener('pointerdown', async (e) => {
+    e.preventDefault();
     if (STATE.isRecording) {
         stopRecording();
     } else {
@@ -53,23 +59,26 @@ recordBtn.addEventListener('click', async () => {
     }
 });
 
-rerecordBtn.addEventListener('click', () => {
-    resetRecording();
-});
-
 async function startRecording() {
+    if (STATE.isRecording) return;
+    
     try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         STATE.mediaRecorder = new MediaRecorder(stream);
         STATE.audioChunks = [];
 
         STATE.mediaRecorder.ondataavailable = (e) => {
-            STATE.audioChunks.push(e.data);
+            if (e.data && e.data.size > 0) {
+                STATE.audioChunks.push(e.data);
+            }
         };
 
         STATE.mediaRecorder.onstop = async () => {
             const audioBlob = new Blob(STATE.audioChunks, { type: 'audio/webm' });
             await handleRecordingComplete(audioBlob);
+            
+            // Stop all audio tracks
+            stream.getTracks().forEach(track => track.stop());
         };
 
         STATE.mediaRecorder.start();
@@ -81,13 +90,6 @@ async function startRecording() {
         STATE.startTime = Date.now();
         STATE.timerInterval = setInterval(updateTimer, 100);
         
-        // Stop stream tracks
-        stream.getTracks().forEach(track => {
-            STATE.mediaRecorder.onstop = () => {
-                track.stop();
-            };
-        });
-        
     } catch (err) {
         console.error('Microphone access denied:', err);
         alert('Microphone access is required for voice input.');
@@ -95,12 +97,18 @@ async function startRecording() {
 }
 
 function stopRecording() {
-    if (STATE.mediaRecorder && STATE.isRecording) {
+    if (!STATE.isRecording || !STATE.mediaRecorder) return;
+    
+    STATE.isRecording = false;
+    recordBtn.classList.remove('recording');
+    recordBtn.querySelector('.record-text').textContent = 'Tap to Record';
+    clearInterval(STATE.timerInterval);
+    
+    // Stop recorder
+    try {
         STATE.mediaRecorder.stop();
-        STATE.isRecording = false;
-        recordBtn.classList.remove('recording');
-        recordBtn.querySelector('.record-text').textContent = 'Tap to Record';
-        clearInterval(STATE.timerInterval);
+    } catch (e) {
+        console.error('Error stopping recorder:', e);
     }
 }
 
@@ -145,6 +153,10 @@ async function handleRecordingComplete(audioBlob) {
         hideLoading();
     }
 }
+
+rerecordBtn.addEventListener('click', () => {
+    resetRecording();
+});
 
 function resetRecording() {
     STATE.transcript = '';
@@ -201,7 +213,7 @@ addBtn.addEventListener('click', async () => {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                appendContent: orgContent
+                content: orgContent
             })
         });
         
