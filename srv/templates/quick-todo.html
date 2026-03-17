@@ -1,0 +1,75 @@
+{{define "title"}}Quick Todo{{end}}
+
+{{define "head"}}
+<link rel="stylesheet" href="/static/css/quick-todo.css">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+{{end}}
+
+{{define "body"}}
+<div class="quick-todo-page">
+    <header class="quick-todo-header">
+        <a href="/" class="back-btn">←</a>
+        <h1 class="header-title">Quick Todo</h1>
+        <div></div>
+    </header>
+    
+    <div class="quick-todo-content">
+        <!-- Input Section -->
+        <div class="input-section">
+            <div class="input-mode-toggle">
+                <button id="text-mode-btn" class="mode-btn active" data-mode="text">📝 Text</button>
+                <button id="voice-mode-btn" class="mode-btn" data-mode="voice">🎤 Voice</button>
+            </div>
+            
+            <!-- Text Input -->
+            <div id="text-input-container" class="input-container">
+                <textarea id="todo-text" class="todo-textarea" placeholder="Enter your todo... e.g., 'Buy groceries tomorrow at 5pm' or 'Call Sarah on Friday'"></textarea>
+            </div>
+            
+            <!-- Voice Input -->
+            <div id="voice-input-container" class="input-container hidden">
+                <div id="record-section" class="record-section">
+                    <button id="record-btn" class="record-btn">
+                        <span class="record-icon">●</span>
+                        <span class="record-text">Tap to Record</span>
+                    </button>
+                    <div id="timer" class="timer">00:00</div>
+                </div>
+                
+                <div id="playback-section" class="playback-section hidden">
+                    <audio id="audio-playback" controls class="audio-player"></audio>
+                    <button id="rerecord-btn" class="secondary-btn">Record Again</button>
+                </div>
+                
+                <div id="transcript-display" class="transcript-display hidden">
+                    <label>Transcript:</label>
+                    <div id="transcript-text"></div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Preview Section -->
+        <div id="preview-section" class="preview-section hidden">
+            <h3>Preview</h3>
+            <div id="preview-content" class="preview-content"></div>
+        </div>
+        
+        <!-- Action Buttons -->
+        <div class="actions">
+            <button id="process-btn" class="process-btn" disabled>✨ Process with AI</button>
+            <button id="add-btn" class="add-btn" disabled>+ Add to Todo List</button>
+        </div>
+        
+        <!-- Loading -->
+        <div id="loading" class="loading hidden">
+            <div class="spinner"></div>
+            <div id="loading-text">Processing...</div>
+        </div>
+    </div>
+</div>
+
+<script>
+const TODO_NOTE_ID = "20260224T182823";
+</script>
+<script src="/static/js/quick-todo.js"></script>
+{{end}}

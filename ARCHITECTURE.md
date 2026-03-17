@@ -11,15 +11,17 @@ This document details all features, architectural decisions, and implementation 
 5. [Org-Mode Parser](#org-mode-parser)
 6. [Build Note (Web Research)](#build-note-web-research)
 7. [Voice Notes](#voice-notes)
-8. [Editor Features](#editor-features)
-9. [View Mode Features](#view-mode-features)
-10. [TODO Tracking](#todo-tracking)
-11. [API Endpoints](#api-endpoints)
-12. [File Conventions](#file-conventions)
-13. [PWA Features](#pwa-features)
-14. [Versioning & Backup](#versioning--backup)
-15. [Configuration](#configuration)
-16. [Running the Server](#running-the-server)
+8. [Quick Todo](#quick-todo)
+9. [Editor Features](#editor-features)
+10. [View Mode Features](#view-mode-features)
+11. [TODO Tracking](#todo-tracking)
+12. [API Endpoints](#api-endpoints)
+13. [File Conventions](#file-conventions)
+14. [PWA Features](#pwa-features)
+15. [Versioning & Backup](#versioning--backup)
+16. [Configuration](#configuration)
+17. [Running the Server](#running-the-server)
+
 
 ---
 
@@ -384,6 +386,52 @@ The `/voice` page allows recording voice memos that are automatically transcribe
 
 The **Summarize** button in the editor overflow menu uses the same API to clean up/summarize existing note content.
 
+## Quick Todo
+
+### Overview
+
+The `/quick-todo` page provides a fast way to add TODO items to a general todo list with automatic date/time parsing using AI.
+
+### Flow
+
+1. **Input** - User enters todo text or records voice memo
+2. **Process** - Text is sent to AI for processing
+3. **Preview** - User sees the formatted org-mode output with schedule/deadline
+4. **Add** - Content is appended to the general todo note (ID: 20260224T182823)
+
+### Technical Details
+
+**Input Modes:**
+- **Text mode** - User types or pastes todo text
+- **Voice mode** - Records audio, transcribes using `openai/gpt-audio-mini`, then processes text
+
+**AI Processing:**
+- Uses OpenRouter API with `google/gemini-3-flash-preview` model for fast, accurate date parsing
+- Explicit prompt ensures proper org-mode formatting:
+  - `** TODO <task>` - Todo heading
+  - `SCHEDULED: <YYYY-MM-DD Day HH:MM>` - For appointments/meetings
+  - `DEADLINE: <YYYY-MM-DD Day>` - For due dates
+- Converts relative time references (tomorrow, next Friday, in 3 days, etc.) to proper org-mode dates
+- Includes current date/time in prompt for reference
+
+**Files:**
+- `srv/templates/quick-todo.html` - Page template
+- `srv/static/css/quick-todo.css` - Mobile-first styles
+- `srv/static/js/quick-todo.js` - Client-side logic
+- `srv/server.go` - `HandleQuickTodoPage`, `HandleProcessTodo`, `HandleAppendNote`
+- `srv/openrouter.go` - `ProcessTodoText` function
+
+**API Endpoints:**
+- `GET /quick-todo` - Quick todo entry page
+- `POST /api/process-todo` - Process todo text with AI to add schedule/deadline
+- `POST /note/{id}/append` - Append content to existing note
+
+**Integration:**
+- Quick todo button added to main page FAB (floating action buttons)
+- Appends to note ID 20260224T182823 (general todo note)
+- Preserves frontmatter, only appends content to body
+
+
 ---
 
 ## Editor Features
@@ -647,12 +695,14 @@ type TodoItem struct {
 | GET | `/voice` | HandleVoicePage | Voice recording page |
 | GET | `/research` | HandleResearchPage | Research your notes (LLM chat) |
 | GET | `/build-note` | HandleBuildNotePage | Build note from web research |
+| GET | `/quick-todo` | HandleQuickTodoPage | Quick todo entry page |
 
 ### Data Routes
 
 | Method | Path | Handler | Description |
 |--------|------|---------|-------------|
 | POST | `/note/{id}/save` | HandleSave | Save note changes |
+| POST | `/note/{id}/append` | HandleAppendNote | Append content to note |
 | POST | `/new` | HandleCreateNote | Create new note |
 | POST | `/quick-journal` | HandleQuickJournal | Create/update journal |
 | POST | `/quick-capture` | HandleQuickCapture | Quick capture note |
@@ -672,6 +722,7 @@ type TodoItem struct {
 | POST | `/api/upload-audio` | HandleUploadAudio | Upload audio file |
 | POST | `/api/transcribe` | HandleTranscribe | Transcribe audio (OpenRouter) |
 | POST | `/api/summarize` | HandleSummarize | Summarize text (OpenRouter) |
+| POST | `/api/process-todo` | HandleProcessTodo | Process todo with AI for date parsing |
 | POST | `/api/suggest-title-tags` | HandleSuggestTitleTags | AI title/tag suggestion |
 | GET | `/api/maps-embed` | HandleMapsEmbed | Resolve maps URL |
 | GET | `/api/kagi-summarize` | HandleKagiSummarize | Summarize URL via Kagi |

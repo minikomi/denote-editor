@@ -1,0 +1,411 @@
+/* Quick Todo Page - Mobile-first */
+:root {
+    --bg-color: #0d1117;
+    --header-bg: #161b22;
+    --text-color: #c9d1d9;
+    --accent-color: #58a6ff;
+    --accent-hover: #79c0ff;
+    --border-color: #30363d;
+    --success-color: #238636;
+    --success-hover: #2ea043;
+    --input-bg: #0d1117;
+    --card-bg: #161b22;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg-color);
+    color: var(--text-color);
+    min-height: 100dvh;
+}
+
+.quick-todo-page {
+    max-width: 600px;
+    margin: 0 auto;
+    padding: 0;
+}
+
+/* Header */
+.quick-todo-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    background: var(--header-bg);
+    border-bottom: 1px solid var(--border-color);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+}
+
+.back-btn {
+    font-size: 1.5rem;
+    color: var(--accent-color);
+    text-decoration: none;
+    padding: 8px 12px;
+    cursor: pointer;
+    border-radius: 6px;
+    transition: background 0.2s;
+}
+
+.back-btn:hover, .back-btn:active {
+    background: var(--border-color);
+}
+
+.header-title {
+    font-size: 1.1rem;
+    font-weight: 600;
+    flex: 1;
+    text-align: center;
+}
+
+/* Content */
+.quick-todo-content {
+    padding: 16px;
+    padding-bottom: 120px;
+}
+
+/* Input Mode Toggle */
+.input-mode-toggle {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.mode-btn {
+    flex: 1;
+    padding: 10px 16px;
+    border: 1px solid var(--border-color);
+    background: var(--card-bg);
+    color: var(--text-color);
+    border-radius: 8px;
+    font-size: 0.95rem;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.mode-btn.active {
+    background: var(--accent-color);
+    color: #fff;
+    border-color: var(--accent-color);
+}
+
+.mode-btn:hover:not(.active) {
+    background: var(--border-color);
+}
+
+/* Input Container */
+.input-container {
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 16px;
+}
+
+.input-container.hidden {
+    display: none;
+}
+
+/* Textarea */
+.todo-textarea {
+    width: 100%;
+    min-height: 120px;
+    padding: 12px;
+    background: var(--input-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    color: var(--text-color);
+    font-size: 1rem;
+    font-family: inherit;
+    resize: vertical;
+}
+
+.todo-textarea:focus {
+    outline: none;
+    border-color: var(--accent-color);
+}
+
+/* Recording Section */
+.record-section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+}
+
+.record-btn {
+    width: 120px;
+    height: 120px;
+    border-radius: 50%;
+    border: 3px solid var(--border-color);
+    background: var(--card-bg);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: all 0.2s;
+}
+
+.record-btn:active {
+    transform: scale(0.95);
+}
+
+.record-btn.recording {
+    border-color: #da3633;
+    background: #3d1414;
+    animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(218, 54, 51, 0.4); }
+    50% { box-shadow: 0 0 0 15px rgba(218, 54, 51, 0); }
+}
+
+.record-icon {
+    font-size: 2rem;
+}
+
+.record-text {
+    font-size: 0.85rem;
+    color: var(--text-color);
+}
+
+.timer {
+    font-size: 1.5rem;
+    font-family: monospace;
+    color: var(--accent-color);
+}
+
+/* Playback Section */
+.playback-section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+}
+
+.playback-section.hidden {
+    display: none;
+}
+
+.audio-player {
+    width: 100%;
+    height: 40px;
+}
+
+.secondary-btn {
+    padding: 8px 16px;
+    border: 1px solid var(--border-color);
+    background: var(--card-bg);
+    color: var(--text-color);
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.9rem;
+}
+
+.secondary-btn:hover {
+    background: var(--border-color);
+}
+
+/* Transcript Display */
+.transcript-display {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border-color);
+}
+
+.transcript-display.hidden {
+    display: none;
+}
+
+.transcript-display label {
+    font-size: 0.85rem;
+    color: #8b949e;
+    margin-bottom: 8px;
+    display: block;
+}
+
+#transcript-text {
+    background: var(--input-bg);
+    padding: 12px;
+    border-radius: 8px;
+    line-height: 1.5;
+}
+
+/* Preview Section */
+.preview-section {
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 16px;
+}
+
+.preview-section.hidden {
+    display: none;
+}
+
+.preview-section h3 {
+    font-size: 0.9rem;
+    color: #8b949e;
+    margin-bottom: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.preview-content {
+    font-family: monospace;
+    background: var(--input-bg);
+    padding: 12px;
+    border-radius: 8px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+}
+
+.preview-content .todo-keyword {
+    color: #da3633;
+    font-weight: bold;
+}
+
+.preview-content .schedule-line {
+    color: #58a6ff;
+}
+
+/* Action Buttons */
+.actions {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding: 12px 16px;
+    background: var(--header-bg);
+    border-top: 1px solid var(--border-color);
+    display: flex;
+    gap: 12px;
+}
+
+.actions button {
+    flex: 1;
+    padding: 14px 20px;
+    border: none;
+    border-radius: 8px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.actions button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.process-btn {
+    background: var(--accent-color);
+    color: #fff;
+}
+
+.process-btn:not(:disabled):hover {
+    background: var(--accent-hover);
+}
+
+.add-btn {
+    background: var(--success-color);
+    color: #fff;
+}
+
+.add-btn:not(:disabled):hover {
+    background: var(--success-hover);
+}
+
+/* Loading */
+.loading {
+    position: fixed;
+    inset: 0;
+    background: rgba(13, 17, 23, 0.9);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+}
+
+.loading.hidden {
+    display: none;
+}
+
+.spinner {
+    width: 40px;
+    height: 40px;
+    border: 3px solid var(--border-color);
+    border-top-color: var(--accent-color);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+#loading-text {
+    margin-top: 16px;
+    color: var(--text-color);
+}
+
+/* Mobile optimizations */
+@media (max-width: 480px) {
+    .quick-todo-content {
+        padding: 12px;
+    }
+    
+    .record-btn {
+        width: 100px;
+        height: 100px;
+    }
+    
+    .actions button {
+        padding: 12px 16px;
+        font-size: 0.95rem;
+    }
+}
+
+/* Dark mode already default */
+@media (prefers-color-scheme: light) {
+    :root {
+        --bg-color: #f6f8fa;
+        --header-bg: #ffffff;
+        --text-color: #24292f;
+        --accent-color: #0969da;
+        --accent-hover: #0a5eb8;
+        --border-color: #d0d7de;
+        --input-bg: #f6f8fa;
+        --card-bg: #ffffff;
+    }
+    
+    .preview-content .todo-keyword {
+        color: #cf222e;
+    }
+    
+    .preview-content .schedule-line {
+        color: #0969da;
+    }
+    
+    .record-btn.recording {
+        border-color: #cf222e;
+        background: #ffebe9;
+    }
+    
+    @keyframes pulse {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(207, 34, 46, 0.4); }
+        50% { box-shadow: 0 0 0 15px rgba(207, 34, 46, 0); }
+    }
+}

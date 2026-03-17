@@ -379,15 +379,16 @@ func (s *Server) HandleSave(w http.ResponseWriter, r *http.Request) {
 
 	// Parse JSON body
 	var req struct {
-		Title string `json:"title"`
-		Tags  string `json:"tags"`
-		Date  string `json:"date"`
-		Body  string `json:"body"`
+		Title         string `json:"title"`
+		Tags          string `json:"tags"`
+		Date          string `json:"date"`
+		Body          string `json:"body"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid JSON", 400)
 		return
 	}
+
 
 	// Parse tags (normalize to lowercase)
 	var tags []string
@@ -2377,6 +2378,42 @@ func (s *Server) HandleVoicePage(w http.ResponseWriter, r *http.Request) {
 	s.renderTemplate(w, "voice.html", data)
 }
 
+// HandleQuickTodoPage renders the quick todo entry page
+func (s *Server) HandleQuickTodoPage(w http.ResponseWriter, r *http.Request) {
+	// Render with no special data needed
+	var data struct{}
+	s.renderTemplate(w, "quick-todo.html", data)
+}
+
+// HandleProcessTodo processes todo text with AI to add schedule/deadline
+func (s *Server) HandleProcessTodo(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Text string `json:"text"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request", 400)
+		return
+	}
+
+	if req.Text == "" {
+		http.Error(w, "No text provided", 400)
+		return
+	}
+
+	// Use Gemini Flash to process the todo and add org-mode schedule/deadline
+	orgContent, err := ProcessTodoText(req.Text)
+	if err != nil {
+		slog.Error("process todo failed", "error", err)
+		http.Error(w, "Processing failed: "+err.Error(), 500)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]string{
+		"orgContent": orgContent,
+	})
+}
+
 // HandleUploadAudio handles audio file uploads
 func (s *Server) HandleUploadAudio(w http.ResponseWriter, r *http.Request) {
 	// Limit upload size to 100MB
@@ -2738,6 +2775,8 @@ func (s *Server) Serve(addr string, publishedDir string) error {
 	mux.HandleFunc("GET /journal", s.HandleJournal)
 	mux.HandleFunc("POST /quick-capture", s.HandleQuickCapture)
 	mux.HandleFunc("GET /capture", s.HandleCapturePage)
+	mux.HandleFunc("GET /quick-todo", s.HandleQuickTodoPage)
+	mux.HandleFunc("POST /api/process-todo", s.HandleProcessTodo)
 	mux.HandleFunc("GET /todos", s.HandleTodos)
 	mux.HandleFunc("GET /agenda", s.HandleAgenda)
 	mux.HandleFunc("GET /publish", s.HandlePublishPage)
@@ -2746,6 +2785,7 @@ func (s *Server) Serve(addr string, publishedDir string) error {
 	mux.HandleFunc("GET /note/{id}", s.HandleView)
 	mux.HandleFunc("GET /note/{id}/edit", s.HandleEdit)
 	mux.HandleFunc("POST /note/{id}/save", s.HandleSave)
+	mux.HandleFunc("POST /note/{id}/append", s.HandleAppendNote)
 	mux.HandleFunc("GET /api/note/{id}/versions", s.HandleListVersions)
 	mux.HandleFunc("GET /api/note/{id}/version/{timestamp}", s.HandleGetVersion)
 	mux.HandleFunc("POST /api/note/{id}/restore/{timestamp}", s.HandleRestoreVersion)
@@ -2832,4 +2872,84 @@ func (s *Server) Serve(addr string, publishedDir string) error {
 	}
 	slog.Info("starting server", "addr", addr, "sites", siteNames)
 	return http.ListenAndServe(addr, router)
+}
+
+// HandleAppendNote appends content to an existing note
+func (s *Server) HandleAppendNote(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+
+	var note *org.Note
+	for _, n := range s.notes {
+		if n.Identifier == id {
+			note = n
+			break
+		}
+	}
+
+	if note == nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	var req struct {
+		Content string `json:"content"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid JSON", 400)
+		return
+	}
+
+	if req.Content == "" {
+		http.Error(w, "No content to append", 400)
+		return
+	}
+
+	// Read existing file content
+	existingContent, err := os.ReadFile(note.Path)
+	if err != nil {
+		http.Error(w, "Failed to read existing note", 500)
+		return
+	}
+
+	// Separate frontmatter from body (split on first blank line after frontmatter)
+	parts := strings.SplitN(string(existingContent), "\n\n", 2)
+	var frontmatter, oldBody string
+	if len(parts) >= 2 {
+		frontmatter = parts[0]
+		oldBody = parts[1]
+	} else {
+		frontmatter = parts[0]
+		oldBody = ""
+	}
+
+	// Append new content
+	newBody := strings.TrimSpace(oldBody) + "\n\n" + strings.TrimSpace(req.Content) + "\n"
+
+	// Rebuild file content
+	content := strings.TrimSpace(frontmatter) + "\n\n" + newBody
+
+	// Copy current file to .stversions before modifying (local versioning)
+	stVersionsDir := filepath.Join(filepath.Dir(s.NotesDir), ".stversions", "notes")
+	if err := os.MkdirAll(stVersionsDir, 0755); err == nil {
+		baseName := strings.TrimSuffix(filepath.Base(note.Path), ".org")
+		timestamp := time.Now().Format("20060102-150405")
+		versionFile := filepath.Join(stVersionsDir, baseName+"~"+timestamp+".org")
+		if oldContent, err := os.ReadFile(note.Path); err == nil {
+			os.WriteFile(versionFile, oldContent, 0644)
+		}
+	}
+
+	// Write to file
+	if err := os.WriteFile(note.Path, []byte(content), 0644); err != nil {
+		http.Error(w, "Cannot save file", 500)
+		return
+	}
+
+	slog.Info("appended to note", "id", id, "title", note.Title)
+
+	// Reload notes cache
+	s.reloadNotes()
+
+	w.WriteHeader(http.StatusOK)
+	w.Write([]byte("appended"))
 }

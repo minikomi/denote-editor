@@ -345,3 +345,58 @@ JSON only: {"tags":["tag1","tag2"]}
 
 	return result.Tags, nil
 }
+
+// ProcessTodoText converts natural language todo text into org-mode format with schedule/deadline
+// Uses Gemini Flash Preview 3 for fast, accurate date parsing
+func ProcessTodoText(text string) (string, error) {
+	apiKey := loadOpenRouterAPIKey()
+	if apiKey == "" {
+		return "", fmt.Errorf("OPENROUTER_API_KEY not set")
+	}
+
+	// Current date and time for reference
+	now := time.Now()
+	currentDate := now.Format("[2006-01-02 Mon]")
+
+	systemPrompt := "You are a task assistant that converts natural language into org-mode todo items with schedules and deadlines.\n\n" +
+		"Rules:\n" +
+		"1. Clean up the input text (remove filler words, fix grammar)\n" +
+		"2. Detect and convert time references to org-mode format:\n" +
+		"   - \"tomorrow\" → <YYYY-MM-DD +1d>\n" +
+		"   - \"on Friday\" → <YYYY-MM-DD Fri>\n" +
+		"   - \"next week\" → <YYYY-MM-DD +1w>\n" +
+		"   - \"in 3 days\" → <YYYY-MM-DD +3d>\n" +
+		"   - \"at 5pm\" → <HH:MM>\n" +
+		"   - \"by Friday\" → DEADLINE (not SCHEDULED)\n" +
+		"   - \"due on Monday\" → DEADLINE (not SCHEDULED)\n" +
+		"3. Use SCHEDULED for appointments/meetings (specific times)\n" +
+		"4. Use DEADLINE for things with due dates\n" +
+		"5. If no specific time mentioned, don't add SCHEDULED/DEADLINE\n" +
+		"6. Keep the todo text concise (1-2 sentences)\n\n" +
+		"Current date is: " + currentDate + "\n" +
+		"Current time is: " + now.Format("15:04") + "\n\n" +
+		"Output format (no code blocks, no extra text):\n" +
+		"** TODO <cleaned task text>\n" +
+		"SCHEDULED: <YYYY-MM-DD Day HH:MM>\n\n" +
+		"or for deadlines:\n" +
+		"** TODO <task text>\n" +
+		"DEADLINE: <YYYY-MM-DD Day>\n\n" +
+		"or for simple tasks without dates:\n" +
+		"** TODO <task text>"
+
+	userPrompt := text
+
+	messages := []OpenRouterMessage{
+		{Role: "system", Content: systemPrompt},
+		{Role: "user", Content: userPrompt},
+	}
+
+	req := OpenRouterRequest{
+		Model:     "google/gemini-3-flash-preview", // Explicitly use gemini flash preview 3
+		Messages:  messages,
+		Reasoning: &ReasoningConfig{Effort: "none"},
+		MaxTokens: 200,
+	}
+
+	return callOpenRouter(apiKey, req)
+}
