@@ -146,9 +146,44 @@ async function handleRecordingComplete(audioBlob) {
         transcriptText.textContent = STATE.transcript;
         transcriptDisplay.classList.remove('hidden');
         updateButtonStates();
+        
+        // Auto-process with AI after transcription
+        await processWithAI(STATE.transcript);
     } catch (err) {
         console.error('Transcription error:', err);
         alert('Failed to transcribe audio. Please try again.');
+    } finally {
+        hideLoading();
+    }
+}
+
+async function processWithAI(text) {
+    if (!text) return;
+    
+    showLoading('Processing with AI...');
+    
+    try {
+        const response = await fetch('/api/process-todo', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: text })
+        });
+        
+        if (!response.ok) {
+            throw new Error('Processing failed');
+        }
+        
+        const result = await response.json();
+        STATE.processedOrg = result.orgContent;
+        
+        // Show preview
+        previewContent.innerHTML = highlightOrgMode(STATE.processedOrg);
+        previewSection.classList.remove('hidden');
+        updateButtonStates();
+    } catch (err) {
+        console.error('Processing error:', err);
+        // Don't alert here since this runs automatically
+        console.warn('AI processing failed, you can try again with the Process button');
     } finally {
         hideLoading();
     }
@@ -168,7 +203,7 @@ function resetRecording() {
     updateButtonStates();
 }
 
-// Process Button
+// Process Button (manual trigger for text mode or retry)
 processBtn.addEventListener('click', async () => {
     const text = STATE.mode === 'voice' ? STATE.transcript : todoText.value.trim();
     if (!text) return;
