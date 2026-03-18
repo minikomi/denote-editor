@@ -178,53 +178,6 @@ func expandHome(path string) string {
 	return path
 }
 
-// Filter publishable notes
-	published := filterPublished(notes, *site, *publishTag, *prepublishTag, *siteTag)  // publish tag - shown in index
-	prepublish := filterPrepublish(notes, *site, *publishTag, *prepublishTag, *siteTag) // prepublish tag - not in index
-
-	// Build set of all publishable IDs for link filtering
-	publishableIDs := make(map[string]bool)
-	for _, n := range published {
-		publishableIDs[n.Identifier] = true
-	}
-	for _, n := range prepublish {
-		publishableIDs[n.Identifier] = true
-	}
-
-	fmt.Printf("Found %d published notes, %d prepublish notes\n", len(published), len(prepublish))
-
-	// Create output directory
-	if err := os.MkdirAll(*outputDir, 0755); err != nil {
-		return fmt.Errorf("create output dir: %w", err)
-	}
-
-	// Copy static assets from srv/static
-	if err := copyStaticAssets(*outputDir, *site); err != nil {
-		return fmt.Errorf("copy static assets: %w", err)
-	}
-
-	// Generate index
-	if err := generateIndex(published, *outputDir); err != nil {
-		return fmt.Errorf("generate index: %w", err)
-	}
-
-	// Generate note pages (both published and prepublish)
-	allPublishable := append(published, prepublish...)
-	for _, note := range allPublishable {
-		if err := generateNotePage(note, allPublishable, publishableIDs, *outputDir, *publishTag, *prepublishTag); err != nil {
-			return fmt.Errorf("generate note %s: %w", note.Identifier, err)
-		}
-	}
-
-	// Copy images
-	if err := copyImages(*notesDir, *outputDir, allPublishable); err != nil {
-		return fmt.Errorf("copy images: %w", err)
-	}
-
-	fmt.Printf("Published to %s\n", *outputDir)
-	return nil
-}
-
 func filterPublished(notes []*org.Note, site, publishTag, _, siteTag string) []*org.Note {
 	var result []*org.Note
 	for _, n := range notes {
