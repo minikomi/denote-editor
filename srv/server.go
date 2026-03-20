@@ -477,6 +477,30 @@ func (s *Server) HandleReload(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) HandlePublish(w http.ResponseWriter, r *http.Request) {
+	// Parse request body
+	var req struct {
+		Tag  string `json:"tag"`
+		Site string `json:"site"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(400)
+		json.NewEncoder(w).Encode(map[string]string{
+			"error": "Invalid request: tag is required",
+		})
+		return
+	}
+
+	// Tag is required
+	if req.Tag == "" {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(400)
+		json.NewEncoder(w).Encode(map[string]string{
+			"error": "tag is required",
+		})
+		return
+	}
+
 	// Project root is two levels up from templates dir
 	projectRoot := filepath.Dir(filepath.Dir(s.TemplatesDir))
 
@@ -495,23 +519,44 @@ func (s *Server) HandlePublish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Determine which sites to publish
+	var sitesToPublish []SiteInfo
+	if req.Site != "" {
+		// Publish only the specified site
+		for _, site := range s.Sites {
+			if site.Name == req.Site {
+				sitesToPublish = append(sitesToPublish, site)
+				break
+			}
+		}
+		if len(sitesToPublish) == 0 {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(404)
+			json.NewEncoder(w).Encode(map[string]string{
+				"error": "Site not found: " + req.Site,
+			})
+			return
+		}
+	} else {
+		// Publish all sites (backwards compatibility)
+		sitesToPublish = s.Sites
+	}
+
 	// Publish each configured site
 	var allOutputs []string
 	hasError := false
 
-	for _, site := range s.Sites {
+	for _, site := range sitesToPublish {
 		siteName := site.Name
 		if siteName == "" {
 			siteName = strings.Join(site.Hosts, ",")
 		}
 
-		slog.Info("publishing site", "site", siteName, "dir", site.Dir)
+		slog.Info("publishing site", "site", siteName, "tag", req.Tag, "dir", site.Dir)
 
 		// Run publish-notes binary for this site
-		publishArgs := []string{"-notes", s.NotesDir, "-out", site.Dir, "-site", site.Name}
-		if s.PublishTag != "publish" {
-			publishArgs = append(publishArgs, "-publish-tag", s.PublishTag)
-		}
+		// The tag becomes the publish tag
+		publishArgs := []string{"-notes", s.NotesDir, "-out", site.Dir, "-site", site.Name, "-publish-tag", req.Tag}
 		if s.PrepublishTag != "prepublish" {
 			publishArgs = append(publishArgs, "-prepublish-tag", s.PrepublishTag)
 		}
@@ -529,7 +574,7 @@ func (s *Server) HandlePublish(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		slog.Info("site published", "site", siteName)
-		allOutputs = append(allOutputs, fmt.Sprintf("[%s] Published successfully\n%s", siteName, string(publishOutput)))
+		allOutputs = append(allOutputs, fmt.Sprintf("[%s] Published successfully (tag: %s)\n%s", siteName, req.Tag, string(publishOutput)))
 
 		// Rsync if configured for this site
 		if site.RsyncTarget != "" {
@@ -1028,36 +1073,86 @@ type TodoGroup struct {
 
 // HandlePublishPage displays the publish page
 func (s *Server) HandlePublishPage(w http.ResponseWriter, r *http.Request) {
-	// Count published and prepublished notes
-	var publishedCount, prepublishCount int
-	for _, note := range s.notes {
-		hasPublish := false
-		hasPrepublish := false
-		for _, tag := range note.Tags {
-			if tag == s.PublishTag {
-				hasPublish = true
-			}
-			if tag == s.PrepublishTag {
-				hasPrepublish = true
-			}
-		}
-		if hasPublish && !hasPrepublish {
-			publishedCount++
-		} else if hasPrepublish {
-			prepublishCount++
-		}
-	}
+	// Get tag from query param or localStorage (passed via URL)
+	tag := r.URL.Query().Get("tag")
 
-	data := struct {
+	// Build site data with per-site counts
+	var siteData []struct {
+		Name            string
+		Hosts           []string
+		SiteTag         string
 		PublishedCount  int
 		PrepublishCount int
-		PublishTag      string
-		PrepublishTag   string
+	}
+
+	for _, site := range s.Sites {
+		var publishedCount, prepublishCount int
+		for _, note := range s.notes {
+			hasPublish := false
+			hasPrepublish := false
+			for _, noteTag := range note.Tags {
+				// Check if note has the base publish tag
+				if noteTag == s.PublishTag {
+					hasPublish = true
+				}
+				// Check if note has the base prepublish tag
+				if noteTag == s.PrepublishTag {
+					hasPrepublish = true
+				}
+			}
+			// For site-specific counting, we need to consider site tags
+			// Site requires both publish tag AND site-specific tag (if set)
+			hasSiteTag := site.SiteTag == ""
+			if site.SiteTag != "" {
+				for _, noteTag := range note.Tags {
+					if noteTag == site.SiteTag {
+						hasSiteTag = true
+						break
+					}
+				}
+			}
+
+			if hasSiteTag {
+				if hasPublish && !hasPrepublish {
+					publishedCount++
+				} else if hasPrepublish {
+					prepublishCount++
+				}
+			}
+		}
+
+		siteData = append(siteData, struct {
+			Name            string
+			Hosts           []string
+			SiteTag         string
+			PublishedCount  int
+			PrepublishCount int
+		}{
+			Name:            site.Name,
+			Hosts:           site.Hosts,
+			SiteTag:         site.SiteTag,
+			PublishedCount:  publishedCount,
+			PrepublishCount: prepublishCount,
+		})
+	}
+
+	// Get error from query param if any
+	errorMsg := r.URL.Query().Get("error")
+
+	data := struct {
+		Tag      string
+		Error    string
+		Sites    []struct {
+			Name            string
+			Hosts           []string
+			SiteTag         string
+			PublishedCount  int
+			PrepublishCount int
+		}
 	}{
-		PublishedCount:  publishedCount,
-		PrepublishCount: prepublishCount,
-		PublishTag:      s.PublishTag,
-		PrepublishTag:   s.PrepublishTag,
+		Tag:   tag,
+		Error: errorMsg,
+		Sites: siteData,
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
