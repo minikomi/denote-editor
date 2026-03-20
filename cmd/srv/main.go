@@ -18,6 +18,7 @@ var (
 	flagPublishedDir = flag.String("published", "", "path to published static site directory")
 	flagPublishRsync = flag.String("publish-rsync", "", "rsync target for auto-deploy")
 	flagPublishTag   = flag.String("publish-tag", "", "tag marking notes as published")
+	flagPublishedTag = flag.String("site-tag", "", "site-specific tag for this published site")
 	flagPrepublishTag = flag.String("prepublish-tag", "", "tag marking notes as draft published")
 )
 
@@ -62,7 +63,7 @@ func run() error {
 				Hosts:       s.Hosts,
 				Dir:         s.Dir,
 				RsyncTarget: s.RsyncTarget,
-				SiteTag:     s.SiteTag,
+				Tag:         s.Tag,
 			})
 		}
 	}
@@ -102,7 +103,7 @@ func run() error {
 			Hosts:       publishedHosts,
 			Dir:         *flagPublishedDir,
 			RsyncTarget: *flagPublishRsync,
-			SiteTag:     "",
+			Tag:         *flagPublishedTag,
 		}}
 	}
 

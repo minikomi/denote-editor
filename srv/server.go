@@ -37,7 +37,7 @@ type SiteInfo struct {
 	Hosts       []string // Hosts that serve this site
 	Dir         string   // Directory for static site build
 	RsyncTarget string   // Optional rsync destination
-	SiteTag     string   // Additional tag required (e.g., "jitensha")
+	Tag         string   // Tag to publish for this site (e.g., "poyoco", "jitensha")
 }
 
 type Server struct {
@@ -102,7 +102,7 @@ func WithSite(name string, hosts []string, dir, rsyncTarget, siteTag string) Opt
 			Hosts:       hosts,
 			Dir:         dir,
 			RsyncTarget: rsyncTarget,
-			SiteTag:     siteTag,
+			Tag:         siteTag,
 		})
 	}
 }
@@ -477,26 +477,25 @@ func (s *Server) HandleReload(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) HandlePublish(w http.ResponseWriter, r *http.Request) {
-	// Parse request body
+	// Parse request body - just need site name
 	var req struct {
-		Tag  string `json:"tag"`
 		Site string `json:"site"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(400)
 		json.NewEncoder(w).Encode(map[string]string{
-			"error": "Invalid request: tag is required",
+			"error": "Invalid request: site is required",
 		})
 		return
 	}
 
-	// Tag is required
-	if req.Tag == "" {
+	// Site is required
+	if req.Site == "" {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(400)
 		json.NewEncoder(w).Encode(map[string]string{
-			"error": "tag is required",
+			"error": "site is required",
 		})
 		return
 	}
@@ -519,92 +518,85 @@ func (s *Server) HandlePublish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Determine which sites to publish
-	var sitesToPublish []SiteInfo
-	if req.Site != "" {
-		// Publish only the specified site
-		for _, site := range s.Sites {
-			if site.Name == req.Site {
-				sitesToPublish = append(sitesToPublish, site)
-				break
-			}
-		}
-		if len(sitesToPublish) == 0 {
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(404)
-			json.NewEncoder(w).Encode(map[string]string{
-				"error": "Site not found: " + req.Site,
-			})
-			return
-		}
-	} else {
-		// Publish all sites (backwards compatibility)
-		sitesToPublish = s.Sites
-	}
-
-	// Publish each configured site
-	var allOutputs []string
-	hasError := false
-
-	for _, site := range sitesToPublish {
-		siteName := site.Name
-		if siteName == "" {
-			siteName = strings.Join(site.Hosts, ",")
-		}
-
-		slog.Info("publishing site", "site", siteName, "tag", req.Tag, "dir", site.Dir)
-
-		// Run publish-notes binary for this site
-		// The tag becomes the publish tag
-		publishArgs := []string{"-notes", s.NotesDir, "-out", site.Dir, "-site", site.Name, "-publish-tag", req.Tag}
-		if s.PrepublishTag != "prepublish" {
-			publishArgs = append(publishArgs, "-prepublish-tag", s.PrepublishTag)
-		}
-		if site.SiteTag != "" {
-			publishArgs = append(publishArgs, "-site-tag", site.SiteTag)
-		}
-
-		publishCmd := exec.Command("./publish-notes", publishArgs...)
-		publishCmd.Dir = projectRoot
-		publishOutput, err := publishCmd.CombinedOutput()
-		if err != nil {
-			slog.Error("publish-notes failed", "site", siteName, "error", err, "output", string(publishOutput))
-			hasError = true
-			allOutputs = append(allOutputs, fmt.Sprintf("[%s] Error: %s\n%s", siteName, err, string(publishOutput)))
-			continue
-		}
-		slog.Info("site published", "site", siteName)
-		allOutputs = append(allOutputs, fmt.Sprintf("[%s] Published successfully (tag: %s)\n%s", siteName, req.Tag, string(publishOutput)))
-
-		// Rsync if configured for this site
-		if site.RsyncTarget != "" {
-			rsyncCmd := exec.Command("rsync", "-av", "--delete", site.Dir+"/", site.RsyncTarget)
-			rsyncOutput, err := rsyncCmd.CombinedOutput()
-			if err != nil {
-				slog.Error("rsync failed", "site", siteName, "error", err, "output", string(rsyncOutput))
-				hasError = true
-				allOutputs = append(allOutputs, fmt.Sprintf("[%s] Rsync Error: %s\n%s", siteName, err, string(rsyncOutput)))
-			} else {
-				slog.Info("rsync completed", "site", siteName)
-				allOutputs = append(allOutputs, fmt.Sprintf("[%s] Rsync: %s", siteName, string(rsyncOutput)))
-			}
+	// Find the site to publish
+	var site SiteInfo
+	found := false
+	for _, st := range s.Sites {
+		if st.Name == req.Site {
+			site = st
+			found = true
+			break
 		}
 	}
+	if !found {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(404)
+		json.NewEncoder(w).Encode(map[string]string{
+			"error": "Site not found: " + req.Site,
+		})
+		return
+	}
 
-	if hasError {
+	siteName := site.Name
+	if siteName == "" {
+		siteName = strings.Join(site.Hosts, ",")
+	}
+
+	slog.Info("publishing site", "site", siteName, "tag", site.Tag, "dir", site.Dir)
+
+	// Run publish-notes binary for this site
+	// Use the site's configured tag as the publish tag
+	publishArgs := []string{"-notes", s.NotesDir, "-out", site.Dir, "-site", site.Name, "-publish-tag", site.Tag}
+	if s.PrepublishTag != "prepublish" {
+		publishArgs = append(publishArgs, "-prepublish-tag", s.PrepublishTag)
+	}
+	// Add site tag as filter if configured (notes need this tag too)
+	if site.Tag != "" {
+		publishArgs = append(publishArgs, "-site-tag", site.Tag)
+	}
+
+	publishCmd := exec.Command("./publish-notes", publishArgs...)
+	publishCmd.Dir = projectRoot
+	publishOutput, err := publishCmd.CombinedOutput()
+	if err != nil {
+		slog.Error("publish-notes failed", "site", siteName, "error", err, "output", string(publishOutput))
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(500)
 		json.NewEncoder(w).Encode(map[string]string{
-			"error":  "Some sites failed to publish",
-			"output": strings.Join(allOutputs, "\n---\n"),
+			"error":  err.Error(),
+			"output": string(publishOutput),
 		})
 		return
+	}
+	slog.Info("site published", "site", siteName)
+
+	// Rsync if configured for this site
+	var rsyncOutput []byte
+	if site.RsyncTarget != "" {
+		rsyncCmd := exec.Command("rsync", "-av", "--delete", site.Dir+"/", site.RsyncTarget)
+		rsyncOutput, err = rsyncCmd.CombinedOutput()
+		if err != nil {
+			slog.Error("rsync failed", "site", siteName, "error", err, "output", string(rsyncOutput))
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(500)
+			json.NewEncoder(w).Encode(map[string]string{
+				"error":  "Publish succeeded but rsync failed: " + err.Error(),
+				"output": fmt.Sprintf("[%s] Published successfully (tag: %s)\n%s\n\nRsync Error: %s\n%s", siteName, site.Tag, string(publishOutput), err, string(rsyncOutput)),
+			})
+			return
+		}
+		slog.Info("rsync completed", "site", siteName)
+	}
+
+	output := fmt.Sprintf("[%s] Published successfully (tag: %s)\n%s", siteName, site.Tag, string(publishOutput))
+	if site.RsyncTarget != "" {
+		output += fmt.Sprintf("\n[%s] Rsync: %s", siteName, string(rsyncOutput))
 	}
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]string{
 		"status": "ok",
-		"output": strings.Join(allOutputs, "\n---\n"),
+		"output": output,
 	})
 }
 
@@ -1080,7 +1072,7 @@ func (s *Server) HandlePublishPage(w http.ResponseWriter, r *http.Request) {
 	var siteData []struct {
 		Name            string
 		Hosts           []string
-		SiteTag         string
+		Tag         string
 		PublishedCount  int
 		PrepublishCount int
 	}
@@ -1102,17 +1094,17 @@ func (s *Server) HandlePublishPage(w http.ResponseWriter, r *http.Request) {
 			}
 			// For site-specific counting, we need to consider site tags
 			// Site requires both publish tag AND site-specific tag (if set)
-			hasSiteTag := site.SiteTag == ""
-			if site.SiteTag != "" {
+			hasTag := site.Tag == ""
+			if site.Tag != "" {
 				for _, noteTag := range note.Tags {
-					if noteTag == site.SiteTag {
-						hasSiteTag = true
+					if noteTag == site.Tag {
+						hasTag = true
 						break
 					}
 				}
 			}
 
-			if hasSiteTag {
+			if hasTag {
 				if hasPublish && !hasPrepublish {
 					publishedCount++
 				} else if hasPrepublish {
@@ -1124,13 +1116,13 @@ func (s *Server) HandlePublishPage(w http.ResponseWriter, r *http.Request) {
 		siteData = append(siteData, struct {
 			Name            string
 			Hosts           []string
-			SiteTag         string
+			Tag         string
 			PublishedCount  int
 			PrepublishCount int
 		}{
 			Name:            site.Name,
 			Hosts:           site.Hosts,
-			SiteTag:         site.SiteTag,
+			Tag:         site.Tag,
 			PublishedCount:  publishedCount,
 			PrepublishCount: prepublishCount,
 		})
@@ -1145,7 +1137,7 @@ func (s *Server) HandlePublishPage(w http.ResponseWriter, r *http.Request) {
 		Sites    []struct {
 			Name            string
 			Hosts           []string
-			SiteTag         string
+			Tag         string
 			PublishedCount  int
 			PrepublishCount int
 		}

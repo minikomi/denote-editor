@@ -32,7 +32,7 @@ type SiteConfig struct {
 	Hosts       []string `toml:"hosts"`
 	Dir         string   `toml:"dir"`
 	RsyncTarget string   `toml:"rsync_target"`
-	SiteTag     string   `toml:"site_tag"` // Additional tag required (e.g., "jitensha")
+	Tag         string   `toml:"tag"` // Tag to publish for this site (e.g., "poyoco", "jitensha")
 }
 
 // LoadConfig loads configuration from a TOML file

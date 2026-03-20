@@ -1,7 +1,7 @@
 # Denote Web Configuration File
 
 [server]
-listen = ":8001"
+listen = ":8000"
 notes_dir = "~/org/notes"
 
 [publish]
@@ -13,11 +13,11 @@ name = "poyo.co"
 hosts = ["poyo.co", "www.poyo.co"]
 dir = "~/published"
 rsync_target = "minikomi@poyo.co:/home/minikomi/nginx"
-site_tag = ""
+tag = "poyoco"
 
 [[publish.sites]]
 name = "jitensha.coffee"
 hosts = ["jitensha.coffee", "www.jitensha.coffee"]
 dir = "~/jitensha-published"
 rsync_target = ""
-site_tag = "jitensha"
+tag = "jitensha"
