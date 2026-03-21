@@ -60,15 +60,16 @@
                 </div>
 
                 <div class="form-group">
-                <span class="label">Summary</span>
-                <textarea id="bookmark-summary" class="body-textarea" placeholder="Summary will appear here..."></textarea>
-            </div>
+                    <span class="label">Tags</span>
+                    <input type="text" id="bookmark-tags" class="title-input" placeholder="bookmark, article">
+                </div>
 
-            <div class="form-group">
-                <span class="label">Tags</span>
-                <input type="text" id="bookmark-tags" class="title-input" placeholder="bookmark, article">
+                <div class="form-group">
+                    <span class="label">Summary <button type="button" id="edit-summary-btn" class="edit-btn">Edit</button></span>
+                    <div id="bookmark-summary-preview" class="summary-preview"></div>
+                    <textarea id="bookmark-summary" class="body-textarea" placeholder="Summary will appear here..." style="display:none;"></textarea>
+                </div>
             </div>
-        </div>
         </div>
     </div>
 </div>

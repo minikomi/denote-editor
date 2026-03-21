@@ -10,6 +10,8 @@
     const bookmarkPreview = document.getElementById('bookmark-preview');
     const bookmarkTitleInput = document.getElementById('bookmark-title');
     const bookmarkSummaryTextarea = document.getElementById('bookmark-summary');
+    const bookmarkSummaryPreview = document.getElementById('bookmark-summary-preview');
+    const editSummaryBtn = document.getElementById('edit-summary-btn');
     const bookmarkTagsInput = document.getElementById('bookmark-tags');
 
     // Tab elements
@@ -116,6 +118,48 @@
         return formatted.join('\n');
     }
 
+    // Render summary as paragraphs in preview div
+    function renderSummaryPreview(text) {
+        if (!text) {
+            bookmarkSummaryPreview.innerHTML = '';
+            return;
+        }
+        
+        // Remove leading "- " from each line and render as paragraphs
+        const lines = text.split('\n').filter(l => l.trim());
+        let html = '';
+        for (const line of lines) {
+            // Remove leading "- " and escape HTML
+            const content = line.replace(/^-\s*/, '');
+            const escaped = content
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+            html += `<p>${escaped}</p>`;
+        }
+        bookmarkSummaryPreview.innerHTML = html;
+    }
+
+    // Toggle between preview and edit mode for summary
+    if (editSummaryBtn) {
+        editSummaryBtn.addEventListener('click', () => {
+            if (bookmarkSummaryTextarea.style.display === 'none') {
+                // Switch to edit mode
+                bookmarkSummaryTextarea.style.display = 'block';
+                bookmarkSummaryPreview.style.display = 'none';
+                editSummaryBtn.textContent = 'Preview';
+                bookmarkSummaryTextarea.focus();
+            } else {
+                // Switch to preview mode
+                const text = bookmarkSummaryTextarea.value;
+                renderSummaryPreview(text);
+                bookmarkSummaryTextarea.style.display = 'none';
+                bookmarkSummaryPreview.style.display = 'block';
+                editSummaryBtn.textContent = 'Edit';
+            }
+        });
+    }
+
     async function summarizeUrl() {
         const url = bookmarkUrlInput.value.trim();
         if (!url) {
@@ -152,7 +196,9 @@
             }
             
             // Format key points nicely
-            bookmarkSummaryTextarea.value = formatKeyPoints(data.summary);
+            const formattedSummary = formatKeyPoints(data.summary);
+            bookmarkSummaryTextarea.value = formattedSummary;
+            renderSummaryPreview(formattedSummary);
 
             // Suggest tags based on summary (non-blocking, ignore errors)
             if (data.summary) {
