@@ -98,14 +98,28 @@
     function formatKeyPoints(text) {
         if (!text) return '';
         
-        // Split by newlines and process each line
-        const lines = text.split('\n');
+        // Split by newlines first
+        let lines = text.split('\n').map(l => l.trim()).filter(l => l);
+        
+        // If we got very few lines, try splitting by sentences or clauses
+        if (lines.length < 3) {
+            // Split on periods, semicolons, or bullet markers
+            const sentenceSplit = text
+                .split(/[.;]\s+|
+|- |\• /)
+                .map(s => s.trim())
+                .filter(s => s && s.length > 5); // Filter out very short fragments
+            
+            if (sentenceSplit.length > lines.length) {
+                lines = sentenceSplit;
+            }
+        }
+        
+        // Format each line as an org list item
         const formatted = lines.map(line => {
             line = line.trim();
-            // Remove leading "- " if present and re-add as org list item
-            if (line.startsWith('- ')) {
-                return '- ' + line.slice(2);
-            } else if (line.startsWith('• ')) {
+            // Remove leading bullets if present
+            if (line.startsWith('- ') || line.startsWith('• ')) {
                 return '- ' + line.slice(2);
             } else if (line) {
                 return '- ' + line;
