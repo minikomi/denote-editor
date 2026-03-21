@@ -416,11 +416,8 @@ func (s *Server) HandleSave(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Normalize body
+	// Normalize body - preserve internal newlines for paragraph breaks
 	body := strings.ReplaceAll(req.Body, "\r\n", "\n")
-	body = strings.TrimSpace(body)
-
-	// Generate frontmatter + content (identifier stays the same, only date in frontmatter changes)
 	frontmatter := org.GenerateFrontmatter(req.Title, noteDate, tags, note.Identifier)
 	var content string
 	if body != "" {
@@ -2406,8 +2403,8 @@ func (s *Server) HandleKagiSummarize(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Call Kagi Summarizer API with summary format (lighter/faster than takeaway)
-	apiURL := "https://kagi.com/api/v0/summarize?url=" + url.QueryEscape(targetURL) + "&summary_type=summary"
+	// Call Kagi Summarizer API with takeaway format for key points
+	apiURL := "https://kagi.com/api/v0/summarize?url=" + url.QueryEscape(targetURL) + "&summary_type=takeaway"
 	req, err := http.NewRequest("GET", apiURL, nil)
 	if err != nil {
 		http.Error(w, "failed to create request", http.StatusInternalServerError)
