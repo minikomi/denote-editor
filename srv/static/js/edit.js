@@ -110,6 +110,14 @@
             }, 100);
         }
     }
+
+    function refreshOverlaySyncImmediate() {
+        // Cancel pending debounced overlay update and refresh now.
+        if (overlayTimeout) clearTimeout(overlayTimeout);
+        overlayTimeout = null;
+        pendingOverlayUpdate = false;
+        updateOverlay();
+    }
     
     // Run any pending updates immediately (for operations that need sync)
     function flushPendingUpdates() {
@@ -215,15 +223,26 @@
         overlay.scrollTop = textarea.scrollTop;
         overlay.scrollLeft = textarea.scrollLeft;
         gutter.scrollTop = textarea.scrollTop;
+        // Ensure overlay line rendering is current while scrolling.
+        scheduleUpdateOverlay();
     });
     
     // Initial resize
     autoResize();
     
-    // Update table toolbar on selection change (cursor move)
+
+    // Keep overlay/cursor visuals in sync on caret, selection, and viewport changes.
+    textarea.addEventListener('select', refreshOverlaySyncImmediate);
+    textarea.addEventListener('click', refreshOverlaySyncImmediate);
+    textarea.addEventListener('keyup', (e) => {
+        // Arrow/Home/End/Page nav moves caret without input.
+        if (e.key && (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End' || e.key === 'PageUp' || e.key === 'PageDown')) {
+            refreshOverlaySyncImmediate();
+        }
+    });
     document.addEventListener('selectionchange', () => {
         if (document.activeElement === textarea) {
-            updateTableToolbar();
+            refreshOverlaySyncImmediate();
         }
     });
 
