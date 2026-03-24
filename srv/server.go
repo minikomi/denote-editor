@@ -45,6 +45,7 @@ type Server struct {
 	TemplatesDir  string
 	StaticDir     string
 	KagiAPIKey    string
+	AssetVersion string
 	Sites         []SiteInfo // Published sites configuration
 	PublishTag    string   // Tag marking notes as published (default: "publish")
 	PrepublishTag string   // Tag marking notes as draft published (default: "prepublish")
@@ -56,11 +57,12 @@ type Server struct {
 func New(notesDir string, opts ...Option) (*Server, error) {
 	_, thisFile, _, _ := runtime.Caller(0)
 	baseDir := filepath.Dir(thisFile)
-	srv := &Server{
+		srv := &Server{
 		NotesDir:      notesDir,
 		TemplatesDir:  filepath.Join(baseDir, "templates"),
 		StaticDir:     filepath.Join(baseDir, "static"),
 		KagiAPIKey:    loadKagiAPIKey(),
+		AssetVersion:  getEnvDefault("ASSET_VERSION", fmt.Sprintf("%d", time.Now().Unix())),
 		PublishTag:    getEnvDefault("PUBLISH_TAG", "publish"),
 		PrepublishTag: getEnvDefault("PREPUBLISH_TAG", "prepublish"),
 	}
@@ -185,15 +187,17 @@ type listData struct {
 	Count           int
 	Publish         bool
 	HasPublishSites bool
+	AssetVersion    string
 }
 
 type noteData struct {
-	Note        *org.Note
-	Content     string      // rendered HTML content (can be modified for publish)
-	Backlinks   []*org.Note
-	DisplayTags []string    // tags to display (filtered for publish)
-	Publish     bool        // true for published/static output
-	Site        string      // site name (poyo.co, jitensha.coffee, etc.)
+	Note         *org.Note
+	Content      string   // rendered HTML content (can be modified for publish)
+	Backlinks    []*org.Note
+	DisplayTags  []string // tags to display (filtered for publish)
+	Publish      bool     // true for published/static output
+	Site         string   // site name (poyo.co, jitensha.coffee, etc.)
+	AssetVersion string
 }
 
 func (s *Server) HandleList(w http.ResponseWriter, r *http.Request) {
@@ -239,6 +243,7 @@ func (s *Server) HandleList(w http.ResponseWriter, r *http.Request) {
 		Count:           len(notes),
 		Publish:         false,
 		HasPublishSites: len(s.Sites) > 0,
+		AssetVersion:    s.AssetVersion,
 	}
 	_ = tagCountsJSON // available if needed
 
@@ -314,8 +319,9 @@ func (s *Server) HandleView(w http.ResponseWriter, r *http.Request) {
 		Content:     note.Content,
 		Backlinks:   s.findBacklinks(id),
 		DisplayTags: note.Tags, // show all tags in normal view
-		Publish:     false,
-		Site:        "", // empty for normal view
+		Publish:      false,
+		Site:         "", // empty for normal view
+		AssetVersion: s.AssetVersion,
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := s.renderTemplate(w, "view.html", data); err != nil {
@@ -343,15 +349,17 @@ func (s *Server) HandleEdit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	data := struct {
-		Note       *org.Note
-		TagsStr    string
-		OrgContent string
-		AllTags    []string
+		Note         *org.Note
+		TagsStr      string
+		OrgContent   string
+		AllTags      []string
+		AssetVersion string
 	}{
-		Note:       note,
-		TagsStr:    strings.Join(note.Tags, ", "),
-		OrgContent: note.BodyOnly,
-		AllTags:    org.GetAllTags(s.notes),
+		Note:         note,
+		TagsStr:      strings.Join(note.Tags, ", "),
+		OrgContent:   note.BodyOnly,
+		AllTags:      org.GetAllTags(s.notes),
+		AssetVersion: s.AssetVersion,
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -599,9 +607,11 @@ func (s *Server) HandlePublish(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) HandleNew(w http.ResponseWriter, r *http.Request) {
 	data := struct {
-		Tags []string
+		Tags         []string
+		AssetVersion string
 	}{
-		Tags: org.GetAllTags(s.notes),
+		Tags:         org.GetAllTags(s.notes),
+		AssetVersion: s.AssetVersion,
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -897,9 +907,11 @@ func (s *Server) doJournalEntry(w http.ResponseWriter, r *http.Request) {
 // HandleCapturePage shows a simple capture form
 func (s *Server) HandleCapturePage(w http.ResponseWriter, r *http.Request) {
 	data := struct {
-		Tags []string
+		Tags         []string
+		AssetVersion string
 	}{
-		Tags: org.GetAllTags(s.notes),
+		Tags:         org.GetAllTags(s.notes),
+		AssetVersion: s.AssetVersion,
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := s.renderTemplate(w, "capture.html", data); err != nil {
@@ -1129,19 +1141,21 @@ func (s *Server) HandlePublishPage(w http.ResponseWriter, r *http.Request) {
 	errorMsg := r.URL.Query().Get("error")
 
 	data := struct {
-		Tag      string
-		Error    string
-		Sites    []struct {
+		Tag          string
+		Error        string
+		Sites        []struct {
 			Name            string
 			Hosts           []string
 			Tag         string
 			PublishedCount  int
 			PrepublishCount int
 		}
+		AssetVersion string
 	}{
-		Tag:   tag,
-		Error: errorMsg,
-		Sites: siteData,
+		Tag:          tag,
+		Error:        errorMsg,
+		Sites:        siteData,
+		AssetVersion: s.AssetVersion,
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -1188,9 +1202,11 @@ func (s *Server) HandleTodos(w http.ResponseWriter, r *http.Request) {
 		ShowCompleted bool
 		TotalOpen     int
 		TotalDone     int
+		AssetVersion  string
 	}{
 		Groups:        groups,
 		ShowCompleted: showCompleted,
+		AssetVersion:  s.AssetVersion,
 	}
 
 	// Count open vs done
@@ -1349,13 +1365,15 @@ func (s *Server) HandleAgenda(w http.ResponseWriter, r *http.Request) {
 	}
 
 	data := struct {
-		Days    []AgendaDay
-		Overdue []AgendaItem
-		Range   string
+		Days         []AgendaDay
+		Overdue      []AgendaItem
+		Range        string
+		AssetVersion string
 	}{
-		Days:    days,
-		Overdue: overdue,
-		Range:   rangeParam,
+		Days:         days,
+		Overdue:      overdue,
+		Range:        rangeParam,
+		AssetVersion: s.AssetVersion,
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -1497,17 +1515,19 @@ func (s *Server) HandleShare(w http.ResponseWriter, r *http.Request) {
 		}
 
 		data := struct {
-			Title      string
-			Body       string
-			Images     []string
-			ImagePaths []string
-			SharedURL  string
+			Title        string
+			Body         string
+			Images       []string
+			ImagePaths   []string
+			SharedURL    string
+			AssetVersion string
 		}{
-			Title:      title,
-			Body:       body,
-			Images:     nil,
-			ImagePaths: nil,
-			SharedURL:  detectedURL,
+			Title:        title,
+			Body:         body,
+			Images:       nil,
+			ImagePaths:   nil,
+			SharedURL:    detectedURL,
+			AssetVersion: s.AssetVersion,
 		}
 
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -1644,17 +1664,19 @@ func (s *Server) HandleShare(w http.ResponseWriter, r *http.Request) {
 	}
 
 	data := struct {
-		Title      string
-		Body       string
-		Images     []string
-		ImagePaths []string
-		SharedURL  string
+		Title        string
+		Body         string
+		Images       []string
+		ImagePaths   []string
+		SharedURL    string
+		AssetVersion string
 	}{
-		Title:      title,
-		Body:       body,
-		Images:     imageURLs,
-		ImagePaths: imagePaths,
-		SharedURL:  sharedURL,
+		Title:        title,
+		Body:         body,
+		Images:       imageURLs,
+		ImagePaths:   imagePaths,
+		SharedURL:    sharedURL,
+		AssetVersion: s.AssetVersion,
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -2455,17 +2477,22 @@ func (s *Server) HandleKagiSummarize(w http.ResponseWriter, r *http.Request) {
 // HandleVoicePage renders the voice recording page
 func (s *Server) HandleVoicePage(w http.ResponseWriter, r *http.Request) {
 	data := struct {
-		Tags []string
+		Tags         []string
+		AssetVersion string
 	}{
-		Tags: org.GetAllTags(s.notes),
+		Tags:         org.GetAllTags(s.notes),
+		AssetVersion: s.AssetVersion,
 	}
 	s.renderTemplate(w, "voice.html", data)
 }
 
 // HandleQuickTodoPage renders the quick todo entry page
 func (s *Server) HandleQuickTodoPage(w http.ResponseWriter, r *http.Request) {
-	// Render with no special data needed
-	var data struct{}
+	data := struct {
+		AssetVersion string
+	}{
+		AssetVersion: s.AssetVersion,
+	}
 	s.renderTemplate(w, "quick-todo.html", data)
 }
 

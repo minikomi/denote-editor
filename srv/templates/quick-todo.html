@@ -1,7 +1,7 @@
 {{define "title"}}Quick Todo{{end}}
 
 {{define "head"}}
-<link rel="stylesheet" href="/static/css/quick-todo.css">
+<link rel="stylesheet" href="/static/css/quick-todo.css?v={{.AssetVersion}}">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 {{end}}
 
@@ -71,5 +71,5 @@
 <script>
 const TODO_NOTE_ID = "20260224T182823";
 </script>
-<script src="/static/js/quick-todo.js"></script>
+<script src="/static/js/quick-todo.js?v={{.AssetVersion}}"></script>
 {{end}}

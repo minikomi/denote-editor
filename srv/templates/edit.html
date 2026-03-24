@@ -12,7 +12,7 @@
     src: url('https://iosevka-webfonts.github.io/iosevka/WOFF2/Iosevka-Heavy.woff2') format('woff2');
 }
 </style>
-<link rel="stylesheet" href="/static/css/edit.css?v=24">
+<link rel="stylesheet" href="/static/css/edit.css?v={{.AssetVersion}}">
 {{end}}
 
 {{define "body"}}
@@ -284,5 +284,5 @@ const DENOTE_CONFIG = {
     allTags: {{.AllTags | json}}
 };
 </script>
-<script src="/static/js/edit.js?v=94"></script>
+<script src="/static/js/edit.js?v={{.AssetVersion}}"></script>
 {{end}}

@@ -1,7 +1,7 @@
 {{define "title"}}Shared Content{{end}}
 
 {{define "head"}}
-<link rel="stylesheet" href="/static/css/share.css">
+<link rel="stylesheet" href="/static/css/share.css?v={{.AssetVersion}}">
 {{end}}
 
 {{define "body"}}
@@ -80,5 +80,5 @@ const DENOTE_CONFIG = {
     sharedURL: {{.SharedURL | json}}
 };
 </script>
-<script src="/static/js/share.js?v=2"></script>
+<script src="/static/js/share.js?v={{.AssetVersion}}"></script>
 {{end}}

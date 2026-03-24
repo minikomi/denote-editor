@@ -5,10 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Research - Denote</title>
     <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/icon-32.png">
-    <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
-    <link rel="manifest" href="/manifest.json">
+    <link rel="apple-touch-icon" href="/static/icons/icon-192.png?v={{.AssetVersion}}">
+    <link rel="manifest" href="/manifest.json?v={{.AssetVersion}}">
     <meta name="theme-color" content="#f5f3e8">
-    <link rel="stylesheet" href="/static/css/research.css?v=1">
+    <link rel="stylesheet" href="/static/css/research.css?v={{.AssetVersion}}">
 </head>
 <body>
     <div class="research-container">
@@ -36,6 +36,6 @@
         </footer>
     </div>
     
-    <script src="/static/js/research.js?v=1"></script>
+    <script src="/static/js/research.js?v={{.AssetVersion}}"></script>
 </body>
 </html>

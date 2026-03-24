@@ -7,10 +7,10 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Denote">
-    <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
-    <link rel="manifest" href="/manifest.json">
+    <link rel="apple-touch-icon" href="/static/icons/icon-192.png?v={{.AssetVersion}}">
+    <link rel="manifest" href="/manifest.json?v={{.AssetVersion}}">
     <title>{{block "title" .}}denote{{end}}</title>
-    <link rel="stylesheet" href="/static/style.css">
+    <link rel="stylesheet" href="/static/style.css?v={{.AssetVersion}}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -21,7 +21,7 @@
     <script>
     // Register service worker
     if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('/sw.js').catch(err => console.log('SW registration failed:', err));
+        navigator.serviceWorker.register('/sw.js?v={{.AssetVersion}}').catch(err => console.log('SW registration failed:', err));
     }
     </script>
     <script>
@@ -61,7 +61,7 @@
                     const manifestLink = document.querySelector('link[rel=manifest]');
                     info += '\nManifest Link: ' + (manifestLink?.href || 'MISSING') + '\n';
                     try {
-                        const resp = await fetch('/manifest.json');
+                        const resp = await fetch('/manifest.json?v={{.AssetVersion}}');
                         info += 'Manifest Status: ' + resp.status + '\n';
                         info += 'Manifest Type: ' + resp.headers.get('content-type') + '\n';
                         const m = await resp.json();

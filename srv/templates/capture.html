@@ -1,7 +1,7 @@
 {{define "title"}}Quick Capture{{end}}
 
 {{define "head"}}
-<link rel="stylesheet" href="/static/css/capture.css">
+<link rel="stylesheet" href="/static/css/capture.css?v={{.AssetVersion}}">
 {{end}}
 
 {{define "body"}}
@@ -26,5 +26,5 @@ const DENOTE_CONFIG = {
     allTags: {{.Tags | json}}
 };
 </script>
-<script src="/static/js/capture.js"></script>
+<script src="/static/js/capture.js?v={{.AssetVersion}}"></script>
 {{end}}

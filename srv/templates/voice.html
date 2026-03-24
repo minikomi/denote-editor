@@ -1,7 +1,7 @@
 {{define "title"}}Voice Note{{end}}
 
 {{define "head"}}
-<link rel="stylesheet" href="/static/css/voice.css">
+<link rel="stylesheet" href="/static/css/voice.css?v={{.AssetVersion}}">
 {{end}}
 
 {{define "body"}}
@@ -76,5 +76,5 @@ const DENOTE_CONFIG = {
     allTags: {{.Tags | json}}
 };
 </script>
-<script src="/static/js/voice.js"></script>
+<script src="/static/js/voice.js?v={{.AssetVersion}}"></script>
 {{end}}

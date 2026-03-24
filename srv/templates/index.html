@@ -4,7 +4,7 @@
 {{if not .Publish}}
 <link href="https://iosevka-webfonts.github.io/iosevka-ss14/iosevka-ss14.css" rel="stylesheet">
 {{end}}
-<link rel="stylesheet" href="/static/css/index.css">
+<link rel="stylesheet" href="/static/css/index.css?v={{.AssetVersion}}">
 {{end}}
 
 {{define "body"}}
@@ -154,5 +154,5 @@
     </div>
 </div>
 
-<script src="/static/js/index.js?v=5"></script>
+<script src="/static/js/index.js?v={{.AssetVersion}}"></script>
 {{end}}
