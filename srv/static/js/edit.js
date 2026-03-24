@@ -110,16 +110,6 @@
             }, 100);
         }
     }
-
-    function refreshOverlaySyncImmediate() {
-        enforceCaretOutsideFoldedContent();
-        // Cancel pending debounced overlay update and refresh now.
-        if (overlayTimeout) clearTimeout(overlayTimeout);
-        overlayTimeout = null;
-        pendingOverlayUpdate = false;
-        updateOverlay();
-    }
-    
     
     // Run any pending updates immediately (for operations that need sync)
     function flushPendingUpdates() {
@@ -225,32 +215,15 @@
         overlay.scrollTop = textarea.scrollTop;
         overlay.scrollLeft = textarea.scrollLeft;
         gutter.scrollTop = textarea.scrollTop;
-        // Ensure overlay line rendering is current while scrolling.
-        scheduleUpdateOverlay();
     });
     
     // Initial resize
     autoResize();
     
-
-    // Keep overlay/cursor visuals in sync on caret, selection, and viewport changes.
-    textarea.addEventListener('select', refreshOverlaySyncImmediate);
-    textarea.addEventListener('click', (e) => {
-        // Enforce outside folded content immediately on click
-        // Wait for caret to move first, then enforce
-        setTimeout(() => {
-            enforceCaretOutsideFoldedContent();
-        }, 0);
-    });
-    textarea.addEventListener('keyup', (e) => {
-        // Arrow/Home/End/Page nav moves caret without input.
-        if (e.key && (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End' || e.key === 'PageUp' || e.key === 'PageDown')) {
-            refreshOverlaySyncImmediate();
-        }
-    });
+    // Update table toolbar on selection change (cursor move)
     document.addEventListener('selectionchange', () => {
         if (document.activeElement === textarea) {
-            enforceCaretOutsideFoldedContent();
+            updateTableToolbar();
         }
     });
 
@@ -350,75 +323,7 @@
         return TABLE_STUB_RE.test(line);
     }
     
-
-    function getFoldedHiddenLineSet() {
-        const hidden = new Set();
-        const lines = textarea.value.split('\n');
-        let foldedUntilLevel = null;
-
-        for (let i = 0; i < lines.length; i++) {
-            const line = lines[i];
-            const headerMatch = line.match(/^(\*+)\s/);
-
-            if (headerMatch) {
-                const headerLevel = headerMatch[1].length;
-
-                if (foldedUntilLevel !== null) {
-                    if (headerLevel <= foldedUntilLevel) {
-                        foldedUntilLevel = null;
-                    } else {
-                        hidden.add(i);
-                    }
-                }
-
-                if (foldedUntilLevel === null && foldedHeaders.has(line.trim())) {
-                    foldedUntilLevel = headerLevel;
-                }
-            } else if (foldedUntilLevel !== null) {
-                hidden.add(i);
-            }
-        }
-
-        return hidden;
-    }
-
-    function getLineIndexFromPos(pos) {
-        if (pos <= 0) return 0;
-        let idx = 0;
-        for (let i = 0; i < pos && i < textarea.value.length; i++) {
-            if (textarea.value[i] === '\n') idx++;
-        }
-        return idx;
-    }
-
-    function getNearestVisibleLineIndex(targetLine, hiddenSet) {
-        const lines = textarea.value.split('\n');
-        if (!hiddenSet.has(targetLine)) return targetLine;
-
-        for (let i = targetLine - 1; i >= 0; i--) {
-            if (!hiddenSet.has(i)) return i;
-        }
-        for (let i = targetLine + 1; i < lines.length; i++) {
-            if (!hiddenSet.has(i)) return i;
-        }
-        return 0;
-    }
-
-    function enforceCaretOutsideFoldedContent() {
-        if (document.activeElement !== textarea) return;
-        if (!foldedHeaders.size) return;
-
-        const hiddenSet = getFoldedHiddenLineSet();
-        if (!hiddenSet.size) return;
-
-        const selStartLine = getLineIndexFromPos(textarea.selectionStart);
-        const selEndLine = getLineIndexFromPos(textarea.selectionEnd);
-        if (!hiddenSet.has(selStartLine) && !hiddenSet.has(selEndLine)) return;
-
-        const targetLine = getNearestVisibleLineIndex(selStartLine, hiddenSet);
-        const targetPos = getLineStartPos(targetLine);
-        textarea.selectionStart = textarea.selectionEnd = targetPos;
-    }
+    function updateOverlay() {
         // Overlay renders from stub content (stubs stay short in spacer divs)
         // renderHighlightedText uses getRealLine() for the rendered table
         overlay.innerHTML = renderHighlightedText(textarea.value);
@@ -793,66 +698,8 @@
                 } else {
                     foldedHeaders.add(headerText);
                 }
-                refreshOverlaySyncImmediate();
+                updateOverlay();
             }
-        }
-    });
-
-    // Handle clicks on the overlay - place caret at the clicked position
-    // This makes the overlay clickable and syncs with textarea cursor
-    overlay.addEventListener('click', (e) => {
-        const lineEl = e.target.closest('.line');
-        if (!lineEl) return;
-        
-        // Check if this line is hidden (folded)
-        if (lineEl.style.display === 'none') {
-            e.preventDefault();
-            e.stopPropagation();
-            // Move caret to nearest visible line
-            const hiddenSet = getFoldedHiddenLineSet();
-            if (hiddenSet.size > 0) {
-                const lineIndex = parseInt(lineEl.dataset.lineIndex || 0);
-                const targetLine = getNearestVisibleLineIndex(lineIndex, hiddenSet);
-                const targetPos = getLineStartPos(targetLine);
-                textarea.focus();
-                textarea.selectionStart = textarea.selectionEnd = targetPos;
-            }
-            return;
-        }
-        
-        // Get click position within the line
-        const lineIndex = parseInt(lineEl.dataset.lineIndex || 0);
-        const lineRect = lineEl.getBoundingClientRect();
-        const clickX = e.clientX - lineRect.left;
-        
-        // Estimate character position based on click X position
-        // Using approximate character width (15px per character for the font)
-        const charWidth = 15; // Approximate, may vary
-        const charOffset = Math.max(0, Math.floor(clickX / charWidth));
-        
-        // Find the line position in textarea
-        const lines = textarea.value.split('\n');
-        let pos = 0;
-        for (let i = 0; i < lineIndex && i < lines.length; i++) {
-            pos += lines[i].length + 1; // +1 for newline
-        }
-        
-        // Place caret at estimated position
-        const targetPos = Math.min(pos + charOffset, pos + (lines[lineIndex] || '').length);
-        textarea.focus();
-        textarea.selectionStart = textarea.selectionEnd = targetPos;
-        
-        // Ensure caret is outside folded content
-        enforceCaretOutsideFoldedContent();
-    });
-
-    // Block double-clicks on hidden lines
-    overlay.addEventListener('dblclick', (e) => {
-        const lineEl = e.target.closest('.line');
-        if (lineEl && lineEl.style.display === 'none') {
-            e.preventDefault();
-            e.stopPropagation();
-            return;
         }
     });
 
