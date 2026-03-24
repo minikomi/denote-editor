@@ -112,6 +112,7 @@
     }
 
     function refreshOverlaySyncImmediate() {
+        enforceCaretOutsideFoldedContent();
         // Cancel pending debounced overlay update and refresh now.
         if (overlayTimeout) clearTimeout(overlayTimeout);
         overlayTimeout = null;
@@ -342,7 +343,75 @@
         return TABLE_STUB_RE.test(line);
     }
     
-    function updateOverlay() {
+
+    function getFoldedHiddenLineSet() {
+        const hidden = new Set();
+        const lines = textarea.value.split('\n');
+        let foldedUntilLevel = null;
+
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i];
+            const headerMatch = line.match(/^(\*+)\s/);
+
+            if (headerMatch) {
+                const headerLevel = headerMatch[1].length;
+
+                if (foldedUntilLevel !== null) {
+                    if (headerLevel <= foldedUntilLevel) {
+                        foldedUntilLevel = null;
+                    } else {
+                        hidden.add(i);
+                    }
+                }
+
+                if (foldedUntilLevel === null && foldedHeaders.has(line.trim())) {
+                    foldedUntilLevel = headerLevel;
+                }
+            } else if (foldedUntilLevel !== null) {
+                hidden.add(i);
+            }
+        }
+
+        return hidden;
+    }
+
+    function getLineIndexFromPos(pos) {
+        if (pos <= 0) return 0;
+        let idx = 0;
+        for (let i = 0; i < pos && i < textarea.value.length; i++) {
+            if (textarea.value[i] === '\n') idx++;
+        }
+        return idx;
+    }
+
+    function getNearestVisibleLineIndex(targetLine, hiddenSet) {
+        const lines = textarea.value.split('\n');
+        if (!hiddenSet.has(targetLine)) return targetLine;
+
+        for (let i = targetLine - 1; i >= 0; i--) {
+            if (!hiddenSet.has(i)) return i;
+        }
+        for (let i = targetLine + 1; i < lines.length; i++) {
+            if (!hiddenSet.has(i)) return i;
+        }
+        return 0;
+    }
+
+    function enforceCaretOutsideFoldedContent() {
+        if (document.activeElement !== textarea) return;
+        if (!foldedHeaders.size) return;
+
+        const hiddenSet = getFoldedHiddenLineSet();
+        if (!hiddenSet.size) return;
+
+        const selStartLine = getLineIndexFromPos(textarea.selectionStart);
+        const selEndLine = getLineIndexFromPos(textarea.selectionEnd);
+        if (!hiddenSet.has(selStartLine) && !hiddenSet.has(selEndLine)) return;
+
+        const targetLine = getNearestVisibleLineIndex(selStartLine, hiddenSet);
+        const targetPos = getLineStartPos(targetLine);
+        textarea.selectionStart = textarea.selectionEnd = targetPos;
+    }
         // Overlay renders from stub content (stubs stay short in spacer divs)
         // renderHighlightedText uses getRealLine() for the rendered table
         overlay.innerHTML = renderHighlightedText(textarea.value);
@@ -717,7 +786,7 @@
                 } else {
                     foldedHeaders.add(headerText);
                 }
-                updateOverlay();
+                refreshOverlaySyncImmediate();
             }
         }
     });
