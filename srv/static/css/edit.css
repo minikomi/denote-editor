@@ -425,30 +425,6 @@ html, body {
     color: #999;
 }
 
-/* Mirror div - invisible clone of textarea for measuring line heights on Safari */
-.editor-mirror {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    min-height: 100%;
-    padding: 20px;
-    font-family: 'Iosevka SS14 Web', 'SF Mono', 'Menlo', monospace;
-    font-size: 15px;
-    font-weight: 600;
-    line-height: 1.7;
-    white-space: pre-wrap;
-    word-wrap: break-word;
-    overflow-wrap: break-word;
-    overflow: hidden;
-    visibility: hidden;
-    pointer-events: none;
-    z-index: 0;
-    /* Must match textarea box model exactly */
-    box-sizing: border-box;
-    border: none;
-}
-
 /* Overlay line styling */
 .editor-overlay .line {
     display: block;
@@ -1352,8 +1328,7 @@ html, body {
 
 /* Adjust editor for bottom toolbar */
 .editor-textarea,
-.editor-overlay,
-.editor-mirror {
+.editor-overlay {
     padding-bottom: 50vh; /* Extra space for scrolling and mobile keyboard */
 }
 

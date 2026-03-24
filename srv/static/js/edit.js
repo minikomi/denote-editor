@@ -328,60 +328,8 @@
         // renderHighlightedText uses getRealLine() for the rendered table
         overlay.innerHTML = renderHighlightedText(textarea.value);
         attachTableBlockHandlers();
-        syncOverlayLineHeights();
         updateGutter();
         updateTableToolbar();
-    }
-
-    // Sync overlay .line div heights to match textarea's actual line rendering.
-    // Fixes cursor misalignment on Safari/iOS where textarea wraps text differently
-    // than a CSS div for the same content (especially long unbroken strings).
-    function syncOverlayLineHeights() {
-        const mirror = document.getElementById('editor-mirror');
-        if (!mirror) return;
-
-        const lines = textarea.value.split('\n');
-        const lineCount = lines.length;
-        if (lineCount === 0) return;
-
-        // Build mirror content: text nodes interleaved with <span> markers at
-        // each line boundary. The span at index i marks the start of line i.
-        // We use a DocumentFragment for performance.
-        const frag = document.createDocumentFragment();
-        for (let i = 0; i < lineCount; i++) {
-            const marker = document.createElement('span');
-            marker.className = 'mirror-line-marker';
-            frag.appendChild(marker);
-            frag.appendChild(document.createTextNode(lines[i]));
-            if (i < lineCount - 1) {
-                frag.appendChild(document.createTextNode('\n'));
-            }
-        }
-        mirror.innerHTML = '';
-        mirror.appendChild(frag);
-
-        // Read marker Y offsets (offsetTop relative to mirror)
-        const markers = mirror.querySelectorAll('.mirror-line-marker');
-        const lineOffsets = Array.from(markers, m => m.offsetTop);
-        // Sentinel: use a trailing marker after the last text node
-        const sentinel = document.createElement('span');
-        mirror.appendChild(sentinel);
-        lineOffsets.push(sentinel.offsetTop);
-        mirror.removeChild(sentinel);
-
-        const lineHeight = parseFloat(getComputedStyle(textarea).lineHeight) || 25.5;
-
-        // Apply min-height to each overlay .line div
-        const lineDivs = overlay.querySelectorAll(':scope > .line, :scope > .table-block > .table-block-spacer > .line');
-        lineDivs.forEach(div => {
-            const idx = parseInt(div.dataset.lineIndex, 10);
-            if (isNaN(idx) || idx >= lineCount) return;
-            const measured = lineOffsets[idx + 1] - lineOffsets[idx];
-            // Round to nearest line height to avoid sub-pixel drift
-            const rounded = Math.round(measured / lineHeight) * lineHeight;
-            const lineH = Math.max(rounded, lineHeight);
-            div.style.minHeight = lineH + 'px';
-        });
     }
     
     
