@@ -2820,7 +2820,12 @@ func (s *Server) HandleResearchPage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), 500)
 		return
 	}
-	tmpl.Execute(w, nil)
+	data := struct {
+		AssetVersion string
+	}{
+		AssetVersion: s.AssetVersion,
+	}
+	tmpl.Execute(w, data)
 }
 
 // HandleResearchAPI handles the research agent API with streaming
