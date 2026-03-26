@@ -26,9 +26,9 @@ import (
 	"github.com/minikomi/denote-web/srv/org"
 	"github.com/rwcarlsen/goexif/exif"
 
-	_ "image/gif"
-	_ "golang.org/x/image/webp"
 	xdraw "golang.org/x/image/draw"
+	_ "golang.org/x/image/webp"
+	_ "image/gif"
 )
 
 // SiteInfo represents a single published site configuration
@@ -45,10 +45,10 @@ type Server struct {
 	TemplatesDir  string
 	StaticDir     string
 	KagiAPIKey    string
-	AssetVersion string
+	AssetVersion  string
 	Sites         []SiteInfo // Published sites configuration
-	PublishTag    string   // Tag marking notes as published (default: "publish")
-	PrepublishTag string   // Tag marking notes as draft published (default: "prepublish")
+	PublishTag    string     // Tag marking notes as published (default: "publish")
+	PrepublishTag string     // Tag marking notes as draft published (default: "prepublish")
 	notes         []*org.Note
 
 	// Build note jobs (polling-based)
@@ -57,7 +57,7 @@ type Server struct {
 func New(notesDir string, opts ...Option) (*Server, error) {
 	_, thisFile, _, _ := runtime.Caller(0)
 	baseDir := filepath.Dir(thisFile)
-		srv := &Server{
+	srv := &Server{
 		NotesDir:      notesDir,
 		TemplatesDir:  filepath.Join(baseDir, "templates"),
 		StaticDir:     filepath.Join(baseDir, "static"),
@@ -192,7 +192,7 @@ type listData struct {
 
 type noteData struct {
 	Note         *org.Note
-	Content      string   // rendered HTML content (can be modified for publish)
+	Content      string // rendered HTML content (can be modified for publish)
 	Backlinks    []*org.Note
 	DisplayTags  []string // tags to display (filtered for publish)
 	Publish      bool     // true for published/static output
@@ -257,20 +257,20 @@ func (s *Server) HandleList(w http.ResponseWriter, r *http.Request) {
 // findBacklinks returns all notes that link to the given identifier using rg
 func (s *Server) findBacklinks(targetID string) []*org.Note {
 	pattern := `\[\[denote:` + targetID + `\]`
-	
+
 	cmd := exec.Command("rg", "-l", pattern, s.NotesDir)
 	out, err := cmd.Output()
 	if err != nil {
 		// rg returns exit code 1 if no matches, which is fine
 		return nil
 	}
-	
+
 	// Parse filenames from rg output
 	files := strings.Split(strings.TrimSpace(string(out)), "\n")
 	if len(files) == 1 && files[0] == "" {
 		return nil
 	}
-	
+
 	// Map filenames to notes
 	var backlinks []*org.Note
 	for _, file := range files {
@@ -315,10 +315,10 @@ func (s *Server) HandleView(w http.ResponseWriter, r *http.Request) {
 	}
 
 	data := noteData{
-		Note:        note,
-		Content:     note.Content,
-		Backlinks:   s.findBacklinks(id),
-		DisplayTags: note.Tags, // show all tags in normal view
+		Note:         note,
+		Content:      note.Content,
+		Backlinks:    s.findBacklinks(id),
+		DisplayTags:  note.Tags, // show all tags in normal view
 		Publish:      false,
 		Site:         "", // empty for normal view
 		AssetVersion: s.AssetVersion,
@@ -330,7 +330,46 @@ func (s *Server) HandleView(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func (s *Server) HandleCodeMirrorDemo(w http.ResponseWriter, r *http.Request) {
+	demoPath := filepath.Join(filepath.Dir(s.StaticDir), "demo-data", "codemirror-demo-note.org")
 
+	content, err := os.ReadFile(demoPath)
+	if err != nil {
+		slog.Warn("read codemirror demo doc", "path", demoPath, "error", err)
+		http.Error(w, "Sample document missing", http.StatusInternalServerError)
+		return
+	}
+
+	sample := struct {
+		Title string `json:"title"`
+		Body  string `json:"body"`
+	}{
+		Title: "CodeMirror Demo Sample",
+		Body:  string(content),
+	}
+	sampleJSON, err := json.Marshal(sample)
+	if err != nil {
+		slog.Warn("marshal codemirror demo doc", "error", err)
+		http.Error(w, "Internal error", http.StatusInternalServerError)
+		return
+	}
+
+	data := struct {
+		AssetVersion string
+		SampleDoc    template.JS
+		SampleSource string
+	}{
+		AssetVersion: s.AssetVersion,
+		SampleDoc:    template.JS(sampleJSON),
+		SampleSource: filepath.ToSlash(filepath.Join("srv", "demo-data", filepath.Base(demoPath))),
+	}
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if err := s.renderTemplate(w, "codemirror-demo.html", data); err != nil {
+		slog.Warn("render template", "error", err)
+		http.Error(w, "Internal error", 500)
+	}
+}
 
 func (s *Server) HandleEdit(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
@@ -388,18 +427,17 @@ func (s *Server) HandleSave(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Parse JSON body
-	var req struct {
-		Title         string `json:"title"`
-		Tags          string `json:"tags"`
-		Date          string `json:"date"`
-		Body          string `json:"body"`
-		HeroImage     string `json:"heroImage"`
+    var req struct {
+		Title     string `json:"title"`
+		Tags      string `json:"tags"`
+		Date      string `json:"date"`
+		Body      string `json:"body"`
+		HeroImage string `json:"heroImage"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid JSON", 400)
 		return
 	}
-
 
 	// Parse tags (normalize to lowercase)
 	var tags []string
@@ -1084,7 +1122,7 @@ func (s *Server) HandlePublishPage(w http.ResponseWriter, r *http.Request) {
 	var siteData []struct {
 		Name            string
 		Hosts           []string
-		Tag         string
+		Tag             string
 		PublishedCount  int
 		PrepublishCount int
 	}
@@ -1128,13 +1166,13 @@ func (s *Server) HandlePublishPage(w http.ResponseWriter, r *http.Request) {
 		siteData = append(siteData, struct {
 			Name            string
 			Hosts           []string
-			Tag         string
+			Tag             string
 			PublishedCount  int
 			PrepublishCount int
 		}{
 			Name:            site.Name,
 			Hosts:           site.Hosts,
-			Tag:         site.Tag,
+			Tag:             site.Tag,
 			PublishedCount:  publishedCount,
 			PrepublishCount: prepublishCount,
 		})
@@ -1144,12 +1182,12 @@ func (s *Server) HandlePublishPage(w http.ResponseWriter, r *http.Request) {
 	errorMsg := r.URL.Query().Get("error")
 
 	data := struct {
-		Tag          string
-		Error        string
-		Sites        []struct {
+		Tag   string
+		Error string
+		Sites []struct {
 			Name            string
 			Hosts           []string
-			Tag         string
+			Tag             string
 			PublishedCount  int
 			PrepublishCount int
 		}
@@ -1270,7 +1308,7 @@ func (s *Server) HandleAgenda(w http.ResponseWriter, r *http.Request) {
 
 	now := time.Now()
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-	
+
 	// Calculate date range
 	var endDate time.Time
 	switch rangeParam {
@@ -1285,7 +1323,7 @@ func (s *Server) HandleAgenda(w http.ResponseWriter, r *http.Request) {
 	// Collect all items with dates
 	var allItems []AgendaItem
 	var overdue []AgendaItem
-	
+
 	for _, note := range s.notes {
 		todos := org.ExtractTodos(note)
 		for _, todo := range todos {
@@ -1293,7 +1331,7 @@ func (s *Server) HandleAgenda(w http.ResponseWriter, r *http.Request) {
 			if todo.State == "DONE" || todo.State == "CANCELLED" || todo.IsChecked {
 				continue
 			}
-			
+
 			if todo.Deadline != nil {
 				deadlineDate := time.Date(todo.Deadline.Year(), todo.Deadline.Month(), todo.Deadline.Day(), 0, 0, 0, 0, now.Location())
 				item := AgendaItem{
@@ -1304,14 +1342,14 @@ func (s *Server) HandleAgenda(w http.ResponseWriter, r *http.Request) {
 				if todo.Deadline.Hour() != 0 || todo.Deadline.Minute() != 0 {
 					item.TimeStr = todo.Deadline.Format("15:04")
 				}
-				
+
 				if deadlineDate.Before(today) {
 					overdue = append(overdue, item)
 				} else if !deadlineDate.After(endDate) {
 					allItems = append(allItems, item)
 				}
 			}
-			
+
 			if todo.Scheduled != nil {
 				schedDate := time.Date(todo.Scheduled.Year(), todo.Scheduled.Month(), todo.Scheduled.Day(), 0, 0, 0, 0, now.Location())
 				item := AgendaItem{
@@ -1322,7 +1360,7 @@ func (s *Server) HandleAgenda(w http.ResponseWriter, r *http.Request) {
 				if todo.Scheduled.Hour() != 0 || todo.Scheduled.Minute() != 0 {
 					item.TimeStr = todo.Scheduled.Format("15:04")
 				}
-				
+
 				// Don't add scheduled items that are past (unlike deadlines which go to overdue)
 				if !schedDate.Before(today) && !schedDate.After(endDate) {
 					allItems = append(allItems, item)
@@ -1334,7 +1372,7 @@ func (s *Server) HandleAgenda(w http.ResponseWriter, r *http.Request) {
 	// Group items by day
 	dayMap := make(map[string]*AgendaDay)
 	var dayOrder []string
-	
+
 	for _, item := range allItems {
 		var date time.Time
 		if item.IsDeadline {
@@ -1343,7 +1381,7 @@ func (s *Server) HandleAgenda(w http.ResponseWriter, r *http.Request) {
 			date = *item.Scheduled
 		}
 		dateKey := date.Format("2006-01-02")
-		
+
 		if _, exists := dayMap[dateKey]; !exists {
 			dayDate := time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, now.Location())
 			dayMap[dateKey] = &AgendaDay{
@@ -1361,7 +1399,7 @@ func (s *Server) HandleAgenda(w http.ResponseWriter, r *http.Request) {
 
 	// Sort days chronologically
 	sort.Strings(dayOrder)
-	
+
 	var days []AgendaDay
 	for _, key := range dayOrder {
 		days = append(days, *dayMap[key])
@@ -1389,17 +1427,17 @@ func (s *Server) HandleAgenda(w http.ResponseWriter, r *http.Request) {
 // HandleToggleTodo toggles a TODO state or checkbox
 func (s *Server) HandleToggleTodo(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	
+
 	// Parse request
 	var req struct {
-		Line     int    `json:"line"`
-		Checkbox bool   `json:"checkbox"`
+		Line     int  `json:"line"`
+		Checkbox bool `json:"checkbox"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid JSON", 400)
 		return
 	}
-	
+
 	// Find the note
 	var note *org.Note
 	for _, n := range s.notes {
@@ -1412,25 +1450,25 @@ func (s *Server) HandleToggleTodo(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	
+
 	// Read file content
 	content, err := os.ReadFile(note.Path)
 	if err != nil {
 		http.Error(w, "Cannot read file", 500)
 		return
 	}
-	
+
 	lines := strings.Split(string(content), "\n")
 	if req.Line < 1 || req.Line > len(lines) {
 		http.Error(w, "Invalid line number", 400)
 		return
 	}
-	
+
 	lineIdx := req.Line - 1
 	line := lines[lineIdx]
 	var newLine string
 	var newState string
-	
+
 	if req.Checkbox {
 		// Toggle checkbox: [ ] <-> [X]
 		if strings.Contains(line, "[ ]") {
@@ -1466,20 +1504,20 @@ func (s *Server) HandleToggleTodo(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	
+
 	lines[lineIdx] = newLine
-	
+
 	// Write back
 	if err := os.WriteFile(note.Path, []byte(strings.Join(lines, "\n")), 0644); err != nil {
 		http.Error(w, "Cannot write file", 500)
 		return
 	}
-	
+
 	slog.Info("toggled todo", "note", id, "line", req.Line, "newState", newState)
-	
+
 	// Reload notes
 	s.reloadNotes()
-	
+
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]string{"state": newState})
 }
@@ -1698,7 +1736,7 @@ func (s *Server) HandleDebugLog(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Failed to read body", 400)
 		return
 	}
-	
+
 	// Write to /tmp/events/ with timestamp filename
 	filename := fmt.Sprintf("/tmp/events/%s.json", time.Now().Format("20060102-150405.000"))
 	if err := os.WriteFile(filename, body, 0644); err != nil {
@@ -1706,7 +1744,7 @@ func (s *Server) HandleDebugLog(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Failed to write log", 500)
 		return
 	}
-	
+
 	w.WriteHeader(200)
 }
 
@@ -2227,7 +2265,7 @@ func serveResizedImage(w http.ResponseWriter, r *http.Request, baseDir, prefix s
 	// URL path needs to be unescaped for file access
 	urlPath := r.URL.Path
 	relPath := strings.TrimPrefix(urlPath, prefix)
-	
+
 	// Unescape URL encoding (e.g., %20 -> space)
 	unescapedPath, err := url.PathUnescape(relPath)
 	if err != nil {
@@ -2253,7 +2291,7 @@ func serveResizedImage(w http.ResponseWriter, r *http.Request, baseDir, prefix s
 	// For non-image files, serve directly
 	ext := strings.ToLower(filepath.Ext(filePath))
 	isImage := ext == ".jpg" || ext == ".jpeg" || ext == ".png" || ext == ".gif" || ext == ".webp"
-	
+
 	if !isImage {
 		http.ServeFile(w, r, filePath)
 		return
@@ -2270,7 +2308,7 @@ func serveResizedImage(w http.ResponseWriter, r *http.Request, baseDir, prefix s
 	// Check cache first
 	cacheKey := getCacheKey(filePath, info.ModTime()) + "-" + sizeKey
 	cachePath := filepath.Join(imageCacheDir, cacheKey+ext)
-	
+
 	if cacheInfo, err := os.Stat(cachePath); err == nil {
 		// Cache hit - serve cached file
 		w.Header().Set("Cache-Control", "public, max-age=31536000")
@@ -2922,6 +2960,7 @@ func (s *Server) Serve(addr string, publishedDir string) error {
 	mux.HandleFunc("GET /note/{id}/edit", s.HandleEdit)
 	mux.HandleFunc("POST /note/{id}/save", s.HandleSave)
 	mux.HandleFunc("POST /note/{id}/append", s.HandleAppendNote)
+	mux.HandleFunc("GET /codemirror-demo", s.HandleCodeMirrorDemo)
 	mux.HandleFunc("GET /api/note/{id}/versions", s.HandleListVersions)
 	mux.HandleFunc("GET /api/note/{id}/version/{timestamp}", s.HandleGetVersion)
 	mux.HandleFunc("POST /api/note/{id}/restore/{timestamp}", s.HandleRestoreVersion)

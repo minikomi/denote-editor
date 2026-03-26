@@ -1,0 +1,181 @@
+.codemirror-demo {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 1.5rem 1rem 3rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
+.demo-header {
+    background: #0f172a;
+    color: #f1f5f9;
+    border-radius: 0.75rem;
+    padding: 1.25rem;
+    box-shadow: 0 15px 35px rgba(15, 23, 42, 0.35);
+}
+
+.demo-header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.75rem;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.demo-title {
+    font-size: 1.2rem;
+    font-weight: 600;
+}
+
+.demo-back {
+    color: #38bdf8;
+    text-decoration: none;
+}
+
+.demo-toolbar {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 1rem;
+    border: 1px solid #e2e8f0;
+    border-radius: 0.75rem;
+    background: #fff;
+}
+
+.demo-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.demo-controls button {
+    border: none;
+    background: #2563eb;
+    color: #fff;
+    padding: 0.5rem 0.85rem;
+    border-radius: 999px;
+    font-size: 0.9rem;
+    cursor: pointer;
+}
+
+.demo-controls button:nth-child(2) {
+    background: #0ea5e9;
+}
+
+.demo-controls button:nth-child(3) {
+    background: #10b981;
+}
+
+.demo-stats {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.85rem;
+    color: #475569;
+}
+
+.demo-commands {
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.demo-commands-label {
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    color: #64748b;
+    letter-spacing: 0.08em;
+}
+
+.demo-command-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.demo-editor-mount .cm-editor {
+    border-radius: 0.75rem;
+    border: 1px solid #cbd5f5;
+    overflow: hidden;
+    min-height: 65vh;
+}
+
+.demo-editor-mount .cm-editor .cm-scroller {
+    font-family: 'JetBrains Mono', "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+    font-size: 0.9rem;
+    line-height: 1.45;
+}
+
+.demo-editor-mount .cm-editor .cm-gutters {
+    background: #e2e8f0;
+    border: none;
+    color: #1e293b;
+}
+
+.demo-inspector {
+    border: 1px solid #e2e8f0;
+    border-radius: 0.75rem;
+    padding: 1rem;
+    background: #fff;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.inspector-actions {
+    display: flex;
+}
+
+.inspector-actions button {
+    border: none;
+    background: #c026d3;
+    color: #fff;
+    padding: 0.5rem 0.85rem;
+    border-radius: 999px;
+    font-size: 0.9rem;
+    cursor: pointer;
+}
+
+.inspector-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 1rem;
+}
+
+.inspector-panel {
+    border: 1px solid #e2e8f0;
+    border-radius: 0.75rem;
+    padding: 0.75rem;
+    background: #f8fafc;
+}
+
+.inspector-panel h3 {
+    margin-top: 0;
+    margin-bottom: 0.5rem;
+    font-size: 0.95rem;
+    color: #0f172a;
+}
+
+.inspector-pre {
+    background: #0f172a;
+    color: #f8fafc;
+    padding: 0.5rem;
+    border-radius: 0.5rem;
+    min-height: 120px;
+    font-size: 0.8rem;
+    overflow: auto;
+}
+
+@media (max-width: 640px) {
+    .codemirror-demo {
+        padding: 1rem;
+    }
+
+    .demo-header {
+        border-radius: 0.5rem;
+    }
+
+    .demo-controls button {
+        flex: 1 1 46%;
+        justify-content: center;
+    }
+}

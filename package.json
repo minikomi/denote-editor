@@ -1,0 +1,32 @@
+{
+  "name": "denote-editor",
+  "version": "1.0.0",
+  "description": "A mobile-friendly web interface for viewing and editing [Denote](https://protesilaos.com/emacs/denote) org-mode notes.",
+  "main": "index.js",
+  "scripts": {
+    "build:codemirror": "esbuild srv/static/js/codemirror-demo.js --bundle --format=esm --sourcemap --outfile=srv/static/js/dist/codemirror-demo.bundle.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/minikomi/denote-editor.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/minikomi/denote-editor/issues"
+  },
+  "homepage": "https://github.com/minikomi/denote-editor#readme",
+  "devDependencies": {
+    "esbuild": "^0.27.4"
+  },
+  "dependencies": {
+    "@codemirror/commands": "^6.3.3",
+    "@codemirror/lang-markdown": "^6.2.1",
+    "@codemirror/language": "^6.9.2",
+    "@codemirror/state": "^6.6.0",
+    "@codemirror/view": "^6.26.3"
+  }
+}

@@ -5,6 +5,9 @@ denote-srv-*
 
 # Build artifacts
 bin/
+node_modules/
+.gocache/
+.gomodcache/
 
 # Published output
 published/
