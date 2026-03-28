@@ -216,6 +216,7 @@
         scheduleAutoResize();
         scheduleSave();
     });
+
     
     // No scroll sync needed anymore - page scrolls instead
     // But keep it in case of any edge cases
@@ -224,6 +225,7 @@
         overlay.scrollLeft = textarea.scrollLeft;
         gutter.scrollTop = textarea.scrollTop;
     });
+
     
     // Initial resize
     autoResize();
@@ -234,6 +236,7 @@
             updateTableToolbar();
         }
     });
+
 
     // On mobile, tap on a table stub line auto-opens the table editor
     let tableAutoOpenTouchStart = null;
@@ -256,6 +259,7 @@
             }
         }, 50);
     });
+
     
     // ==================== TABLE STUB SYSTEM ====================
     // Table lines in textarea are replaced with short stubs so they never wrap.
@@ -360,13 +364,16 @@
                     openTableFromBlock(el);
                 }
             });
+
             
             el.addEventListener('click', (e) => {
                 e.preventDefault();
                 e.stopPropagation();
                 openTableFromBlock(el);
             });
+
         });
+
     }
     
     function openTableFromBlock(el) {
@@ -570,17 +577,20 @@
             const label = type === 'uploading' ? `⏳ Uploading ${rest.split(':').pop()}` : '✨ Summarizing...';
             return `<span class="processing-placeholder">${label}</span>`;
         });
+
         
         // Failed placeholders
         html = html.replace(/\[\[(upload failed|summarize failed):([^\]]+)\]\]/g, (match, type, msg) => {
             return `<span class="failed-placeholder">❌ ${type}: ${msg}</span>`;
         });
+
         
         // Org-mode links: [[url][desc]] or [[url]]
         html = html.replace(/\[\[([^\]]+)\](?:\[([^\]]+)\])?\]/g, (match, url, desc) => {
             const displayText = desc || url;
             return `<span class="org-link-syntax"><span class="org-link-bracket">[[</span><span class="org-link-url">${url}</span>${desc ? `<span class="org-link-bracket">][</span><span class="org-link-desc">${desc}</span>` : ''}<span class="org-link-bracket">]]</span></span>`;
         });
+
         return html;
     }
     
@@ -689,6 +699,7 @@
             toggle.style.top = (lineRect.top - overlayRect.top) + 'px';
             gutter.appendChild(toggle);
         });
+
         
         // Match gutter height to overlay height
         gutter.style.height = overlay.scrollHeight + 'px';
@@ -710,6 +721,7 @@
             }
         }
     });
+
 
     // ==================== SAVE ====================
     
@@ -741,6 +753,7 @@
                     heroImage: heroImage
                 })
             });
+
             
             if (response.ok) {
                 isDirty = false;
@@ -780,6 +793,7 @@
             e.returnValue = '';
         }
     });
+
     
     // Intercept back button - wait for uploads and save to complete
     document.querySelector('.editor-back').addEventListener('click', async (e) => {
@@ -804,6 +818,7 @@
             window.location.href = e.target.href;
         }
     });
+
     
     // ==================== TEXT MANIPULATION HELPERS ====================
     
@@ -949,6 +964,7 @@
                 return indent + '- ' + line.trimStart();
             }
         });
+
         
         replaceLines(firstLineStart, lastLineEnd, newLines);
         textarea.focus();
@@ -1189,6 +1205,7 @@
         }
     });
 
+
     // ==================== SMART ENTER ====================
     
     textarea.addEventListener('keydown', (e) => {
@@ -1275,6 +1292,7 @@
             }
         }
     });
+
     
     // ==================== TABLE SUPPORT ====================
     
@@ -1613,6 +1631,7 @@
             case 'versions': openVersionsModal(); break;
         }
     });
+
     
     // Also handle clicks in overflow menu (same actions)
     overflowMenu.addEventListener('click', (e) => {
@@ -1638,6 +1657,7 @@
             closeOverflow();
         }
     });
+
     
     toolbarTable.addEventListener('click', (e) => {
         const btn = e.target.closest('button');
@@ -1666,6 +1686,7 @@
         }
         textarea.focus();
     });
+
     
     tableOverflow.addEventListener('click', (e) => {
         const btn = e.target.closest('button');
@@ -1688,6 +1709,7 @@
         tableOverflow.classList.remove('visible');
         textarea.focus();
     });
+
     
     // ==================== HELPER FUNCTIONS ====================
     
@@ -1706,6 +1728,7 @@
                 headers.push({ index: i, level: match[1].length, text: line.trim() });
             }
         });
+
         
         if (headers.length === 0) return;
         
@@ -1727,6 +1750,7 @@
                     foldedHeaders.add(h.text);
                 }
             });
+
         }
         
         updateOverlay();
@@ -1829,6 +1853,7 @@
             // Show date picker
             showDatePicker(lineIndex, action);
         });
+
     }
     
     function showDatePicker(lineIndex, type) {
@@ -1889,6 +1914,7 @@
                 overlay.remove();
             }
         });
+
     }
     
     function formatOrgDate(dateStr, timeStr, timeEndStr) {
@@ -1983,6 +2009,7 @@
             const indent = line.match(/^(\s*)/)[1];
             return indent + '- [ ] ' + line.trimStart();
         });
+
         
         replaceLines(firstLineStart, lastLineEnd, newLines);
         textarea.focus();
@@ -2410,6 +2437,7 @@
     document.querySelectorAll('.link-tab').forEach(tab => {
         tab.addEventListener('click', () => selectTab(tab.dataset.tab));
     });
+
     
     document.getElementById('link-modal-close').addEventListener('click', () => linkModal.classList.remove('open'));
     document.getElementById('link-modal-cancel').addEventListener('click', () => linkModal.classList.remove('open'));
@@ -2449,6 +2477,7 @@
         linkModal.classList.remove('open');
         textarea.focus();
     });
+
     
     document.getElementById('link-modal-delete').addEventListener('click', () => {
         if (editingLink) {
@@ -2460,6 +2489,7 @@
         linkModal.classList.remove('open');
         textarea.focus();
     });
+
     
     // Page search
     let searchTimeout = null;
@@ -2468,6 +2498,7 @@
         if (searchTimeout) clearTimeout(searchTimeout);
         searchTimeout = setTimeout(searchPages, 200);
     });
+
     
     async function searchPages() {
         const query = linkPageSearch.value.trim();
@@ -2485,6 +2516,7 @@
             const response = await fetch(`/api/search?q=${encodeURIComponent(query)}`, {
                 signal: searchAbortController.signal
             });
+
             const notes = await response.json() || [];  // Handle null response
             
             linkPageResults.innerHTML = '';
@@ -2504,6 +2536,7 @@
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({ title: query, tags: '', body: '' })
                         });
+
                         if (!createResp.ok) throw new Error('Failed to create page');
                         const result = await createResp.json();
                         selectedPage = { id: result.id, title: query };
@@ -2514,6 +2547,7 @@
                         console.error('Create page error:', err);
                     }
                 });
+
                 linkPageResults.appendChild(createDiv);
             }
             
@@ -2527,8 +2561,10 @@
                     linkPageSelected.style.display = '';
                     linkPageResults.classList.remove('has-results');
                 });
+
                 linkPageResults.appendChild(div);
             });
+
             linkPageResults.classList.toggle('has-results', notes.length > 0 || !exactMatch);
         } catch (err) {
             if (err.name !== 'AbortError') {
@@ -2541,6 +2577,7 @@
         selectedPage = null;
         linkPageSelected.style.display = 'none';
     });
+
     
     // ==================== DATE MODAL ====================
     
@@ -2563,6 +2600,7 @@
         }
         dateModal.classList.add('open');
     });
+
     
     document.getElementById('date-modal-close').addEventListener('click', () => dateModal.classList.remove('open'));
     document.getElementById('date-modal-cancel').addEventListener('click', () => dateModal.classList.remove('open'));
@@ -2578,6 +2616,7 @@
         }
         dateModal.classList.remove('open');
     });
+
     
     // ==================== CAPTION MODAL ====================
     
@@ -2654,6 +2693,7 @@
         }
         captionModal.classList.remove('open');
     });
+
     
     document.getElementById('caption-modal-remove').addEventListener('click', () => {
         if (captionLineIndex >= 0) {
@@ -2674,6 +2714,7 @@
         }
         captionModal.classList.remove('open');
     });
+
     
     // ==================== PROPERTIES MODAL ====================
     
@@ -2770,8 +2811,10 @@
                     propsList.innerHTML = '<div class="props-empty">No properties. Click + to add.</div>';
                 }
             });
+
             propsList.appendChild(row);
         });
+
     }
     
     document.getElementById('props-add-btn').addEventListener('click', () => {
@@ -2791,9 +2834,11 @@
                 propsList.innerHTML = '<div class="props-empty">No properties. Click + to add.</div>';
             }
         });
+
         propsList.appendChild(row);
         row.querySelector('.props-key-input').focus();
     });
+
     
     document.getElementById('props-modal-close').addEventListener('click', () => propsModal.classList.remove('open'));
     document.getElementById('props-modal-cancel').addEventListener('click', () => propsModal.classList.remove('open'));
@@ -2807,6 +2852,7 @@
             const value = row.querySelector('.props-value-input').value.trim();
             if (key) props.push({ key, value });
         });
+
         
         const lines = textarea.value.split('\n');
         
@@ -2844,6 +2890,7 @@
         propsModal.classList.remove('open');
         textarea.focus();
     });
+
     
     // ==================== TABLE EDITOR MODAL ====================
     
@@ -2914,7 +2961,9 @@
             row.forEach((cell, ci) => {
                 colWidths[ci] = Math.max(colWidths[ci], (cell || '').length);
             });
+
         });
+
 
         tableEditorData.rows.forEach((row, ri) => {
             const tr = document.createElement('tr');
@@ -2933,21 +2982,26 @@
                 input.addEventListener('input', (e) => {
                     tableEditorData.rows[ri][ci] = e.target.value;
                 });
+
                 
                 input.addEventListener('focus', () => {
                     selectedCell = { row: ri, col: ci };
                     updateSelectedCell();
                 });
+
                 
                 input.addEventListener('keydown', (e) => {
                     handleTableEditorKey(e, ri, ci);
                 });
+
                 
                 td.appendChild(input);
                 tr.appendChild(td);
             });
+
             tbody.appendChild(tr);
         });
+
         
         updateSelectedCell();
         updateTableEditorOverflow();
@@ -2963,6 +3017,7 @@
                 const atEnd = scroll.scrollLeft + scroll.clientWidth >= scroll.scrollWidth - 2;
                 scroll.classList.toggle('has-overflow', !atEnd && scroll.scrollWidth > scroll.clientWidth + 2);
             });
+
         }
         requestAnimationFrame(() => {
             if (scroll.scrollWidth > scroll.clientWidth + 2) {
@@ -2971,6 +3026,7 @@
                 scroll.classList.remove('has-overflow');
             }
         });
+
     }
     
     function updateSelectedCell() {
@@ -3031,6 +3087,7 @@
         tableEditorData.rows.forEach((row, i) => {
             row.push(i === 0 ? 'New' : '');
         });
+
         renderTableEditorGrid();
     }
     
@@ -3080,6 +3137,7 @@
             row[col] = row[newCol];
             row[newCol] = temp;
         });
+
         selectedCell.col = newCol;
         renderTableEditorGrid();
         focusCell(selectedCell.row, selectedCell.col);
@@ -3102,6 +3160,7 @@
                 lines.push('|' + colWidths.map(w => '-'.repeat(w + 2)).join('+') + '|');
             }
         });
+
         return lines.join('\n');
     }
     
@@ -3213,6 +3272,7 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ text: textToSummarize })
             });
+
             
             if (!response.ok) {
                 const err = await response.text();
@@ -3277,6 +3337,7 @@
                 item.addEventListener('click', () => showVersionPreview(v));
                 versionsList.appendChild(item);
             });
+
         } catch (err) {
             versionsList.innerHTML = '<div class="versions-empty">Error loading versions</div>';
             console.error('Versions error:', err);
@@ -3304,6 +3365,7 @@
         versionsList.style.display = '';
         versionsRestoreBtn.style.display = 'none';
     });
+
     
     versionsRestoreBtn.addEventListener('click', () => {
         if (selectedVersion) {
@@ -3313,6 +3375,7 @@
         }
         versionsModal.classList.remove('open');
     });
+
     
     document.getElementById('versions-modal-close').addEventListener('click', () => versionsModal.classList.remove('open'));
     document.getElementById('versions-modal-cancel').addEventListener('click', () => versionsModal.classList.remove('open'));
@@ -3403,6 +3466,7 @@
                         type: 'image/jpeg',
                         lastModified: file.lastModified,
                     });
+
                     console.log(`Compressed ${file.name}: ${(file.size/1024).toFixed(0)}KB → ${(compressed.size/1024).toFixed(0)}KB`);
                     resolve(compressed);
                 }, 'image/jpeg', quality);
@@ -3415,6 +3479,7 @@
 
             img.src = url;
         });
+
     }
 
     function uploadImage(file, placeholder, uploadId, retries = 2) {
@@ -3431,6 +3496,7 @@
                     updateUploadProgress();
                 }
             });
+
             
             xhr.addEventListener('load', () => {
                 if (xhr.status === 200) {
@@ -3444,6 +3510,7 @@
                     reject(new Error(xhr.responseText || 'Upload failed'));
                 }
             });
+
             
             xhr.addEventListener('error', () => {
                 if (retries > 0) {
@@ -3456,6 +3523,7 @@
                     reject(new Error('Network error'));
                 }
             });
+
             xhr.addEventListener('abort', () => reject(new Error('Upload aborted')));
             
             // Timeout: 30 seconds
@@ -3471,10 +3539,12 @@
                     reject(new Error('Upload timed out'));
                 }
             });
+
             
             xhr.open('POST', '/api/upload-image');
             xhr.send(formData);
         });
+
     }
     
     imageFileInput.addEventListener('change', (e) => {
@@ -3487,6 +3557,7 @@
             const id = Date.now() + '-' + i;
             return { file, id, text: `[[uploading:${id}:${file.name}]]` };
         });
+
         
         // Insert all placeholders at cursor
         const allPlaceholders = placeholders.map(p => p.text).join('\n');
@@ -3544,8 +3615,11 @@
                     delete uploadProgressData[id];
                     updateUploadProgress();
                 });
+
         });
+
     });
+
     
     // ==================== VOICE RECORDER ====================
     
@@ -3793,8 +3867,10 @@
                 e.preventDefault();
                 selectTag(tag);
             });
+
             tagsDropdown.appendChild(item);
         });
+
         tagDropdownIndex = -1;
         tagsDropdown.classList.add('open');
     }
@@ -3813,6 +3889,7 @@
     tagsInput.addEventListener('blur', () => {
         setTimeout(() => tagsDropdown.classList.remove('open'), 150);
     });
+
     
     tagsInput.addEventListener('keydown', (e) => {
         const items = tagsDropdown.querySelectorAll('.tags-dropdown-item');
@@ -3833,6 +3910,7 @@
             tagsDropdown.classList.remove('open');
         }
     });
+
     
     // ==================== DOUBLE TAP FOR TODO ====================
     
@@ -3915,6 +3993,7 @@
                     foundLine = line;
                 }
             });
+
             
             if (foundLine) {
                 const lineIndex = parseInt(foundLine.dataset.lineIndex);
@@ -4097,6 +4176,7 @@
         heroImageFileInput.click();
     });
 
+
     // Handle hero image upload
     async function handleHeroImageUpload(e) {
         const file = e.target.files[0];
@@ -4115,10 +4195,11 @@
                 body: formData
             });
 
+
             if (!response.ok) throw new Error('Upload failed');
 
             const data = await response.json();
-            const imagePath = '/images/' + data.filename;
+            const imagePath = 'images/' + data.filename;
 
             // Update the hidden input with the image path
             heroImageValue.value = imagePath;
@@ -4151,6 +4232,7 @@
         // Mark as dirty and schedule save
         scheduleSave();
     });
+
 
     // ==================== HERO IMAGE HANDLING ====================
 
@@ -4177,6 +4259,7 @@
         heroImageFileInput.click();
     });
 
+
     // Handle hero image upload
     async function handleHeroImageUpload(e) {
         const file = e.target.files[0];
@@ -4195,10 +4278,11 @@
                 body: formData
             });
 
+
             if (!response.ok) throw new Error('Upload failed');
 
             const data = await response.json();
-            const imagePath = '/images/' + data.filename;
+            const imagePath = 'images/' + data.filename;
 
             // Update the hidden input with the image path
             heroImageValue.value = imagePath;
@@ -4217,6 +4301,12 @@
         }
     }
 
+
+    // Listen for hero image value changes to trigger save
+    heroImageValue.addEventListener('input', function() {
+        scheduleSave();
+    });
+
     // Remove hero image button click
     heroImageRemove.addEventListener('click', function(e) {
         e.preventDefault();
@@ -4231,5 +4321,6 @@
         // Mark as dirty and schedule save
         scheduleSave();
     });
+
 
 })();
