@@ -354,12 +354,14 @@ func (s *Server) HandleEdit(w http.ResponseWriter, r *http.Request) {
 		OrgContent   string
 		AllTags      []string
 		AssetVersion string
+		HeroImage    string
 	}{
 		Note:         note,
 		TagsStr:      strings.Join(note.Tags, ", "),
 		OrgContent:   note.BodyOnly,
 		AllTags:      org.GetAllTags(s.notes),
 		AssetVersion: s.AssetVersion,
+		HeroImage:    note.HeroImage,
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -391,6 +393,7 @@ func (s *Server) HandleSave(w http.ResponseWriter, r *http.Request) {
 		Tags          string `json:"tags"`
 		Date          string `json:"date"`
 		Body          string `json:"body"`
+		HeroImage     string `json:"heroImage"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid JSON", 400)
@@ -426,7 +429,7 @@ func (s *Server) HandleSave(w http.ResponseWriter, r *http.Request) {
 
 	// Normalize body - preserve internal newlines for paragraph breaks
 	body := strings.ReplaceAll(req.Body, "\r\n", "\n")
-	frontmatter := org.GenerateFrontmatter(req.Title, noteDate, tags, note.Identifier)
+	frontmatter := org.GenerateFrontmatter(req.Title, noteDate, tags, note.Identifier, req.HeroImage)
 	var content string
 	if body != "" {
 		content = frontmatter + "\n" + body + "\n"

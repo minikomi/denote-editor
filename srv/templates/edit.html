@@ -37,6 +37,21 @@
         <div id="date-display" class="meta-date" data-date="{{.Note.DateStr}}">{{.Note.DateStr}}</div>
     </div>
 
+    <div class="hero-image-section" id="hero-image-section">
+        <div class="hero-image-preview" id="hero-image-preview" {{if not .Note.HeroImage}}style="display:none;"{{end}}>
+            <img id="hero-image-img" src="{{.Note.HeroImage}}" alt="Hero image">
+            <button type="button" class="hero-image-remove" id="hero-image-remove" title="Remove hero image">✕</button>
+        </div>
+        <button type="button" class="hero-image-add-btn" id="hero-image-add-btn">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                <circle cx="8.5" cy="8.5" r="1.5"/>
+                <polyline points="21 15 16 10 5 21"/>
+            </svg>
+            Add Hero Image
+        </button>
+    </div>
+
     <div class="editor-wrapper">
         <div id="gutter" class="editor-gutter"></div>
         <div class="editor-area">
@@ -280,8 +295,10 @@
 const DENOTE_CONFIG = {
     noteId: '{{.Note.Identifier}}',
     initialContent: {{.OrgContent | json}},
-    allTags: {{.AllTags | json}}
+    allTags: {{.AllTags | json}},
+    heroImage: {{.HeroImage | json}}
 };
 </script>
-<script src="/static/js/edit.js?v=94"></script>
+<input type="hidden" id="hero-image-value" value="{{.Note.HeroImage}}">
+<script src="/static/js/edit.js?v=96"></script>
 {{end}}

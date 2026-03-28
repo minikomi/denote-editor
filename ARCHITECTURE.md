@@ -465,6 +465,16 @@ The editor toolbar is fixed at the bottom of the screen for easier thumb access 
 | 🖼 Images | Toggle image previews |
 | 🕒 History | Version history |
 
+### Hero Image
+
+The editor header includes a **Hero Image** section for adding a featured image to the note. This image appears on the index page card when browsing notes.
+
+- **Add** - Click the "Add Hero Image" button to upload an image
+- **Change** - Upload a new image to replace the existing hero
+- **Remove** - Click the ✕ button to remove the hero image
+
+The hero image is stored in the note's frontmatter as `#+HERO_IMAGE: /images/filename.jpg`
+
 ### TODO Cycle Button
 
 The ☐ TODO button in the overflow menu cycles through TODO states on the current line:
@@ -761,6 +771,16 @@ When searching or filtering by tag:
 
 Clicking a tag badge filters to notes with that tag. The `?tag=` parameter can be combined with `?q=` for search within a tag.
 
+### Card Display with Hero Images
+
+Notes are displayed as blog-style cards on the index page. Cards show:
+- **Hero image** (if `#+HERO_IMAGE:` is set in frontmatter)
+- **Title** (prominent heading)
+- **Date** and **tags**
+- **Snippet** (for body search matches)
+
+The hero image appears at the top of the card with a 140px height and object-fit cover. Cards have rounded corners and subtle shadows on hover.
+
 ---
 
 ## File Conventions
@@ -787,7 +807,10 @@ YYYYMMDDTHHMMSS--slug-title__tag1_tag2.org
 #+date:       [2025-01-15 Wed 19:03]
 #+filetags:   :tag1:tag2:
 #+identifier: 20250115T190342
+#+HERO_IMAGE: /images/20250115-photo.jpg
 ```
+
+**Hero Image:** The `#+HERO_IMAGE:` frontmatter field specifies a hero image for blog-style card display on the index page. The value should be a path to an image in the notes directory (e.g., `/images/filename.jpg`). When set, the note card on the index page displays the image at the top. In the edit screen, users can add, change, or remove the hero image using the UI controls in the header area.
 
 ### Storage Locations
 

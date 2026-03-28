@@ -13,7 +13,15 @@
     
     const noteId = DENOTE_CONFIG.noteId;
     const initialContent = DENOTE_CONFIG.initialContent || '';
-    
+
+    // Hero image elements
+    const heroImageSection = document.getElementById('hero-image-section');
+    const heroImageAddBtn = document.getElementById('hero-image-add-btn');
+    const heroImagePreview = document.getElementById('hero-image-preview');
+    const heroImageImg = document.getElementById('hero-image-img');
+    const heroImageRemove = document.getElementById('hero-image-remove');
+    const heroImageValue = document.getElementById('hero-image-value');
+
     // State
     let isDirty = false;
     let isSaving = false;
@@ -716,7 +724,11 @@
         if (!isDirty) return;
         isSaving = true;
         status.className = 'editor-status saving';
-        
+
+        // Get hero image value
+        const heroImageInput = document.getElementById('hero-image-value');
+        const heroImage = heroImageInput ? heroImageInput.value : '';
+
         try {
             const response = await fetch(`/note/${noteId}/save`, {
                 method: 'POST',
@@ -725,7 +737,8 @@
                     title: titleInput.value,
                     tags: tagsInput.value,
                     date: currentDateStr,
-                    body: stubsToContent(textarea.value)
+                    body: stubsToContent(textarea.value),
+                    heroImage: heroImage
                 })
             });
             
@@ -4058,5 +4071,165 @@
     };
     
     console.log('Editor initialized (textarea + overlay mode)');
-    
+
+    // ==================== HERO IMAGE HANDLING ====================
+
+    // Initialize hero image based on config
+    if (DENOTE_CONFIG.heroImage) {
+        heroImageImg.src = DENOTE_CONFIG.heroImage;
+        heroImagePreview.style.display = 'block';
+        heroImageAddBtn.style.display = 'none';
+    }
+
+    // Add click handler for hero image add button
+    heroImageAddBtn.addEventListener('click', function() {
+        // Create hidden file input if needed
+        let heroImageFileInput = document.getElementById('hero-image-file-input');
+        if (!heroImageFileInput) {
+            heroImageFileInput = document.createElement('input');
+            heroImageFileInput.type = 'file';
+            heroImageFileInput.id = 'hero-image-file-input';
+            heroImageFileInput.accept = 'image/*';
+            heroImageFileInput.style.display = 'none';
+            heroImageFileInput.addEventListener('change', handleHeroImageUpload);
+            document.body.appendChild(heroImageFileInput);
+        }
+        heroImageFileInput.click();
+    });
+
+    // Handle hero image upload
+    async function handleHeroImageUpload(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        // Reset preview state while uploading
+        heroImagePreview.style.display = 'none';
+        heroImageAddBtn.style.display = 'flex';
+
+        const formData = new FormData();
+        formData.append('images', file);
+
+        try {
+            const response = await fetch('/api/upload-image', {
+                method: 'POST',
+                body: formData
+            });
+
+            if (!response.ok) throw new Error('Upload failed');
+
+            const data = await response.json();
+            const imagePath = '/images/' + data.filename;
+
+            // Update the hidden input with the image path
+            heroImageValue.value = imagePath;
+            heroImageImg.src = imagePath;
+
+            // Mark as dirty and schedule save
+            scheduleSave();
+
+        } catch (err) {
+            console.error('Hero image upload failed:', err);
+            alert('Failed to upload image');
+            // Reset preview on error
+            heroImagePreview.style.display = 'none';
+            heroImageAddBtn.style.display = 'flex';
+            heroImageValue.value = '';
+        }
+    }
+
+    // Remove hero image button click
+    heroImageRemove.addEventListener('click', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+
+        // Clear the hero image
+        heroImageValue.value = '';
+        heroImageImg.src = '';
+        heroImagePreview.style.display = 'none';
+        heroImageAddBtn.style.display = 'flex';
+
+        // Mark as dirty and schedule save
+        scheduleSave();
+    });
+
+    // ==================== HERO IMAGE HANDLING ====================
+
+    // Initialize hero image based on config
+    if (DENOTE_CONFIG.heroImage) {
+        heroImageImg.src = DENOTE_CONFIG.heroImage;
+        heroImagePreview.style.display = 'block';
+        heroImageAddBtn.style.display = 'none';
+    }
+
+    // Add click handler for hero image add button
+    heroImageAddBtn.addEventListener('click', function() {
+        // Create hidden file input if needed
+        let heroImageFileInput = document.getElementById('hero-image-file-input');
+        if (!heroImageFileInput) {
+            heroImageFileInput = document.createElement('input');
+            heroImageFileInput.type = 'file';
+            heroImageFileInput.id = 'hero-image-file-input';
+            heroImageFileInput.accept = 'image/*';
+            heroImageFileInput.style.display = 'none';
+            heroImageFileInput.addEventListener('change', handleHeroImageUpload);
+            document.body.appendChild(heroImageFileInput);
+        }
+        heroImageFileInput.click();
+    });
+
+    // Handle hero image upload
+    async function handleHeroImageUpload(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        // Reset preview state while uploading
+        heroImagePreview.style.display = 'none';
+        heroImageAddBtn.style.display = 'flex';
+
+        const formData = new FormData();
+        formData.append('images', file);
+
+        try {
+            const response = await fetch('/api/upload-image', {
+                method: 'POST',
+                body: formData
+            });
+
+            if (!response.ok) throw new Error('Upload failed');
+
+            const data = await response.json();
+            const imagePath = '/images/' + data.filename;
+
+            // Update the hidden input with the image path
+            heroImageValue.value = imagePath;
+            heroImageImg.src = imagePath;
+
+            // Mark as dirty and schedule save
+            scheduleSave();
+
+        } catch (err) {
+            console.error('Hero image upload failed:', err);
+            alert('Failed to upload image');
+            // Reset preview on error
+            heroImagePreview.style.display = 'none';
+            heroImageAddBtn.style.display = 'flex';
+            heroImageValue.value = '';
+        }
+    }
+
+    // Remove hero image button click
+    heroImageRemove.addEventListener('click', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+
+        // Clear the hero image
+        heroImageValue.value = '';
+        heroImageImg.src = '';
+        heroImagePreview.style.display = 'none';
+        heroImageAddBtn.style.display = 'flex';
+
+        // Mark as dirty and schedule save
+        scheduleSave();
+    });
+
 })();

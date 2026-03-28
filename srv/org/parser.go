@@ -25,6 +25,7 @@ type Note struct {
 	ModTime    time.Time // File modification time
 	Tags       []string
 	Identifier string
+	HeroImage  string // Hero image path from #+HERO_IMAGE
 	Content    string
 	RawContent string
 	BodyOnly   string // Content without frontmatter
@@ -32,10 +33,11 @@ type Note struct {
 }
 
 var (
-	titleRe      = regexp.MustCompile(`^#\+title:\s*(.+)$`)
-	dateRe       = regexp.MustCompile(`^#\+date:\s*\[(.+?)\]`)
-	filetagsRe   = regexp.MustCompile(`^#\+filetags:\s*:(.+):$`)
-	identifierRe = regexp.MustCompile(`^#\+identifier:\s*(.+)$`)
+	titleRe       = regexp.MustCompile(`^#\+title:\s*(.+)$`)
+	dateRe        = regexp.MustCompile(`^#\+date:\s*\[(.+?)\]`)
+	filetagsRe    = regexp.MustCompile(`^#\+filetags:\s*:(.+):$`)
+	identifierRe  = regexp.MustCompile(`^#\+identifier:\s*(.+)$`)
+	heroImageRe   = regexp.MustCompile(`^#\+HERO_IMAGE:\s*(.+)$`)
 	headingRe    = regexp.MustCompile(`^(\*+)\s+(.+)$`)
 	linkRe       = regexp.MustCompile(`\[\[([^\]]+)\](?:\[([^\]]+)\])?\]`)
 	// Org-mode emphasis patterns with proper boundary detection
@@ -125,6 +127,11 @@ func ParseFile(path string) (*Note, error) {
 			}
 			if m := identifierRe.FindStringSubmatch(line); m != nil {
 				note.Identifier = m[1]
+				contentLines = append(contentLines, line)
+				continue
+			}
+			if m := heroImageRe.FindStringSubmatch(line); m != nil {
+				note.HeroImage = m[1]
 				contentLines = append(contentLines, line)
 				continue
 			}
@@ -612,7 +619,7 @@ func GenerateFilename(identifier, title string, tags []string) string {
 }
 
 // GenerateFrontmatter creates org-mode frontmatter for a note
-func GenerateFrontmatter(title string, date time.Time, tags []string, identifier string) string {
+func GenerateFrontmatter(title string, date time.Time, tags []string, identifier string, heroImage ...string) string {
 	var sb strings.Builder
 	sb.WriteString(fmt.Sprintf("#+title:      %s\n", title))
 	sb.WriteString(fmt.Sprintf("#+date:       [%s]\n", date.Format("2006-01-02 Mon 15:04")))
@@ -620,6 +627,9 @@ func GenerateFrontmatter(title string, date time.Time, tags []string, identifier
 		sb.WriteString(fmt.Sprintf("#+filetags:   :%s:\n", strings.Join(tags, ":")))
 	}
 	sb.WriteString(fmt.Sprintf("#+identifier: %s\n", identifier))
+	if len(heroImage) > 0 && heroImage[0] != "" {
+		sb.WriteString(fmt.Sprintf("#+HERO_IMAGE: %s\n", heroImage[0]))
+	}
 	return sb.String()
 }
 
@@ -1826,3 +1836,4 @@ func formatInlineWithOrgID(text string, orgID string, pendingCaption string) (st
 
 	return text, caption
 }
+// test build
