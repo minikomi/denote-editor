@@ -2497,6 +2497,16 @@ func (s *Server) HandleQuickTodoPage(w http.ResponseWriter, r *http.Request) {
 }
 
 // HandleProcessTodo processes todo text with AI to add schedule/deadline
+// HandleTrackCapture renders the track capture page for adding rows to the tracks table
+func (s *Server) HandleTrackCapture(w http.ResponseWriter, r *http.Request) {
+	data := struct {
+		AssetVersion string
+	}{
+		AssetVersion: s.AssetVersion,
+	}
+	s.renderTemplate(w, "track-capture.html", data)
+}
+
 func (s *Server) HandleProcessTodo(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Text string `json:"text"`
@@ -2892,6 +2902,7 @@ func (s *Server) Serve(addr string, publishedDir string) error {
 	mux.HandleFunc("POST /quick-capture", s.HandleQuickCapture)
 	mux.HandleFunc("GET /capture", s.HandleCapturePage)
 	mux.HandleFunc("GET /quick-todo", s.HandleQuickTodoPage)
+	mux.HandleFunc("GET /track-capture", s.HandleTrackCapture)
 	mux.HandleFunc("POST /api/process-todo", s.HandleProcessTodo)
 	mux.HandleFunc("GET /todos", s.HandleTodos)
 	mux.HandleFunc("GET /agenda", s.HandleAgenda)
@@ -3038,8 +3049,18 @@ func (s *Server) HandleAppendNote(w http.ResponseWriter, r *http.Request) {
 		oldBody = ""
 	}
 
-	// Append new content
-	newBody := strings.TrimSpace(oldBody) + "\n\n" + strings.TrimSpace(req.Content) + "\n"
+	// Append new content - handle table rows specially
+	newContent := strings.TrimSpace(req.Content)
+	oldTrimmed := strings.TrimSpace(oldBody)
+	
+	var newBody string
+	// If existing body ends with table row (|) and new content starts with table row (|)
+	// use single newline to connect them, otherwise use double newline
+	if strings.HasPrefix(newContent, "|") && strings.HasSuffix(oldTrimmed, "|") {
+		newBody = oldTrimmed + "\n" + newContent + "\n"
+	} else {
+		newBody = oldTrimmed + "\n\n" + newContent + "\n"
+	}
 
 	// Rebuild file content
 	content := strings.TrimSpace(frontmatter) + "\n\n" + newBody
