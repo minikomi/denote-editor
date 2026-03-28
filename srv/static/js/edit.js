@@ -4107,7 +4107,7 @@
         heroImageAddBtn.style.display = 'flex';
 
         const formData = new FormData();
-        formData.append('images', file);
+        formData.append('image', file);
 
         try {
             const response = await fetch('/api/upload-image', {
@@ -4187,7 +4187,7 @@
         heroImageAddBtn.style.display = 'flex';
 
         const formData = new FormData();
-        formData.append('images', file);
+        formData.append('image', file);
 
         try {
             const response = await fetch('/api/upload-image', {

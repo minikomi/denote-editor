@@ -1714,6 +1714,12 @@ func (s *Server) HandleUploadImage(w http.ResponseWriter, r *http.Request) {
 	// Limit upload size to 10MB
 	r.Body = http.MaxBytesReader(w, r.Body, 10<<20)
 
+	// Parse multipart form first
+	if err := r.ParseMultipartForm(32 << 20); err != nil {
+		http.Error(w, "Failed to parse form", 400)
+		return
+	}
+
 	file, header, err := r.FormFile("image")
 	if err != nil {
 		http.Error(w, "Failed to read image", 400)
