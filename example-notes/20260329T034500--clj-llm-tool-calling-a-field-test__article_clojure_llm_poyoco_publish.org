@@ -5,7 +5,7 @@
 
 * What is an Agent?
 
-Anthropic [[https://docs.anthropic.com/en/docs/build-with-claude/agents][defines an agent]] as an LLM equipped with tools, operating in a loop. The model decides which tools to call based on the current state, executes them, observes the results, and repeats until the task is complete.
+[[https://simonwillison.net/2025/May/22/tools-in-a-loop/][Simon Willison defines an agent]] as an LLM equipped with tools, operating in a loop. The model decides which tools to call based on the current state, executes them, observes the results, and repeats until the task is complete.
 
 That's exactly what clj-llm's =run-agent= does - a minimal implementation of this pattern.
 
