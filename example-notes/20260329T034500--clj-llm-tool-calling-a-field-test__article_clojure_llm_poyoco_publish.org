@@ -3,22 +3,19 @@
 #+filetags:   :article:clojure:llm:publish:poyoco:
 #+identifier: 20260329T034500
 
-* Intro
+* What is an Agent?
 
-clj-llm's =run-agent= gives an LLM a set of tools and loops - calling the model, executing requested tools, feeding results back, and repeating until no more tool calls.
+Anthropic [[https://docs.anthropic.com/en/docs/build-with-claude/agents][defines an agent]] as an LLM equipped with tools, operating in a loop. The model decides which tools to call based on the current state, executes them, observes the results, and repeats until the task is complete.
 
-I built a simple harness and tested it with a few practical tasks.
+That's exactly what clj-llm's =run-agent= does - a minimal implementation of this pattern.
 
-* Setup
+* The Components
 
-Define tools as Clojure functions with Malli schemas:
+** Tools
+
+Tools are Clojure functions with Malli schemas:
 
 #+begin_src clojure
-(require '[co.poyo.clj-llm.core :as llm]
-         '[co.poyo.clj-llm.backend.openrouter :as openrouter])
-
-(def provider (openrouter/backend {:defaults {:model "minimax/minimax-m2.5"}}))
-
 (defn read-file [{:keys [path]}]
   {:malli/schema [:=> [:cat :string] :string]}
   (try
@@ -40,10 +37,10 @@ Define tools as Clojure functions with Malli schemas:
     {:success (zero? (:exit result))
      :output (:out result)}))
 
-(def ^:dynamic *tools* [#'read-file #'create-file #'run-shell])
+def ^:dynamic *tools* [#'read-file #'create-file #'run-shell]
 #+end_src
 
-Watch what happens with hooks:
+** The Loop
 
 #+begin_src clojure
 (llm/run-agent provider *tools* {:max-steps 20
@@ -56,13 +53,15 @@ Watch what happens with hooks:
   "...")
 #+end_src
 
-* Use Case 1: Building a TODO API
+Each iteration: LLM receives conversation history + tool schemas → decides which tools to call → tools execute → results added to history → repeat until no more tool calls.
+
+* In Action: Building a TODO API
 
 #+begin_user :title prompt
 Build a TODO REST API with Node.js native http module (no dependencies!), start it on port 3000, add 3 todos via curl, show all, delete one, show remaining.
 #+end_user
 
-** Execution trace
+** The agent in action
 
 #+begin_src clojure
 📍 STEP 0
@@ -107,9 +106,9 @@ Build a TODO REST API with Node.js native http module (no dependencies!), start 
   ✅ run-shell => {:success true, :output ""}
 #+end_src
 
-Ten steps, nine tool calls. Created server, tested endpoints, cleaned up.
+Ten iterations. The model planned, executed, observed results, and adjusted. After step 9, it determined the task complete and stopped calling tools.
 
-* Use Case 2: HTTP + File Operations
+* In Action: HTTP + File Operations
 
 Added an HTTP request tool:
 
@@ -130,8 +129,6 @@ def ^:dynamic *tools* [#'read-file #'create-file #'run-shell #'http-request]
 #+begin_user :title prompt
 Fetch the first 3 posts from JSONPlaceholder API (https://jsonplaceholder.typicode.com/posts), save them to /tmp/api_data/posts.json, then read the file and extract the titles into a summary file.
 #+end_user
-
-** Execution trace
 
 #+begin_src clojure
 📍 STEP 0
@@ -160,15 +157,13 @@ Fetch the first 3 posts from JSONPlaceholder API (https://jsonplaceholder.typico
   ✅ create-file => {:success true, :path "/tmp/api_data/summary.txt"}
 #+end_src
 
-Five steps. Fetched API data, saved to disk, processed, wrote summary.
+Five iterations. The agent fetched external data, persisted it, then performed analysis.
 
-* Use Case 3: Code Analysis and Refactoring
+* In Action: Code Analysis and Refactoring
 
 #+begin_user :title prompt
 Create a sample Clojure file at /tmp/code_sample.clj with a function that calculates factorial using recursion. Then read the file, identify any potential issues, and create a refactored version at /tmp/code_sample_improved.clj using tail recursion.
 #+end_user
-
-** Execution trace
 
 #+begin_src clojure
 📍 STEP 0
@@ -187,20 +182,18 @@ Create a sample Clojure file at /tmp/code_sample.clj with a function that calcul
   ✅ create-file => {:success true, :path "/tmp/code_sample_improved.clj"}
 #+end_src
 
-Three steps. Created original, analyzed, wrote improved version.
+Three iterations. Create, read, analyze, improve.
 
 * Cost
 
 Using minimax/m2.5 via OpenRouter:
 
-| Use Case | Steps | Prompt Tokens | Completion Tokens | Cost |
-|----------|-------|---------------|-------------------|------|
+| Use Case | Iterations | Prompt Tokens | Completion Tokens | Cost |
+|----------|------------|---------------|-------------------|------|
 | TODO API | 10 | 892 | 2847 | $0.003 |
 | HTTP + Files | 5 | 456 | 892 | $0.001 |
 | Code refactor | 3 | 312 | 445 | $0.001 |
 
-Pretty economical for multi-step tasks.
-
 ----
 
-The loop mechanism is straightforward: give the model tools, let it plan and execute step by step, and watch what it does. Once you see the traces above, you understand how larger agent systems work under the hood.
+That's the agent pattern in its simplest form. An LLM, some tools, a loop. The model decides what to do at each step, executes, observes, and continues until satisfied. The complexity comes from the tools you provide and the tasks you assign - the pattern itself stays the same.
