@@ -1,28 +1,24 @@
-#+title:      clj-llm Tool Calling: A Field Test
+#+title:      clj-llm run-agent: A Field Test
 #+date:       [2026-03-29 Sun 03:45]
 #+filetags:   :article:clojure:llm:publish:poyoco:
 #+identifier: 20260329T034500
 
 * Intro
 
-One of clj-llm's more interesting features is its tool calling support - you can give an LLM a set of functions, it decides which to call based on user input, and the results feed back into the conversation. It's Claude Code in miniature.
+clj-llm's =run-agent= is a small but powerful function: you give it a set of tools, and it loops - calling the LLM, executing tools it requests, feeding results back, and repeating until the model stops asking for tools.
 
-I wanted to understand how it works under the hood, so I put together a local harness and stress-tested it.
+I wanted to understand how this loop works under the hood, so I built a harness and stress-tested it.
 
-* How Tool Calling Works
+* The Setup
 
-The basic setup:
+First, define tools as regular Clojure functions with Malli schemas:
 
 #+begin_src clojure
 (require '[co.poyo.clj-llm.core :as llm]
          '[co.poyo.clj-llm.backend.openrouter :as openrouter])
 
 (def provider (openrouter/backend {:defaults {:model "minimax/minimax-m2.5"}}))
-#+end_src
 
-Tools are regular Clojure functions with Malli schemas attached via metadata:
-
-#+begin_src clojure
 (defn read-file [{:keys [path]}]
   {:malli/schema [:=> [:cat :string] :string]}
   (try
@@ -47,29 +43,29 @@ Tools are regular Clojure functions with Malli schemas attached via metadata:
 (def ^:dynamic *tools* [#'read-file #'create-file #'run-shell])
 #+end_src
 
-Pass them as var references to =run-agent=:
+Then call =run-agent= with a prompt:
 
 #+begin_src clojure
-(llm/run-agent provider *tools* {:max-steps 20
-  :on-tool-calls (fn [{:keys [step tool-calls]}]
-                    (println "Step" step ": " (map :name tool-calls)))
-  :on-tool-result (fn [{:keys [step tool-call result]}]
-                    (println "Result: " result))}
+(llm/run-agent provider *tools* {:max-steps 20}
   "Build me a TODO API and test it with curl")
 #+end_src
 
-Each iteration: 1) Send prompt + tool definitions + history to LLM, 2) Model decides which tools to call, 3) Execute tools and collect results, 4) Add results to history, 5) Loop until no more tools.
+* How the Loop Works
+
+=run-agent= executes a simple loop:
+
+1. Send current conversation history + tool definitions to LLM
+2. Model decides which tools to call (maybe none)
+3. Execute each tool and collect results
+4. Add tool results to conversation history
+5. If tools were called, go to step 1
+6. If no tools called, exit and return response
+
+Each iteration is a "step" in the agent's execution.
 
 * What the Model Sees
 
-clj-llm converts Malli schemas into JSON Schema using =malli.json-schema=:
-
-#+begin_src clojure
-(read-file {:path "string"})  
-  ;; → {type: object, properties: {path: {type: string}}}
-#+end_src
-
-The model gets a description of each tool - inputs, outputs, field meanings. For our simple schemas:
+The LLM receives your tools as JSON Schema generated from Malli definitions:
 
 #+begin_src clojure
 read-file(path: string) → string
@@ -77,33 +73,51 @@ create-file(path: string, content: string) → string
 run-shell(command: string) → string
 #+end_src
 
-The model reasons about which tools to call based on these descriptions.
+Based on your prompt, the model reasons about which tools to call and with what arguments. After executing those tools, it sees the results and decides what to do next - call more tools, or provide a final answer.
 
 * Test 1: Building a TODO API
 
-Task: Build a TODO REST API with Node.js native http module (no dependencies!), start it on port 3000, add 3 todos via curl, show all, delete one, show remaining.
+Prompt: "Build a TODO REST API with Node.js native http module (no dependencies!), start it on port 3000, add 3 todos via curl, show all, delete one, show remaining."
+
+** Step-by-step trace
 
 #+begin_src clojure
-(llm/run-agent provider *tools* {:max-steps 20}
-  "Build a TODO REST API with Node.js native http module, start it on port 3000, add 3 todos via curl, show all, delete one, show remaining")
+STEP 0: run-shell("mkdir /tmp/todo_api")
+STEP 1: create-file("server.js", "<http server code>")
+STEP 2: run-shell("node server.js &")
+STEP 3: run-shell("curl -X POST http://localhost:3000/todos -d '{"text":"Learn Clojure"}'")
+STEP 4: run-shell("curl -X POST http://localhost:3000/todos -d '{"text":"Build an agent"}'")
+STEP 5: run-shell("curl -X POST http://localhost:3000/todos -d '{"text":"Ship to prod"}'")
+STEP 6: run-shell("curl http://localhost:3000/todos")
+STEP 7: run-shell("curl -X DELETE http://localhost:3000/todos/2")
+STEP 8: run-shell("curl http://localhost:3000/todos")
+STEP 9: run-shell("pkill node")
+STEP 10: No tool calls - returning final answer
 #+end_src
 
-** Trace
+Nine tool calls across ten steps. The model:
+- Created a directory and server file
+- Started the Node server
+- Made six curl requests (3 POST, 2 GET, 1 DELETE)
+- Cleaned up by killing the process
+- Then stopped calling tools and provided a summary
+
+** Watching it happen
+
+Use hooks to see the loop in action:
 
 #+begin_src clojure
-STEP 0 → run-shell: mkdir /tmp/todo_api
-STEP 1 → create-file: server.js with Node http module
-STEP 2 → run-shell: node server.js &
-STEP 3 → run-shell: curl POST /todos -d '{"text":"Learn Clojure"}'
-STEP 4 → run-shell: curl POST /todos -d '{"text":"Build an agent"}'
-STEP 5 → run-shell: curl POST /todos -d '{"text":"Ship to prod"}'
-STEP 6 → run-shell: curl GET /todos
-STEP 7 → run-shell: curl DELETE /todos/2
-STEP 8 → run-shell: curl GET /todos (shows 2 remaining)
-STEP 9 → run-shell: pkill node
+(llm/run-agent provider *tools* {:max-steps 20
+  :on-tool-calls (fn [{:keys [step tool-calls]}]
+                    (println "📍 STEP" step)
+                    (doseq [tc tool-calls]
+                      (println "  🔧" (:name tc) "->" (:arguments tc))))
+  :on-tool-result (fn [{:keys [step tool-call result]}]
+                     (println "  ✅" (:name tool-call) "=>" (pr-str result)))}
+  "Build me a TODO API")
 #+end_src
 
-Nine steps: created files, started a server, made 6 curl calls, cleaned up.
+This gives you a live trace of every iteration.
 
 ** Cost
 
@@ -114,161 +128,112 @@ Nine steps: created files, started a server, made 6 curl calls, cleaned up.
  :model "minimax/minimax-m2.5"}
 #+end_src
 
-About $0.003 for a full run with 9 tool calls.
+About $0.003 for ten steps with nine tool calls.
 
 * Test 2: HTTP + File Operations
 
-Added an HTTP request tool and tested with a public API:
+Added an HTTP request tool to test with a public API:
 
 #+begin_src clojure
 (defn http-request [{:keys [url method]}]
   {:malli/schema [:=> [:cat :string] :string]}
-  ...)
+  (let [response (clj-http.client/request {:url url :method (or method :get)})]
+    {:success true :status (:status response) :body (:body response)}))
+
+def ^:dynamic *tools* [#'read-file #'create-file #'run-shell #'http-request])
 #+end_src
 
-Task: Fetch posts from JSONPlaceholder API, save first 3 to file, read back.
+Prompt: "Fetch posts from JSONPlaceholder API, save first 3 to file, read back titles."
 
 #+begin_src clojure
-STEP 0 → http-request: GET https://jsonplaceholder.typicode.com/posts
-STEP 1 → run-shell: mkdir /tmp/api_data
-STEP 2 → create-file: /tmp/api_data/posts.json
-STEP 3 → read-file: /tmp/api_data/posts.json
-STEP 4 → create-file: /tmp/api_data/metadata.json
+STEP 0: http-request("GET https://jsonplaceholder.typicode.com/posts")
+STEP 1: run-shell("mkdir -p /tmp/api_data")
+STEP 2: create-file("/tmp/api_data/posts.json", "<100 posts>")
+STEP 3: read-file("/tmp/api_data/posts.json")
+STEP 4: create-file("/tmp/api_data/metadata.json", "<titles extracted>")
+STEP 5: No tool calls - returning final answer
 #+end_src
 
-Real HTTP requests to a public API, JSON saved to file, then read back.
+Real HTTP request to a public API, saved to file, read back, processed, then finished.
 
-* What Makes This Work
+* Controlling the Loop
 
-** Malli Schemas
+** Max steps
 
-Schemas tell the model exactly what each tool expects:
+Prevent infinite loops:
 
 #+begin_src clojure
-[:=> [:cat :string :string] :string]  ;; takes 2 strings, returns string
+(llm/run-agent provider *tools* {:max-steps 5} "...")
 #+end_src
 
-** Tool Execution
+Default is 10 steps. Each LLM call counts as one step, regardless of how many tools are called in that step.
 
-When the model calls a tool, clj-llm looks up the function and executes it:
+** Stop condition
+
+Provide a custom function to stop early:
 
 #+begin_src clojure
-(defn- execute-tool-call [name->fn tool-call]
-  (let [f (get name->fn (:name tool-call))]
-    (f (:arguments tool-call))))  ;; Arguments passed as a map
+(llm/run-agent provider *tools*
+  {:stop-when (fn [{:keys [text]}]
+                (re-find #"DONE" text))}
+  "Keep going until you write DONE")
 #+end_src
 
-** Message History
+Called after each step - return truthy to stop the loop.
 
-Each tool result gets added to the conversation:
+** The return value
+
+=run-agent= returns a rich result:
 
 #+begin_src clojure
-User: Build a TODO API
-Assistant: [calls run-shell to create server.js]
-Tool Result: {"success": true, "output": ""}
-Assistant: [calls run-shell to start server]
-Tool Result: {"success": true, "output": "Server running"}
-...
+{:text "Here's what I built..."
+ :history [{:role :user :content "..."}
+            {:role :assistant :tool-calls [...]}
+            {:role :tool :content "..."}
+            ...]
+ :steps [{:step 0 :tool-calls [...] :tool-results [...]}
+          {:step 1 :tool-calls [...] :tool-results [...]}
+          ...]
+ :usage {:prompt-tokens 892
+         :completion-tokens 2847
+         :total-tokens 3739
+         :cost 0.00321}}
 #+end_src
 
-** Debugging Hooks
+- =:text= - final response from the LLM
+- =:history= - full conversation including tool calls and results
+- =:steps= - step-by-step trace of tool calls
+- =:usage= - token counts and cost
 
-The =:on-tool-calls= and =:on-tool-result= hooks give visibility:
+* Tool Choice vs Auto
 
-#+begin_src clojure
-(llm/run-agent provider *tools* {:max-steps 20
-  :on-tool-calls (fn [{:keys [step tool-calls]}]
-                    (println "📍 STEP" step)
-                    (doseq [tc tool-calls]
-                      (println "  🔧" (:name tc) "->" (:arguments tc))))
-  :on-tool-result (fn [{:keys [step tool-call result]}]
-                     (println "  ✅" (:name tool-call) "=>" (pr-str result)))}
-  "Build me a server")
-#+end_src
-
-* What's Next
-
-There's more to explore with clj-llm's tool calling:
-
-** Tool Choice
-
-Force the model to use specific tools:
+By default, the model decides whether to call tools (=auto=). You can force it:
 
 #+begin_src clojure
-(llm/run-agent provider *tools* {:tool-choice {:type "tool" 
-                                             :function {:name "run-shell"}}}
-  "Run this command: ls")
+;; Force a specific tool
+{:tool-choice {:type "tool" :function {:name "run-shell"}}}
 
-;; Or let it decide
+;; Let the model decide (default)
 {:tool-choice {:type "auto"}}
+
+;; Require a tool call (error if none)
+{:tool-choice {:type "required"}}
 #+end_src
 
-** Structured Output
+This is passed through to the LLM on each iteration of the loop.
 
-Combine tools with schema output for extraction tasks:
+* Why This Works Well
 
-#+begin_src clojure
-(def PersonSchema
-  [:map [:name :string] [:age :int]])
+The simplicity of the loop is its strength:
 
-(llm/generate ai {:schema PersonSchema}
-  "Extract from: Alice is 30 years old")
-;; => {:structured {:name "Alice" :age 30}}
-#+end_src
+- **Model-driven**: The LLM decides what to do next based on results
+- **Stateless**: Each step has full context via conversation history
+- **Extensible**: Add tools by defining functions with schemas
+- **Observable**: Hooks let you watch every step
+- **Safe**: Max steps and stop conditions prevent runaway execution
 
-** Streaming
-
-Real-time output as the model generates:
-
-#+begin_src clojure
-(llm/generate ai {:on-text (fn [chunk] (print chunk) (flush))}
-  "Write a poem about Clojure")
-;; Streams line-by-line:
-;; In parentheses we spin,
-;; Clojure's code, pure and thin,
-;; ...
-#+end_src
-
-** Richer Schemas
-
-Enums, descriptions, nested maps:
-
-#+begin_src clojure
-(def TaskSchema
-  [:map
-   [:title :string]
-   [:priority {:description "high, medium, or low"} [:enum "high" "medium" "low"]]
-   [:tags [:vector :string]]
-   [:completed :boolean]])
-
-(llm/generate ai {:schema TaskSchema}
-  "Create task Review PR #42 priority high tags [code-review urgent] not completed")
-;; => {:structured {:title "Review PR #42" :priority "high" 
-;;                  :tags ["code-review" "urgent"] :completed false}}
-#+end_src
-
-** Multi-modal Tools
-
-Pass images to vision-enabled models:
-
-#+begin_src clojure
-(llm/generate ai {:system-prompt "Describe this image"}
-  [(content/image "receipt.jpg" {:max-width 512})])
-;; => "This image shows a receipt from..."
-#+end_src
-
-** Custom Backends
-
-OpenRouter, OpenAI, Anthropic - same API:
-
-#+begin_src clojure
-(openrouter/backend {:defaults {:model "minimax/minimax-m2.5"}})
-(openai/backend {:defaults {:model "gpt-4-turbo"}})
-(anthropic/backend {:defaults {:model "claude-3-sonnet"}})
-#+end_src
-
-The tool calling, structured output, and streaming features work across all of them.
+The model sees tools as capabilities, figures out which combination achieves the goal, and iterates until satisfied.
 
 ----
 
-The tool calling in clj-llm is pretty flexible. Once you see how the model reasons about which tools to call based on their schemas, you start to understand how something like Claude Code works under the hood.
+After running through these tests, the loop mechanism clicks into place. The LLM isn't just responding - it's planning, executing, observing, and adjusting. That's the essence of agent-like behavior, distilled into a ~50-line function.
