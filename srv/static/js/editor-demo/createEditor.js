@@ -9,33 +9,46 @@ import {createDemoKeymap} from "./keymap.js";
 import {createGestureLogger} from "./gestures.js";
 import {createDemoDecorations} from "./decorations.js";
 import {createDemoGutters} from "./gutters.js";
-import {createFoldState} from "./fields/foldState.js";
+import {createFoldState, getFoldCycleMode} from "./fields/foldState.js";
 import {createAsyncOpsField} from "./fields/asyncOps.js";
 import {createPlaceholdersField} from "./fields/placeholders.js";
 import {createStructureField} from "./fields/structure.js";
+import {createCommaShortcuts} from "./input/commaShortcuts.js";
 
 const baseTheme = EditorView.theme({
     "&": {
-        backgroundColor: "#0f172a",
-        color: "#cbd5f5",
+        backgroundColor: "#f5f3e8",
+        color: "#26221e",
+        fontFamily: "'Iosevka SS14 Web', 'SF Mono', 'Menlo', monospace",
     },
     ".cm-content": {
-        padding: "24px",
-        fontFamily: "'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace",
-        fontSize: "0.95rem",
-        lineHeight: "1.45",
+        padding: "20px 16px",
+        fontFamily: "inherit",
+        fontSize: "15px",
+        fontWeight: "600",
+        lineHeight: "1.7",
+    },
+    ".cm-scroller": {
+        fontFamily: "inherit",
+        backgroundColor: "#f5f3e8",
+    },
+    ".cm-lineNumbers": {
+        fontFamily: "inherit",
     },
     ".cm-activeLine": {
-        backgroundColor: "rgba(59, 130, 246, 0.18)",
+        backgroundColor: "rgba(96, 93, 86, 0.12)",
     },
     ".cm-gutters": {
-        background: "#1e293b",
-        color: "#a5b4fc",
+        background: "#f5f3e8",
+        color: "#8a8577",
         border: "none",
     },
-}, {dark: true});
+    ".cm-foldGutter .cm-gutterElement": {
+        color: "#9f9884",
+    },
+}, {dark: false});
 
-export function createEditor({doc, parent, registry, onStats, onStructure}) {
+export function createEditor({doc, parent, registry, onStats, onStructure, onFoldModeChange, onRequestTableEditor}) {
     const updateStats = (view) => {
         if (!onStats) return;
         const cursor = view.state.selection.main.head;
@@ -50,6 +63,14 @@ export function createEditor({doc, parent, registry, onStats, onStructure}) {
         if (!onStructure) return;
         onStructure(state);
     };
+    let lastFoldMode = null;
+    const notifyFoldMode = (state) => {
+        if (!onFoldModeChange) return;
+        const mode = getFoldCycleMode(state);
+        if (mode === lastFoldMode) return;
+        lastFoldMode = mode;
+        onFoldModeChange(mode);
+    };
 
     const extensions = [
         baseTheme,
@@ -57,6 +78,7 @@ export function createEditor({doc, parent, registry, onStats, onStructure}) {
         indentOnInput(),
         orgSubsetSyntax(),
         ...createDemoKeymap(registry),
+        ...createCommaShortcuts(registry, {openTableEditor: onRequestTableEditor}),
         ...createGestureLogger(),
         EditorView.lineWrapping,
         ...createDemoGutters(),
@@ -72,6 +94,7 @@ export function createEditor({doc, parent, registry, onStats, onStructure}) {
             if (update.docChanged) {
                 notifyStructure(update.state);
             }
+            notifyFoldMode(update.state);
         }),
     ];
 
@@ -86,12 +109,15 @@ export function createEditor({doc, parent, registry, onStats, onStructure}) {
     });
     updateStats(view);
     notifyStructure(view.state);
+    notifyFoldMode(view.state);
 
     return {
         view,
         reset(newDoc) {
             view.setState(buildState(newDoc));
             updateStats(view);
+            notifyStructure(view.state);
+            notifyFoldMode(view.state);
         },
         destroy() {
             view.destroy();

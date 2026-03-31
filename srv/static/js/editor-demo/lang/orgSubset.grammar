@@ -1,0 +1,21 @@
+@top OrgDocument {
+  (HeadingLine | BlockBeginLine | BlockEndLine | ListItemLine | ParagraphLine | BlankLine)*
+}
+
+HeadingLine { headingLine }
+BlockBeginLine { blockBeginLine }
+BlockEndLine { blockEndLine }
+ListItemLine { listItemLine }
+ParagraphLine { paragraphLine }
+BlankLine { blankLine }
+
+@tokens {
+  headingLine { $[\t ]* "*"+ ![\n\r]* ("\r\n" | "\n")? }
+  blockBeginLine { $[\t ]* "#+BEGIN_" ![\n\r]* ("\r\n" | "\n")? }
+  blockEndLine { $[\t ]* "#+END_" ![\n\r]* ("\r\n" | "\n")? }
+  listItemLine { $[\t ]* ("-" | "+") ![\n\r]* ("\r\n" | "\n")? }
+  paragraphLine { ![\n\r]+ ("\r\n" | "\n")? }
+  blankLine { $[\t ]* ("\r\n" | "\n") }
+
+  @precedence { headingLine, blockBeginLine, blockEndLine, listItemLine, blankLine, paragraphLine }
+}

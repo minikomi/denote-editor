@@ -9,6 +9,24 @@ export {
     defaultKeymap,
     history,
     historyKeymap,
+    indentMore,
+    indentLess,
 } from "@codemirror/commands";
-export {indentOnInput} from "@codemirror/language";
-export {markdown, markdownLanguage} from "@codemirror/lang-markdown";
+export {
+    indentOnInput,
+    LRLanguage,
+    LanguageSupport,
+    syntaxTree,
+    foldNodeProp,
+    foldInside,
+    foldService,
+    foldGutter,
+    foldKeymap,
+    foldState,
+    foldEffect,
+    unfoldEffect,
+    codeFolding,
+    HighlightStyle,
+    syntaxHighlighting,
+} from "@codemirror/language";
+export {styleTags, tags} from "@lezer/highlight";

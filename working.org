@@ -1,0 +1,54 @@
+* CodeMirror Demo Parity
+** DONE Build demo shell with commands/stats/gutters
+   Captured the existing demo layout, wired actions panel + stats readout, and rendered structure inspector panes.
+** DONE Integrate Lezer grammar + structure field
+   Replaced regex line parsing with the orgSubset grammar, fed syntax tree into StateField for downstream consumers.
+** DONE Hook fold gutter to structure-based folding
+   Fold service derives ranges from heading/block metadata; enabled foldGutter + keymap so UI matches textarea collapse.
+** DONE Add heading/list toggle commands + comma shortcuts
+   Toolbar buttons and `,h|,l|,s|,t|,d` sequences now share registry commands, respecting indents/keywords per spec.
+** DONE Fix list insertion to avoid duplicate markers
+   "+ List Item" inserts a fresh bullet after the current line instead of rewriting it, preventing `- - foo` cases.
+** DONE Implement block move toolbar commands
+   - Ported `Move up` / `Move down` commands so selected heading/list and their descendants move as a unit.
+   - Inserted toolbar buttons and dispatch keep cursor anchored while ensuring view scrolls to the moved block.
+** DONE Headless regression tests
+   - Added `tests/blockMove.test.mjs` exercising heading/list moves + parent traps via CodeMirror state updates.
+   - Wired `npm test` to run node’s `--test` runner for fast feedback without spinning the Go server.
+** DONE Refresh demo styling
+   - Matched beige canvas + steel-blue headings, right-aligned gutter, triangle fold markers, and textarea-like toolbar.
+   - Ensured cursor visibility, monospace padding, and general readability mirror the real edit.js presentation.
+** DONE Add fold-cycle control
+   - Added fold-cycle state field + helpers powering the new `demo.cycleFold` command and toolbar button text updates.
+   - Folding cycles level 1 -> level 2 -> all open while persisting state so the gutter controls and command stay aligned across resets.
+** DONE Port block styling + Iosevka theme
+   - Pulled edit.js font stack (Iosevka SS14 + Heading) into the demo template/theme so the sandbox matches textarea typography.
+   - Added structure-driven block decorations + CSS so SRC/QUOTE/etc. blocks render with the same tinted backgrounds and border accents as the original editor.
+** DONE Extend smart Enter beyond lists
+   - Added table-aware enter handling (continue rows, exit when empty) plus block boundary helpers to open/close #+BEGIN/END sections cleanly.
+   - Exported the command for tests and added coverage for tables + blocks via `smartEnter.test.mjs`.
+** DONE Enhance comma shortcuts with modals
+   - Comma shortcuts now trigger link prompts and jump to bespoke block snippets (`#+begin_src`, `#+BEGIN_QUOTE`).
+   - Table shortcut hands off to the table editor modal so it mirrors edit.js rather than inserting a fixed snippet.
+** DONE Mirror toolbar buttons with key bindings
+   - Added Cmd/Ctrl bracket indent bindings, Alt+Arrow block moves, Cmd+Shift+F fold cycle, and Cmd+Shift+C for TODO cycling to match toolbar affordances.
+** DONE Bring table modal parity
+   - Added the table editor modal (rows/cols add/delete/move, cell nav, live grid sizing) plus comma `,t` wiring so CodeMirror shares the same workflow as edit.js.
+   - Modal updates the doc via structured table parsing, so editing existing tables preserves indent and separator formatting.
+** DONE Parse + style org links
+   - Added link nodes to the structure snapshot so commands can detect `[[url][desc]]` spans and the decorator uses that metadata for coloring.
+** DONE Ordered list indentation parity
+   - Parser now classifies numbered lines as lists, the comma/list commands understand ordered markers, and a renumber helper rewrites digits when structure changes.
+   - Tab/Shift-Tab (and Mod-[/]) run ordered-aware indent/dedent so `1./2./3.` sequences nest under parents and top-level items renumber, matching the textarea behavior in Part 25.
+** TODO Port block property helpers
+   - Bring over block-level commands (toggle TODO keyword, checkbox cycle) for multi-line selections as in edit.js.
+** TODO Swap demo into main editor
+   - Replace the textarea/overlay combo in `edit.html` with the CodeMirror view, wiring the same DOM hooks (status, undo stack, save triggers).
+   - Keep frontmatter/title/tags inputs intact—only the body editor swaps to CodeMirror.
+** TODO Rebuild mobile gestures + toolbar parity
+   - Port the gesture handlers, long-press logic, and bottom toolbar actions so the new editor still supports mobile swipes + quick buttons.
+   - Ensure block move, fold cycle, and table toolbar interactions continue to work when CodeMirror is the underlying view.
+** TODO Properties/link modals integration
+   - Wire the existing modals (properties, link picker, date picker) to the new CodeMirror commands so they can edit the selection/cursor in place.
+** TODO Save pipeline + frontmatter sync
+   - Hook CodeMirror doc changes into the autosave/debounce pipeline and keep the frontmatter overlay (title/tags/date) synchronized with the body content.

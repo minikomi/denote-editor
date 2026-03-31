@@ -1,6 +1,8 @@
 import {createEditor} from "./createEditor.js";
 import {createCommandRegistry, registerDemoCommands} from "./commands.js";
 import {getLineStructure, getStructureSnapshot} from "./fields/structure.js";
+import {FoldCycleModes} from "./fields/foldState.js";
+import {createTableEditorModal} from "./tableEditor.js";
 
 const dataScript = document.getElementById("codemirror-demo-doc");
 let sampleDoc = {body: "* Demo"};
@@ -68,13 +70,35 @@ const renderStructure = (state) => {
 const registry = createCommandRegistry();
 registerDemoCommands(registry);
 
+let editorRef = null;
+const tableEditorController = createTableEditorModal({
+    getView: () => editorRef?.view ?? null,
+});
+
+const foldCycleButton = document.querySelector('[data-command="demo.cycleFold"]');
+const foldModeLabels = {
+    level1: "Level 1",
+    level2: "Level 2",
+    open: "All Open",
+};
+const updateFoldCycleButton = (mode) => {
+    if (!foldCycleButton) return;
+    const index = FoldCycleModes.indexOf(mode);
+    const next = FoldCycleModes[(index + 1) % FoldCycleModes.length];
+    const label = foldModeLabels[next] ?? "Level 1";
+    foldCycleButton.textContent = `Cycle Fold -> ${label}`;
+};
+
 const editor = createEditor({
     doc: initialDoc,
     parent: mount,
     registry,
     onStats: updateStats,
     onStructure: renderStructure,
+    onFoldModeChange: updateFoldCycleButton,
+    onRequestTableEditor: () => tableEditorController.open(),
 });
+editorRef = editor;
 
 const actions = {
     reset() {

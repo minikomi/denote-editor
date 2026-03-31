@@ -4,8 +4,10 @@
   "description": "A mobile-friendly web interface for viewing and editing [Denote](https://protesilaos.com/emacs/denote) org-mode notes.",
   "main": "index.js",
   "scripts": {
-    "build:codemirror": "esbuild srv/static/js/codemirror-demo.js --bundle --format=esm --sourcemap --outfile=srv/static/js/dist/codemirror-demo.bundle.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build:codemirror": "esbuild srv/static/js/codemirror-demo.js --bundle --format=esm --sourcemap --outfile=srv/static/js/dist/codemirror-demo.bundle.js && esbuild srv/static/js/codemirror-edit.js --bundle --format=esm --sourcemap --outfile=srv/static/js/dist/codemirror-edit.bundle.js",
+    "dev": "git ls-files -- ':!:srv/static/js/dist/*' | entr -r -s 'npm run build:codemirror; go run ./cmd/srv -listen :8000 -notes ./testnotes'",
+    "test": "npm run test:cm",
+    "test:cm": "node --test tests/*.test.mjs"
   },
   "repository": {
     "type": "git",
@@ -14,17 +16,17 @@
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "type": "commonjs",
+  "type": "module",
   "bugs": {
     "url": "https://github.com/minikomi/denote-editor/issues"
   },
   "homepage": "https://github.com/minikomi/denote-editor#readme",
   "devDependencies": {
+    "@lezer/generator": "^1.8.0",
     "esbuild": "^0.27.4"
   },
   "dependencies": {
     "@codemirror/commands": "^6.3.3",
-    "@codemirror/lang-markdown": "^6.2.1",
     "@codemirror/language": "^6.9.2",
     "@codemirror/state": "^6.6.0",
     "@codemirror/view": "^6.26.3"
