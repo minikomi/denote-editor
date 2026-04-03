@@ -1,0 +1,44 @@
+# Transcription hints - names, places, and terms that are often misrecognized
+# Lines starting with # are comments. Blank lines are ignored.
+# Each non-comment line is included as a hint in the transcription prompt.
+
+Sen (my son's name)
+Yuchan (my wife's name)
+Honancho (our neighborhood in Tokyo)
+
+# Common Japanese place names
+Shinjuku
+Shibuya
+Harajuku
+Akihabara
+Ikebukuro
+Ueno
+Asakusa
+Ginza
+Roppongi
+Meguro
+Ebisu
+Shinagawa
+Tokyo
+Nakano
+Suginami
+Setagaya
+Minato
+Chiyoda
+Chuo
+Bunkyo
+Taito
+Sumida
+Koto
+Shinjuku-ku
+Nakano-ku
+Suginami-ku
+Yotsuya
+Koenji
+Nakano
+Hachioji
+Tachikawa
+Kichijoji
+Mitaka
+Kokubunji
+Fuchu

@@ -3,17 +3,21 @@ package srv
 import (
 	"bytes"
 	"context"
+	_ "embed"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
-	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
+	"net/http"
+	"os/exec"
 	"strings"
 	"time"
 )
+
+//go:embed transcription_hints.txt
+var transcriptionHintsFile []byte
 
 const openRouterAPI = "https://openrouter.ai/api/v1/chat/completions"
 
@@ -81,6 +85,22 @@ type OpenRouterResponse struct {
 	} `json:"error"`
 }
 
+// loadTranscriptionHints parses embedded transcription hints
+func loadTranscriptionHints() string {
+	var lines []string
+	for _, line := range strings.Split(string(transcriptionHintsFile), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		lines = append(lines, line)
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	return "\nImportant names and terms to transcribe correctly:\n" + strings.Join(lines, "\n") + "\n"
+}
+
 // Transcribe sends audio to GPT Audio Mini for transcription
 func Transcribe(audioData []byte, format string) (string, error) {
 	apiKey := loadOpenRouterAPIKey()
@@ -98,12 +118,16 @@ func Transcribe(audioData []byte, format string) (string, error) {
 		format = "mp3"
 	}
 
+	// Build prompt with transcription hints
+	hints := loadTranscriptionHints()
+	prompt := "Transcribe this audio. Return only the transcription, no commentary." + hints
+
 	// Build multimodal message with audio
 	messages := []OpenRouterMessage{
 		{
 			Role: "user",
 			Content: []ContentPart{
-				{Type: "text", Text: "Transcribe this audio. Return only the transcription, no commentary."},
+				{Type: "text", Text: prompt},
 				{
 					Type: "input_audio",
 					InputAudio: &InputAudioPart{
