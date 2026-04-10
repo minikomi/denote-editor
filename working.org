@@ -48,7 +48,9 @@
 ** TODO Rebuild mobile gestures + toolbar parity
    - Port the gesture handlers, long-press logic, and bottom toolbar actions so the new editor still supports mobile swipes + quick buttons.
    - Ensure block move, fold cycle, and table toolbar interactions continue to work when CodeMirror is the underlying view.
-** TODO Properties/link modals integration
-   - Wire the existing modals (properties, link picker, date picker) to the new CodeMirror commands so they can edit the selection/cursor in place.
-** TODO Save pipeline + frontmatter sync
-   - Hook CodeMirror doc changes into the autosave/debounce pipeline and keep the frontmatter overlay (title/tags/date) synchronized with the body content.
+** TODO Table editor + stub removal
+   - Make the table modal read/write CodeMirror doc lines directly and remove the textarea stub system so tables render inline.
+** TODO Properties/versions/summarize modals
+   - Port the remaining overflow actions (properties drawer, version history, summarize) to operate on CodeMirror state.
+** TODO Gesture parity
+   - Bring back long-press deadlines/captions, table auto-open, edge-swipe navigation, and other mobile gestures from edit.js.

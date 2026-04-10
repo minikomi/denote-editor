@@ -57,6 +57,7 @@ export function createEditor({
     onFoldModeChange,
     onRequestTableEditor,
     onDocChange,
+    onSelectionChange,
 }) {
     const updateStats = (view) => {
         if (!onStats) return;
@@ -86,6 +87,11 @@ export function createEditor({
         onDocChange(update);
     };
 
+    const notifySelectionChange = (state) => {
+        if (!onSelectionChange) return;
+        onSelectionChange(state);
+    };
+
     const extensions = [
         baseTheme,
         history(),
@@ -109,6 +115,9 @@ export function createEditor({
                 notifyStructure(update.state);
                 notifyDocChange(update);
             }
+            if (update.selectionSet) {
+                notifySelectionChange(update.state);
+            }
             notifyFoldMode(update.state);
         }),
     ];
@@ -125,6 +134,7 @@ export function createEditor({
     updateStats(view);
     notifyStructure(view.state);
     notifyFoldMode(view.state);
+    notifySelectionChange(view.state);
 
     return {
         view,

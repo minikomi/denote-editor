@@ -11,6 +11,8 @@ export {
     historyKeymap,
     indentMore,
     indentLess,
+    undo,
+    redo,
 } from "@codemirror/commands";
 export {
     indentOnInput,

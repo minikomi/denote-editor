@@ -18772,8 +18772,38 @@ function buildLinkRanges(state) {
   }
   return ranges;
 }
+function buildTableDecorations(state) {
+  const ranges = [];
+  const regex = /^\s*\|.*\|\s*$/;
+  const doc2 = state.doc;
+  let lineNumber = 1;
+  while (lineNumber <= doc2.lines) {
+    const line = doc2.line(lineNumber);
+    if (!regex.test(line.text)) {
+      lineNumber++;
+      continue;
+    }
+    let endLine = lineNumber;
+    while (endLine < doc2.lines && regex.test(doc2.line(endLine + 1).text)) {
+      endLine++;
+    }
+    const startLine = doc2.line(lineNumber);
+    const finalLine = doc2.line(endLine);
+    ranges.push(Decoration.mark({ class: "cm-table-block" }).range(startLine.from, finalLine.to));
+    for (let ln = lineNumber; ln <= endLine; ln++) {
+      const tableLine = doc2.line(ln);
+      ranges.push(Decoration.line({ class: "cm-table-line" }).range(tableLine.from));
+    }
+    lineNumber = endLine + 1;
+  }
+  return ranges;
+}
 function buildDecorations(state) {
-  const ranges = [...buildBlockRanges(state), ...buildLinkRanges(state)];
+  const ranges = [
+    ...buildBlockRanges(state),
+    ...buildLinkRanges(state),
+    ...buildTableDecorations(state)
+  ];
   if (ranges.length === 0) return Decoration.none;
   ranges.sort((a, b) => a.from - b.from || a.to - b.to);
   return Decoration.set(ranges, true);
@@ -19028,7 +19058,8 @@ function createEditor({
   onStructure,
   onFoldModeChange,
   onRequestTableEditor,
-  onDocChange
+  onDocChange,
+  onSelectionChange
 }) {
   const updateStats2 = (view2) => {
     if (!onStats) return;
@@ -19056,6 +19087,10 @@ function createEditor({
     if (!onDocChange) return;
     onDocChange(update);
   };
+  const notifySelectionChange = (state) => {
+    if (!onSelectionChange) return;
+    onSelectionChange(state);
+  };
   const extensions = [
     baseTheme2,
     history(),
@@ -19079,6 +19114,9 @@ function createEditor({
         notifyStructure(update.state);
         notifyDocChange(update);
       }
+      if (update.selectionSet) {
+        notifySelectionChange(update.state);
+      }
       notifyFoldMode(update.state);
     })
   ];
@@ -19093,6 +19131,7 @@ function createEditor({
   updateStats2(view);
   notifyStructure(view.state);
   notifyFoldMode(view.state);
+  notifySelectionChange(view.state);
   return {
     view,
     reset(newDoc) {
@@ -19571,6 +19610,7 @@ function focusInput(input) {
 function createTableEditorModal({ getView }) {
   const modal = document.getElementById("table-editor-modal");
   if (!modal) return { open: () => false };
+  const byId = (...ids) => ids.map((id) => document.getElementById(id)).find(Boolean);
   const titleEl = document.getElementById("table-editor-title");
   const gridEl = document.getElementById("table-editor-grid");
   const tbody = gridEl?.querySelector("tbody");
@@ -19580,14 +19620,14 @@ function createTableEditorModal({ getView }) {
     document.getElementById("table-editor-cancel")
   ].filter(Boolean);
   const saveButton = document.getElementById("table-editor-save");
-  const addRowBtn = document.getElementById("table-editor-add-row");
-  const addColBtn = document.getElementById("table-editor-add-col");
-  const delRowBtn = document.getElementById("table-editor-del-row");
-  const delColBtn = document.getElementById("table-editor-del-col");
-  const moveRowUpBtn = document.getElementById("table-editor-move-row-up");
-  const moveRowDownBtn = document.getElementById("table-editor-move-row-down");
-  const moveColLeftBtn = document.getElementById("table-editor-move-col-left");
-  const moveColRightBtn = document.getElementById("table-editor-move-col-right");
+  const addRowBtn = byId("table-editor-add-row", "table-add-row");
+  const addColBtn = byId("table-editor-add-col", "table-add-col");
+  const delRowBtn = byId("table-editor-del-row", "table-del-row");
+  const delColBtn = byId("table-editor-del-col", "table-del-col");
+  const moveRowUpBtn = byId("table-editor-move-row-up", "table-move-row-up");
+  const moveRowDownBtn = byId("table-editor-move-row-down", "table-move-row-down");
+  const moveColLeftBtn = byId("table-editor-move-col-left", "table-move-col-left");
+  const moveColRightBtn = byId("table-editor-move-col-right", "table-move-col-right");
   let state = null;
   let selected = { row: 0, col: 0 };
   function getDocLine(doc2, number2) {

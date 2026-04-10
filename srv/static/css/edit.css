@@ -425,6 +425,82 @@ html, body {
     overflow-x: auto;
 }
 
+.codemirror-editor-mount {
+    background: #f5f3e8;
+    border-radius: 6px;
+    border: 1px solid #e3ddcf;
+    overflow: hidden;
+    min-height: 60vh;
+    font-family: 'Iosevka SS14 Web', 'SF Mono', 'Menlo', monospace;
+}
+
+.codemirror-editor-mount .cm-editor {
+    background: transparent;
+    font-family: inherit;
+    min-height: inherit;
+}
+
+.codemirror-editor-mount .cm-editor .cm-scroller {
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.7;
+    display: flex;
+    background: #f5f3e8;
+    overflow: hidden;
+}
+
+.codemirror-editor-mount .cm-editor .cm-content {
+    flex: 1;
+    width: 100%;
+    padding: 20px 16px;
+    caret-color: #222;
+}
+
+.codemirror-editor-mount .cm-editor .cm-gutters {
+    order: 2;
+    border: none;
+    background: #f5f3e8;
+    color: #8a8577;
+    font-family: inherit;
+}
+
+.codemirror-editor-mount .cm-foldGutter .cm-gutterElement {
+    padding-right: 10px;
+}
+
+.codemirror-editor-mount .cm-activeLine {
+    background: rgba(96, 93, 86, 0.08);
+}
+
+.codemirror-editor-mount .cm-line.cm-table-line {
+    white-space: pre;
+    display: block;
+    overflow: hidden;
+    position: relative;
+}
+
+.codemirror-editor-mount .cm-table-block {
+    display: block;
+    padding-bottom: 2px;
+}
+
+.codemirror-editor-mount .cm-line.cm-table-line::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 48px;
+    height: 100%;
+    pointer-events: none;
+    background: linear-gradient(to right, rgba(245, 243, 232, 0), #f5f3e8);
+}
+
+.codemirror-editor-mount .cm-table-block::-webkit-scrollbar {
+    height: 6px;
+}
+}
+
 .editor-textarea {
     position: absolute;
     top: 0;

@@ -77,6 +77,8 @@ export function createTableEditorModal({getView}) {
     const modal = document.getElementById("table-editor-modal");
     if (!modal) return {open: () => false};
 
+    const byId = (...ids) => ids.map((id) => document.getElementById(id)).find(Boolean);
+
     const titleEl = document.getElementById("table-editor-title");
     const gridEl = document.getElementById("table-editor-grid");
     const tbody = gridEl?.querySelector("tbody");
@@ -86,14 +88,14 @@ export function createTableEditorModal({getView}) {
         document.getElementById("table-editor-cancel"),
     ].filter(Boolean);
     const saveButton = document.getElementById("table-editor-save");
-    const addRowBtn = document.getElementById("table-editor-add-row");
-    const addColBtn = document.getElementById("table-editor-add-col");
-    const delRowBtn = document.getElementById("table-editor-del-row");
-    const delColBtn = document.getElementById("table-editor-del-col");
-    const moveRowUpBtn = document.getElementById("table-editor-move-row-up");
-    const moveRowDownBtn = document.getElementById("table-editor-move-row-down");
-    const moveColLeftBtn = document.getElementById("table-editor-move-col-left");
-    const moveColRightBtn = document.getElementById("table-editor-move-col-right");
+    const addRowBtn = byId("table-editor-add-row", "table-add-row");
+    const addColBtn = byId("table-editor-add-col", "table-add-col");
+    const delRowBtn = byId("table-editor-del-row", "table-del-row");
+    const delColBtn = byId("table-editor-del-col", "table-del-col");
+    const moveRowUpBtn = byId("table-editor-move-row-up", "table-move-row-up");
+    const moveRowDownBtn = byId("table-editor-move-row-down", "table-move-row-down");
+    const moveColLeftBtn = byId("table-editor-move-col-left", "table-move-col-left");
+    const moveColRightBtn = byId("table-editor-move-col-right", "table-move-col-right");
 
     let state = null;
     let selected = {row: 0, col: 0};

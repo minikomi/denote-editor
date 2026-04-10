@@ -100,8 +100,39 @@ function buildLinkRanges(state) {
     return ranges;
 }
 
+function buildTableDecorations(state) {
+    const ranges = [];
+    const regex = /^\s*\|.*\|\s*$/;
+    const doc = state.doc;
+    let lineNumber = 1;
+    while (lineNumber <= doc.lines) {
+        const line = doc.line(lineNumber);
+        if (!regex.test(line.text)) {
+            lineNumber++;
+            continue;
+        }
+        let endLine = lineNumber;
+        while (endLine < doc.lines && regex.test(doc.line(endLine + 1).text)) {
+            endLine++;
+        }
+        const startLine = doc.line(lineNumber);
+        const finalLine = doc.line(endLine);
+        ranges.push(Decoration.mark({class: "cm-table-block"}).range(startLine.from, finalLine.to));
+        for (let ln = lineNumber; ln <= endLine; ln++) {
+            const tableLine = doc.line(ln);
+            ranges.push(Decoration.line({class: "cm-table-line"}).range(tableLine.from));
+        }
+        lineNumber = endLine + 1;
+    }
+    return ranges;
+}
+
 function buildDecorations(state) {
-    const ranges = [...buildBlockRanges(state), ...buildLinkRanges(state)];
+    const ranges = [
+        ...buildBlockRanges(state),
+        ...buildLinkRanges(state),
+        ...buildTableDecorations(state),
+    ];
     if (ranges.length === 0) return Decoration.none;
     ranges.sort((a, b) => (a.from - b.from) || (a.to - b.to));
     return Decoration.set(ranges, true);
