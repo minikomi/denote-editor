@@ -18608,48 +18608,48 @@ function adjustOrderedListIndent(view, delta) {
   renumberOrderedLists(view);
   return true;
 }
+function adjustHeadingLevel(view, delta) {
+  const { state } = view;
+  if (!state.selection.main.empty) return false;
+  const pos = state.selection.main.head;
+  const structure = getLineStructure(state, pos);
+  if (!structure || structure.kind !== "heading") return false;
+  const line = state.doc.lineAt(pos);
+  const newLevel = Math.max(1, structure.level + delta);
+  if (newLevel === structure.level) return false;
+  const prefixMatch = line.text.match(/^(\s*\*+\s*)/);
+  const oldPrefixLength = prefixMatch ? prefixMatch[1].length : 0;
+  const body = `${structure.keyword ? `${structure.keyword} ` : ""}${structure.content ?? ""}`.trimEnd();
+  const newPrefix = `${"*".repeat(newLevel)} `;
+  const newLineText = `${newPrefix}${body}`.trimEnd();
+  const cursorOffset = pos - line.from - oldPrefixLength;
+  const newPrefixLength = newPrefix.length;
+  const newCursor = line.from + newPrefixLength + Math.max(0, Math.min(cursorOffset, body.length));
+  view.dispatch({
+    changes: { from: line.from, to: line.to, insert: newLineText },
+    selection: { anchor: newCursor },
+    scrollIntoView: true
+  });
+  return true;
+}
+var smartIndentCommandInner = (view) => adjustHeadingLevel(view, 1) || adjustOrderedListIndent(view, 1) || indentMore(view);
+var smartDedentCommandInner = (view) => adjustHeadingLevel(view, -1) || adjustOrderedListIndent(view, -1) || indentLess(view);
+var smartIndentCommand = (view) => {
+  const result = smartIndentCommandInner(view);
+  if (result) {
+    renumberOrderedLists(view);
+  }
+  return result;
+};
+var smartDedentCommand = (view) => {
+  const result = smartDedentCommandInner(view);
+  if (result) {
+    renumberOrderedLists(view);
+  }
+  return result;
+};
 function createDemoKeymap(registry2) {
   const wrap = (name2) => (view) => registry2.run(name2, { view });
-  const adjustHeadingLevel = (view, delta) => {
-    const { state } = view;
-    if (!state.selection.main.empty) return false;
-    const pos = state.selection.main.head;
-    const structure = getLineStructure(state, pos);
-    if (!structure || structure.kind !== "heading") return false;
-    const line = state.doc.lineAt(pos);
-    const newLevel = Math.max(1, structure.level + delta);
-    if (newLevel === structure.level) return false;
-    const prefixMatch = line.text.match(/^(\s*\*+\s*)/);
-    const oldPrefixLength = prefixMatch ? prefixMatch[1].length : 0;
-    const body = `${structure.keyword ? `${structure.keyword} ` : ""}${structure.content ?? ""}`.trimEnd();
-    const newPrefix = `${"*".repeat(newLevel)} `;
-    const newLineText = `${newPrefix}${body}`.trimEnd();
-    const cursorOffset = pos - line.from - oldPrefixLength;
-    const newPrefixLength = newPrefix.length;
-    const newCursor = line.from + newPrefixLength + Math.max(0, Math.min(cursorOffset, body.length));
-    view.dispatch({
-      changes: { from: line.from, to: line.to, insert: newLineText },
-      selection: { anchor: newCursor },
-      scrollIntoView: true
-    });
-    return true;
-  };
-  const smartIndentCommandInner = (view) => adjustHeadingLevel(view, 1) || adjustOrderedListIndent(view, 1) || indentMore(view);
-  const smartDedentCommandInner = (view) => adjustHeadingLevel(view, -1) || adjustOrderedListIndent(view, -1) || indentLess(view);
-  const smartIndentCommand = (view) => {
-    const result = smartIndentCommandInner(view);
-    if (result) {
-      renumberOrderedLists(view);
-    }
-    return result;
-  };
-  const smartDedentCommand = (view) => {
-    const result = smartDedentCommandInner(view);
-    if (result) {
-      renumberOrderedLists(view);
-    }
-    return result;
-  };
   return [keymap.of([
     { key: "Enter", run: smartEnterCommand },
     { key: "Tab", run: smartIndentCommand },
@@ -19020,7 +19020,16 @@ var baseTheme2 = EditorView.theme({
     color: "#9f9884"
   }
 }, { dark: false });
-function createEditor({ doc: doc2, parent, registry: registry2, onStats, onStructure, onFoldModeChange, onRequestTableEditor }) {
+function createEditor({
+  doc: doc2,
+  parent,
+  registry: registry2,
+  onStats,
+  onStructure,
+  onFoldModeChange,
+  onRequestTableEditor,
+  onDocChange
+}) {
   const updateStats2 = (view2) => {
     if (!onStats) return;
     const cursor = view2.state.selection.main.head;
@@ -19043,6 +19052,10 @@ function createEditor({ doc: doc2, parent, registry: registry2, onStats, onStruc
     lastFoldMode = mode;
     onFoldModeChange(mode);
   };
+  const notifyDocChange = (update) => {
+    if (!onDocChange) return;
+    onDocChange(update);
+  };
   const extensions = [
     baseTheme2,
     history(),
@@ -19064,6 +19077,7 @@ function createEditor({ doc: doc2, parent, registry: registry2, onStats, onStruc
       }
       if (update.docChanged) {
         notifyStructure(update.state);
+        notifyDocChange(update);
       }
       notifyFoldMode(update.state);
     })
@@ -19112,7 +19126,8 @@ function createCommandRegistry() {
   }
   return { register, run, list };
 }
-function registerDemoCommands(registry2) {
+function registerDemoCommands(registry2, options = {}) {
+  const { openLinkModal } = options;
   const indentLength = (text) => text.replace(/\t/g, "    ").match(/^\s*/)[0].length;
   const getHeadingRange = (state, structure) => {
     const startLine = state.doc.line(structure.line);
@@ -19350,6 +19365,10 @@ function registerDemoCommands(registry2) {
   });
   registry2.register("demo.cycleTodo", ({ view }) => registry2.run("demo.toggleTodoKeyword", { view }));
   registry2.register("demo.openLinkModal", ({ view }) => {
+    if (typeof openLinkModal === "function") {
+      const handled = openLinkModal({ view });
+      if (handled) return true;
+    }
     const hasWindow = typeof window !== "undefined";
     const { state } = view;
     const cursor = state.selection.main.head;

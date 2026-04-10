@@ -21,7 +21,14 @@
     <script>
     // Register service worker
     if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('/sw.js?v={{.AssetVersion}}').catch(err => console.log('SW registration failed:', err));
+        const isDevHost = ['localhost', '127.0.0.1'].includes(location.hostname);
+        if (isDevHost && navigator.serviceWorker.getRegistrations) {
+            navigator.serviceWorker.getRegistrations().then(regs => {
+                regs.forEach(reg => reg.unregister());
+            });
+        } else {
+            navigator.serviceWorker.register('/sw.js?v={{.AssetVersion}}').catch(err => console.log('SW registration failed:', err));
+        }
     }
     </script>
     <script>

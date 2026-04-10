@@ -48,7 +48,16 @@ const baseTheme = EditorView.theme({
     },
 }, {dark: false});
 
-export function createEditor({doc, parent, registry, onStats, onStructure, onFoldModeChange, onRequestTableEditor}) {
+export function createEditor({
+    doc,
+    parent,
+    registry,
+    onStats,
+    onStructure,
+    onFoldModeChange,
+    onRequestTableEditor,
+    onDocChange,
+}) {
     const updateStats = (view) => {
         if (!onStats) return;
         const cursor = view.state.selection.main.head;
@@ -72,6 +81,11 @@ export function createEditor({doc, parent, registry, onStats, onStructure, onFol
         onFoldModeChange(mode);
     };
 
+    const notifyDocChange = (update) => {
+        if (!onDocChange) return;
+        onDocChange(update);
+    };
+
     const extensions = [
         baseTheme,
         history(),
@@ -93,6 +107,7 @@ export function createEditor({doc, parent, registry, onStats, onStructure, onFol
             }
             if (update.docChanged) {
                 notifyStructure(update.state);
+                notifyDocChange(update);
             }
             notifyFoldMode(update.state);
         }),

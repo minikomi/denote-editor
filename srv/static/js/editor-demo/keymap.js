@@ -158,49 +158,52 @@ export function dedentOrderedListItem(view) {
     return adjustOrderedListIndent(view, -1);
 }
 
+function adjustHeadingLevel(view, delta) {
+    const {state} = view;
+    if (!state.selection.main.empty) return false;
+    const pos = state.selection.main.head;
+    const structure = getLineStructure(state, pos);
+    if (!structure || structure.kind !== "heading") return false;
+    const line = state.doc.lineAt(pos);
+    const newLevel = Math.max(1, structure.level + delta);
+    if (newLevel === structure.level) return false;
+    const prefixMatch = line.text.match(/^(\s*\*+\s*)/);
+    const oldPrefixLength = prefixMatch ? prefixMatch[1].length : 0;
+    const body = `${structure.keyword ? `${structure.keyword} ` : ""}${structure.content ?? ""}`.trimEnd();
+    const newPrefix = `${"*".repeat(newLevel)} `;
+    const newLineText = `${newPrefix}${body}`.trimEnd();
+    const cursorOffset = pos - line.from - oldPrefixLength;
+    const newPrefixLength = newPrefix.length;
+    const newCursor = line.from + newPrefixLength + Math.max(0, Math.min(cursorOffset, body.length));
+    view.dispatch({
+        changes: {from: line.from, to: line.to, insert: newLineText},
+        selection: {anchor: newCursor},
+        scrollIntoView: true,
+    });
+    return true;
+}
+
+const smartIndentCommandInner = (view) => adjustHeadingLevel(view, +1) || adjustOrderedListIndent(view, +1) || indentMore(view);
+const smartDedentCommandInner = (view) => adjustHeadingLevel(view, -1) || adjustOrderedListIndent(view, -1) || indentLess(view);
+
+export const smartIndentCommand = (view) => {
+    const result = smartIndentCommandInner(view);
+    if (result) {
+        renumberOrderedLists(view);
+    }
+    return result;
+};
+
+export const smartDedentCommand = (view) => {
+    const result = smartDedentCommandInner(view);
+    if (result) {
+        renumberOrderedLists(view);
+    }
+    return result;
+};
+
 export function createDemoKeymap(registry) {
     const wrap = (name) => (view) => registry.run(name, {view});
-    const adjustHeadingLevel = (view, delta) => {
-        const {state} = view;
-        if (!state.selection.main.empty) return false;
-        const pos = state.selection.main.head;
-        const structure = getLineStructure(state, pos);
-        if (!structure || structure.kind !== "heading") return false;
-        const line = state.doc.lineAt(pos);
-        const newLevel = Math.max(1, structure.level + delta);
-        if (newLevel === structure.level) return false;
-        const prefixMatch = line.text.match(/^(\s*\*+\s*)/);
-        const oldPrefixLength = prefixMatch ? prefixMatch[1].length : 0;
-        const body = `${structure.keyword ? `${structure.keyword} ` : ""}${structure.content ?? ""}`.trimEnd();
-        const newPrefix = `${"*".repeat(newLevel)} `;
-        const newLineText = `${newPrefix}${body}`.trimEnd();
-        const cursorOffset = pos - line.from - oldPrefixLength;
-        const newPrefixLength = newPrefix.length;
-        const newCursor = line.from + newPrefixLength + Math.max(0, Math.min(cursorOffset, body.length));
-        view.dispatch({
-            changes: {from: line.from, to: line.to, insert: newLineText},
-            selection: {anchor: newCursor},
-            scrollIntoView: true,
-        });
-        return true;
-    };
-    const smartIndentCommandInner = (view) => adjustHeadingLevel(view, +1) || adjustOrderedListIndent(view, +1) || indentMore(view);
-    const smartDedentCommandInner = (view) => adjustHeadingLevel(view, -1) || adjustOrderedListIndent(view, -1) || indentLess(view);
-
-    const smartIndentCommand = (view) => {
-        const result = smartIndentCommandInner(view);
-        if (result) {
-            renumberOrderedLists(view);
-        }
-        return result;
-    };
-    const smartDedentCommand = (view) => {
-        const result = smartDedentCommandInner(view);
-        if (result) {
-            renumberOrderedLists(view);
-        }
-        return result;
-    };
 
     return [keymap.of([
         {key: "Enter", run: smartEnterCommand},

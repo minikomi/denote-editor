@@ -43,6 +43,7 @@
             <img id="hero-image-img" src="{{.Note.HeroImage}}" alt="Hero image">
             <button type="button" class="hero-image-remove" id="hero-image-remove" title="Remove hero image">✕</button>
         </div>
+        <input type="hidden" id="hero-image-value" value="{{.Note.HeroImage}}">
         <button type="button" class="hero-image-add-btn" id="hero-image-add-btn">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
@@ -291,7 +292,7 @@
 </div>
 
 <script>
-const DENOTE_CONFIG = {
+window.DENOTE_CONFIG = {
     noteId: '{{.Note.Identifier}}',
     initialContent: {{.OrgContent | json}},
     allTags: {{.AllTags | json}},

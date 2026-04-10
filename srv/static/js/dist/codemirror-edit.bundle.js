@@ -18608,48 +18608,48 @@ function adjustOrderedListIndent(view, delta) {
   renumberOrderedLists(view);
   return true;
 }
+function adjustHeadingLevel(view, delta) {
+  const { state } = view;
+  if (!state.selection.main.empty) return false;
+  const pos = state.selection.main.head;
+  const structure = getLineStructure(state, pos);
+  if (!structure || structure.kind !== "heading") return false;
+  const line = state.doc.lineAt(pos);
+  const newLevel = Math.max(1, structure.level + delta);
+  if (newLevel === structure.level) return false;
+  const prefixMatch = line.text.match(/^(\s*\*+\s*)/);
+  const oldPrefixLength = prefixMatch ? prefixMatch[1].length : 0;
+  const body = `${structure.keyword ? `${structure.keyword} ` : ""}${structure.content ?? ""}`.trimEnd();
+  const newPrefix = `${"*".repeat(newLevel)} `;
+  const newLineText = `${newPrefix}${body}`.trimEnd();
+  const cursorOffset = pos - line.from - oldPrefixLength;
+  const newPrefixLength = newPrefix.length;
+  const newCursor = line.from + newPrefixLength + Math.max(0, Math.min(cursorOffset, body.length));
+  view.dispatch({
+    changes: { from: line.from, to: line.to, insert: newLineText },
+    selection: { anchor: newCursor },
+    scrollIntoView: true
+  });
+  return true;
+}
+var smartIndentCommandInner = (view) => adjustHeadingLevel(view, 1) || adjustOrderedListIndent(view, 1) || indentMore(view);
+var smartDedentCommandInner = (view) => adjustHeadingLevel(view, -1) || adjustOrderedListIndent(view, -1) || indentLess(view);
+var smartIndentCommand = (view) => {
+  const result = smartIndentCommandInner(view);
+  if (result) {
+    renumberOrderedLists(view);
+  }
+  return result;
+};
+var smartDedentCommand = (view) => {
+  const result = smartDedentCommandInner(view);
+  if (result) {
+    renumberOrderedLists(view);
+  }
+  return result;
+};
 function createDemoKeymap(registry2) {
   const wrap = (name2) => (view) => registry2.run(name2, { view });
-  const adjustHeadingLevel = (view, delta) => {
-    const { state } = view;
-    if (!state.selection.main.empty) return false;
-    const pos = state.selection.main.head;
-    const structure = getLineStructure(state, pos);
-    if (!structure || structure.kind !== "heading") return false;
-    const line = state.doc.lineAt(pos);
-    const newLevel = Math.max(1, structure.level + delta);
-    if (newLevel === structure.level) return false;
-    const prefixMatch = line.text.match(/^(\s*\*+\s*)/);
-    const oldPrefixLength = prefixMatch ? prefixMatch[1].length : 0;
-    const body = `${structure.keyword ? `${structure.keyword} ` : ""}${structure.content ?? ""}`.trimEnd();
-    const newPrefix = `${"*".repeat(newLevel)} `;
-    const newLineText = `${newPrefix}${body}`.trimEnd();
-    const cursorOffset = pos - line.from - oldPrefixLength;
-    const newPrefixLength = newPrefix.length;
-    const newCursor = line.from + newPrefixLength + Math.max(0, Math.min(cursorOffset, body.length));
-    view.dispatch({
-      changes: { from: line.from, to: line.to, insert: newLineText },
-      selection: { anchor: newCursor },
-      scrollIntoView: true
-    });
-    return true;
-  };
-  const smartIndentCommandInner = (view) => adjustHeadingLevel(view, 1) || adjustOrderedListIndent(view, 1) || indentMore(view);
-  const smartDedentCommandInner = (view) => adjustHeadingLevel(view, -1) || adjustOrderedListIndent(view, -1) || indentLess(view);
-  const smartIndentCommand = (view) => {
-    const result = smartIndentCommandInner(view);
-    if (result) {
-      renumberOrderedLists(view);
-    }
-    return result;
-  };
-  const smartDedentCommand = (view) => {
-    const result = smartDedentCommandInner(view);
-    if (result) {
-      renumberOrderedLists(view);
-    }
-    return result;
-  };
   return [keymap.of([
     { key: "Enter", run: smartEnterCommand },
     { key: "Tab", run: smartIndentCommand },
@@ -19020,7 +19020,16 @@ var baseTheme2 = EditorView.theme({
     color: "#9f9884"
   }
 }, { dark: false });
-function createEditor({ doc: doc2, parent, registry: registry2, onStats, onStructure, onFoldModeChange, onRequestTableEditor }) {
+function createEditor({
+  doc: doc2,
+  parent,
+  registry: registry2,
+  onStats,
+  onStructure,
+  onFoldModeChange,
+  onRequestTableEditor,
+  onDocChange
+}) {
   const updateStats = (view2) => {
     if (!onStats) return;
     const cursor = view2.state.selection.main.head;
@@ -19043,6 +19052,10 @@ function createEditor({ doc: doc2, parent, registry: registry2, onStats, onStruc
     lastFoldMode = mode;
     onFoldModeChange(mode);
   };
+  const notifyDocChange = (update) => {
+    if (!onDocChange) return;
+    onDocChange(update);
+  };
   const extensions = [
     baseTheme2,
     history(),
@@ -19064,6 +19077,7 @@ function createEditor({ doc: doc2, parent, registry: registry2, onStats, onStruc
       }
       if (update.docChanged) {
         notifyStructure(update.state);
+        notifyDocChange(update);
       }
       notifyFoldMode(update.state);
     })
@@ -19112,7 +19126,8 @@ function createCommandRegistry() {
   }
   return { register, run: run2, list };
 }
-function registerDemoCommands(registry2) {
+function registerDemoCommands(registry2, options = {}) {
+  const { openLinkModal } = options;
   const indentLength = (text) => text.replace(/\t/g, "    ").match(/^\s*/)[0].length;
   const getHeadingRange = (state, structure) => {
     const startLine = state.doc.line(structure.line);
@@ -19291,7 +19306,7 @@ function registerDemoCommands(registry2) {
     }
     return line.text.trim();
   };
-  const lineIndent2 = (line, structure) => {
+  const lineIndent3 = (line, structure) => {
     if (structure?.kind === "heading" || structure?.kind === "list") {
       return structure.indent ?? "";
     }
@@ -19304,7 +19319,7 @@ function registerDemoCommands(registry2) {
     if (lines.length === 0) return false;
     const allHeadings = lines.every(({ structure }) => structure?.kind === "heading");
     const changes = lines.map(({ line, structure }) => {
-      const indent = lineIndent2(line, structure);
+      const indent = lineIndent3(line, structure);
       const body = extractLineBody(line, structure);
       if (allHeadings && structure?.kind === "heading") {
         const insert3 = body ? `${indent}${body}` : indent;
@@ -19330,7 +19345,7 @@ function registerDemoCommands(registry2) {
     if (lines.length === 0) return false;
     const allLists = lines.every(({ structure }) => structure?.kind === "list");
     const changes = lines.map(({ line, structure }) => {
-      const indent = lineIndent2(line, structure);
+      const indent = lineIndent3(line, structure);
       const body = extractLineBody(line, structure);
       if (allLists && structure?.kind === "list") {
         const insert3 = body ? `${indent}${body}` : indent;
@@ -19350,6 +19365,10 @@ function registerDemoCommands(registry2) {
   });
   registry2.register("demo.cycleTodo", ({ view }) => registry2.run("demo.toggleTodoKeyword", { view }));
   registry2.register("demo.openLinkModal", ({ view }) => {
+    if (typeof openLinkModal === "function") {
+      const handled = openLinkModal({ view });
+      if (handled) return true;
+    }
     const hasWindow = typeof window !== "undefined";
     const { state } = view;
     const cursor = state.selection.main.head;
@@ -19480,40 +19499,1021 @@ ${indent}${marker}`;
   });
 }
 
+// srv/static/js/editor-demo/tableEditor.js
+var tableLineRegex2 = /^\s*\|.*\|\s*$/;
+var separatorRegex = /^\s*\|[-+]+\|\s*$/;
+function lineIndent2(text) {
+  const match = text.match(/^\s*/);
+  return match ? match[0] : "";
+}
+function normalizeRows(rows) {
+  const width = Math.max(1, ...rows.map((row) => row.length));
+  return rows.map((row) => {
+    const next = row.slice();
+    while (next.length < width) next.push("");
+    return next;
+  });
+}
+function parseTableRows(lines) {
+  const rows = [];
+  for (const line of lines) {
+    if (separatorRegex.test(line)) continue;
+    const trimmed = line.trim();
+    if (!trimmed.startsWith("|") || !trimmed.endsWith("|")) continue;
+    const inner = trimmed.slice(1, -1);
+    const cells = inner.split("|").map((cell) => cell.trim());
+    rows.push(cells);
+  }
+  return rows.length ? normalizeRows(rows) : null;
+}
+function tableDataToLines(rows, indent) {
+  if (!rows || rows.length === 0) return [];
+  const normalized = normalizeRows(rows);
+  const colCount = normalized[0].length;
+  const colWidths = new Array(colCount).fill(3);
+  normalized.forEach((row) => {
+    row.forEach((cell, idx) => {
+      colWidths[idx] = Math.max(colWidths[idx], (cell ?? "").length);
+    });
+  });
+  const buildRow = (row) => `${indent}| ${row.map((cell, idx) => (cell ?? "").padEnd(colWidths[idx], " ")).join(" | ")} |`;
+  const lines = [];
+  normalized.forEach((row, idx) => {
+    lines.push(buildRow(row));
+    if (idx === 0) {
+      const sep = `${indent}|${colWidths.map((w) => "-".repeat(w + 2)).join("+")}|`;
+      lines.push(sep);
+    }
+  });
+  return lines;
+}
+function findTableBounds(doc2, lineNumber) {
+  let start = lineNumber;
+  let end = lineNumber;
+  const total = doc2.lines;
+  while (start > 1) {
+    const prevLine = doc2.line(start - 1);
+    if (!tableLineRegex2.test(prevLine.text)) break;
+    start -= 1;
+  }
+  while (end < total) {
+    const nextLine = doc2.line(end + 1);
+    if (!tableLineRegex2.test(nextLine.text)) break;
+    end += 1;
+  }
+  return { start, end };
+}
+function focusInput(input) {
+  if (!input) return;
+  input.focus();
+  input.select();
+}
+function createTableEditorModal({ getView: getView2 }) {
+  const modal = document.getElementById("table-editor-modal");
+  if (!modal) return { open: () => false };
+  const titleEl = document.getElementById("table-editor-title");
+  const gridEl = document.getElementById("table-editor-grid");
+  const tbody = gridEl?.querySelector("tbody");
+  const scrollContainer = modal.querySelector(".table-editor-scroll");
+  const closeButtons = [
+    document.getElementById("table-editor-close"),
+    document.getElementById("table-editor-cancel")
+  ].filter(Boolean);
+  const saveButton = document.getElementById("table-editor-save");
+  const addRowBtn = document.getElementById("table-editor-add-row");
+  const addColBtn = document.getElementById("table-editor-add-col");
+  const delRowBtn = document.getElementById("table-editor-del-row");
+  const delColBtn = document.getElementById("table-editor-del-col");
+  const moveRowUpBtn = document.getElementById("table-editor-move-row-up");
+  const moveRowDownBtn = document.getElementById("table-editor-move-row-down");
+  const moveColLeftBtn = document.getElementById("table-editor-move-col-left");
+  const moveColRightBtn = document.getElementById("table-editor-move-col-right");
+  let state = null;
+  let selected = { row: 0, col: 0 };
+  function getDocLine(doc2, number2) {
+    return doc2.line(Math.max(1, Math.min(number2, doc2.lines)));
+  }
+  function open() {
+    const view = typeof getView2 === "function" ? getView2() : null;
+    if (!view) return false;
+    const { state: cmState } = view;
+    const pos = cmState.selection.main.head;
+    const line = cmState.doc.lineAt(pos);
+    const lineNumber = line.number;
+    if (tableLineRegex2.test(line.text)) {
+      const bounds = findTableBounds(cmState.doc, lineNumber);
+      const textLines = [];
+      for (let ln = bounds.start; ln <= bounds.end; ln++) {
+        textLines.push(cmState.doc.line(ln).text);
+      }
+      const rows = parseTableRows(textLines);
+      if (!rows) return false;
+      state = {
+        isNew: false,
+        startLine: bounds.start,
+        endLine: bounds.end,
+        indent: lineIndent2(textLines[0]),
+        rows
+      };
+      titleEl.textContent = "Edit Table";
+    } else {
+      state = {
+        isNew: true,
+        targetLine: lineNumber,
+        indent: lineIndent2(line.text),
+        lineWasBlank: line.text.trim().length === 0,
+        rows: [
+          ["Column 1", "Column 2", "Column 3"],
+          ["", "", ""]
+        ]
+      };
+      titleEl.textContent = "New Table";
+    }
+    selected = { row: 0, col: 0 };
+    renderGrid();
+    modal.classList.add("open");
+    setTimeout(() => {
+      const first = modal.querySelector("#table-editor-grid input");
+      focusInput(first);
+    }, 0);
+    return true;
+  }
+  function close() {
+    modal.classList.remove("open");
+    state = null;
+  }
+  function updateSelection() {
+    modal.querySelectorAll("#table-editor-grid td").forEach((cell) => cell.classList.remove("selected"));
+    const input = modal.querySelector(`input[data-row="${selected.row}"][data-col="${selected.col}"]`);
+    if (input) {
+      input.closest("td")?.classList.add("selected");
+    }
+  }
+  function updateOverflowIndicator() {
+    if (!scrollContainer) return;
+    requestAnimationFrame(() => {
+      const hasOverflow = scrollContainer.scrollWidth > scrollContainer.clientWidth + 2;
+      scrollContainer.classList.toggle("has-overflow", hasOverflow);
+    });
+  }
+  function handleKeydown(event, row, col) {
+    if (!state) return;
+    const maxRow = state.rows.length - 1;
+    const maxCol = state.rows[0].length - 1;
+    if (event.key === "Tab") {
+      event.preventDefault();
+      if (event.shiftKey) {
+        if (col > 0) focusCell(row, col - 1);
+        else if (row > 0) focusCell(row - 1, maxCol);
+      } else {
+        if (col < maxCol) focusCell(row, col + 1);
+        else if (row < maxRow) focusCell(row + 1, 0);
+        else {
+          addRow();
+          focusCell(row + 1, 0);
+        }
+      }
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      if (row < maxRow) focusCell(row + 1, col);
+      else {
+        addRow();
+        focusCell(row + 1, col);
+      }
+    }
+  }
+  function focusCell(row, col) {
+    selected = {
+      row: Math.max(0, Math.min(row, state.rows.length - 1)),
+      col: Math.max(0, Math.min(col, state.rows[0].length - 1))
+    };
+    const input = modal.querySelector(`input[data-row="${selected.row}"][data-col="${selected.col}"]`);
+    focusInput(input);
+    updateSelection();
+  }
+  function renderGrid() {
+    if (!tbody || !state) return;
+    state.rows = normalizeRows(state.rows);
+    tbody.innerHTML = "";
+    const colWidths = new Array(state.rows[0].length).fill(3);
+    state.rows.forEach((row) => {
+      row.forEach((cell, idx) => {
+        colWidths[idx] = Math.max(colWidths[idx], (cell ?? "").length);
+      });
+    });
+    state.rows.forEach((row, rowIndex) => {
+      const tr = document.createElement("tr");
+      row.forEach((cell, colIndex) => {
+        const td = document.createElement("td");
+        if (rowIndex === 0) td.classList.add("header-cell");
+        const input = document.createElement("input");
+        input.type = "text";
+        input.value = cell ?? "";
+        input.dataset.row = rowIndex;
+        input.dataset.col = colIndex;
+        const widthCh = colWidths[colIndex] + 2;
+        input.style.width = `${widthCh}ch`;
+        input.style.minWidth = `${widthCh}ch`;
+        input.addEventListener("input", (event) => {
+          state.rows[rowIndex][colIndex] = event.target.value;
+        });
+        input.addEventListener("focus", () => {
+          selected = { row: rowIndex, col: colIndex };
+          updateSelection();
+        });
+        input.addEventListener("keydown", (event) => handleKeydown(event, rowIndex, colIndex));
+        td.appendChild(input);
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+    updateSelection();
+    updateOverflowIndicator();
+  }
+  function addRow() {
+    if (!state) return;
+    const colCount = state.rows[0].length;
+    const newRow = new Array(colCount).fill("");
+    state.rows.push(newRow);
+    renderGrid();
+    focusCell(state.rows.length - 1, 0);
+  }
+  function addColumn() {
+    if (!state) return;
+    state.rows.forEach((row, idx) => {
+      row.push(idx === 0 ? `Column ${row.length + 1}` : "");
+    });
+    renderGrid();
+    focusCell(selected.row, state.rows[0].length - 1);
+  }
+  function deleteRow() {
+    if (!state) return;
+    if (state.rows.length <= 1) return;
+    const target = selected.row;
+    if (target === 0) return;
+    state.rows.splice(target, 1);
+    if (selected.row >= state.rows.length) selected.row = state.rows.length - 1;
+    renderGrid();
+    focusCell(selected.row, selected.col);
+  }
+  function deleteColumn() {
+    if (!state) return;
+    if (state.rows[0].length <= 1) return;
+    const target = selected.col;
+    state.rows.forEach((row) => row.splice(target, 1));
+    if (selected.col >= state.rows[0].length) selected.col = state.rows[0].length - 1;
+    renderGrid();
+    focusCell(selected.row, selected.col);
+  }
+  function moveRow(delta) {
+    if (!state) return;
+    const target = selected.row;
+    const next = target + delta;
+    if (target === 0 || next < 1 || next >= state.rows.length) return;
+    const temp = state.rows[target];
+    state.rows[target] = state.rows[next];
+    state.rows[next] = temp;
+    selected.row = next;
+    renderGrid();
+    focusCell(selected.row, selected.col);
+  }
+  function moveColumn(delta) {
+    if (!state) return;
+    const target = selected.col;
+    const next = target + delta;
+    if (next < 0 || next >= state.rows[0].length) return;
+    state.rows.forEach((row) => {
+      const temp = row[target];
+      row[target] = row[next];
+      row[next] = temp;
+    });
+    selected.col = next;
+    renderGrid();
+    focusCell(selected.row, selected.col);
+  }
+  function save2() {
+    if (!state) return;
+    const view = typeof getView2 === "function" ? getView2() : null;
+    if (!view) return;
+    const lines = tableDataToLines(state.rows, state.indent || "");
+    const insertText = lines.join("\n");
+    if (state.isNew) {
+      const lineInfo = getDocLine(view.state.doc, state.targetLine);
+      if (state.lineWasBlank) {
+        view.dispatch({
+          changes: { from: lineInfo.from, to: lineInfo.to, insert: insertText },
+          selection: { anchor: lineInfo.from },
+          scrollIntoView: true
+        });
+      } else {
+        const addition = `
+
+${insertText}`;
+        view.dispatch({
+          changes: { from: lineInfo.to, to: lineInfo.to, insert: addition },
+          selection: { anchor: lineInfo.to + addition.length },
+          scrollIntoView: true
+        });
+      }
+    } else {
+      const doc2 = view.state.doc;
+      const startLine = getDocLine(doc2, state.startLine);
+      const endLine = getDocLine(doc2, state.endLine);
+      view.dispatch({
+        changes: { from: startLine.from, to: endLine.to, insert: insertText },
+        selection: { anchor: startLine.from },
+        scrollIntoView: true
+      });
+    }
+    close();
+  }
+  closeButtons.forEach((btn) => btn.addEventListener("click", close));
+  modal.addEventListener("click", (event) => {
+    if (event.target === modal) close();
+  });
+  saveButton?.addEventListener("click", save2);
+  addRowBtn?.addEventListener("click", addRow);
+  addColBtn?.addEventListener("click", addColumn);
+  delRowBtn?.addEventListener("click", deleteRow);
+  delColBtn?.addEventListener("click", deleteColumn);
+  moveRowUpBtn?.addEventListener("click", () => moveRow(-1));
+  moveRowDownBtn?.addEventListener("click", () => moveRow(1));
+  moveColLeftBtn?.addEventListener("click", () => moveColumn(-1));
+  moveColRightBtn?.addEventListener("click", () => moveColumn(1));
+  scrollContainer?.addEventListener("scroll", updateOverflowIndicator);
+  return { open, close };
+}
+
+// srv/static/js/editor-demo/modals/linkModal.js
+function escapeHtml(text) {
+  return text.replace(/[&<>"']/g, (ch) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[ch] ?? ch);
+}
+function getActiveTab() {
+  return document.querySelector(".link-tab.active")?.dataset.tab ?? "page";
+}
+function createLinkModalController({ getView: getView2 }) {
+  const modal = document.getElementById("link-modal");
+  if (!modal) return null;
+  const pageSearch = document.getElementById("link-page-search");
+  const pageResults = document.getElementById("link-page-results");
+  const pageSelected = document.getElementById("link-page-selected");
+  const pageSelectedTitle = pageSelected?.querySelector(".link-page-selected-title");
+  const pageClearBtn = pageSelected?.querySelector(".link-page-clear");
+  const pageDescription = document.getElementById("link-page-description");
+  const urlInput = document.getElementById("link-url");
+  const urlDescription = document.getElementById("link-description");
+  const deleteBtn = document.getElementById("link-modal-delete");
+  const saveBtn = document.getElementById("link-modal-save");
+  const cancelBtn = document.getElementById("link-modal-cancel");
+  const closeBtn = document.getElementById("link-modal-close");
+  if (!pageSearch || !pageResults || !pageDescription || !urlInput || !urlDescription || !saveBtn) {
+    return null;
+  }
+  let selectedPage = null;
+  let editingLink = null;
+  let selectionRange = { from: 0, to: 0 };
+  let selectedText = "";
+  let searchTimeout = null;
+  let searchAbortController = null;
+  const selectTab = (tab) => {
+    document.querySelectorAll(".link-tab").forEach((el) => {
+      el.classList.toggle("active", el.dataset.tab === tab);
+    });
+    document.querySelectorAll(".link-tab-content").forEach((panel) => {
+      panel.classList.toggle("active", panel.id === `link-tab-${tab}`);
+    });
+  };
+  const setSelectedPage = (page) => {
+    selectedPage = page;
+    if (selectedPage && pageSelected && pageSelectedTitle) {
+      pageSelectedTitle.textContent = selectedPage.title;
+      pageSelected.style.display = "";
+    } else {
+      if (pageSelected) pageSelected.style.display = "none";
+    }
+  };
+  const resetSearch = () => {
+    setSelectedPage(null);
+    pageSearch.value = "";
+    pageResults.innerHTML = "";
+    pageResults.classList.remove("has-results");
+    pageDescription.value = "";
+  };
+  const resetUrlFields = () => {
+    urlInput.value = "";
+    urlDescription.value = "";
+  };
+  const closeModal = () => {
+    modal.classList.remove("open");
+  };
+  const attachResultHandlers = () => {
+    pageResults.querySelectorAll(".link-page-result").forEach((result) => {
+      result.addEventListener("click", () => {
+        const id = result.dataset.id;
+        const title = result.dataset.title;
+        if (!id || !title) return;
+        setSelectedPage({ id, title });
+        pageResults.classList.remove("has-results");
+      });
+    });
+    pageResults.querySelectorAll(".link-page-result-create").forEach((result) => {
+      result.addEventListener("click", async () => {
+        const query = result.dataset.query;
+        if (!query) return;
+        try {
+          const resp = await fetch("/new", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ title: query, tags: "", body: "" })
+          });
+          if (!resp.ok) throw new Error("Create page failed");
+          const data = await resp.json();
+          setSelectedPage({ id: data.id, title: query });
+          pageResults.classList.remove("has-results");
+        } catch (err) {
+          console.error("Create page error", err);
+        }
+      });
+    });
+  };
+  const renderSearchResults = (notes, query) => {
+    pageResults.innerHTML = "";
+    if (!notes.length) {
+      pageResults.classList.toggle("has-results", !!query);
+    }
+    const exactMatch = notes.some((note) => note.Title.toLowerCase() === query.toLowerCase());
+    if (query && !exactMatch) {
+      const createDiv = document.createElement("div");
+      createDiv.className = "link-page-result link-page-result-create";
+      createDiv.dataset.query = query;
+      createDiv.innerHTML = `
+                <span class="link-page-result-title">Create "${escapeHtml(query)}"</span>
+                <span class="link-page-result-meta">New page</span>
+            `;
+      pageResults.appendChild(createDiv);
+    }
+    notes.slice(0, 10).forEach((note) => {
+      const div = document.createElement("div");
+      div.className = "link-page-result";
+      div.dataset.id = note.Identifier;
+      div.dataset.title = note.Title;
+      div.innerHTML = `
+                <span class="link-page-result-title">${escapeHtml(note.Title)}</span>
+                <span class="link-page-result-meta">${note.DateStr}</span>
+            `;
+      pageResults.appendChild(div);
+    });
+    pageResults.classList.toggle("has-results", pageResults.children.length > 0);
+    attachResultHandlers();
+  };
+  const lookupPageById = async (noteId2, description) => {
+    try {
+      const resp = await fetch(`/api/search?q=${encodeURIComponent(noteId2)}`);
+      if (resp.ok) {
+        const notes = await resp.json();
+        const note = notes.find((item) => item.Identifier === noteId2);
+        if (note) {
+          setSelectedPage({ id: note.Identifier, title: note.Title });
+          return;
+        }
+      }
+    } catch (err) {
+      console.warn("Page lookup failed", err);
+    }
+    const fallbackTitle = description || noteId2;
+    setSelectedPage({ id: noteId2, title: fallbackTitle });
+  };
+  const open = () => {
+    const view = typeof getView2 === "function" ? getView2() : null;
+    if (!view) return false;
+    const { state } = view;
+    const selection = state.selection.main;
+    selectionRange = { from: selection.from, to: selection.to };
+    selectedText = state.sliceDoc(selection.from, selection.to);
+    editingLink = getLinkAtPos(state, selection.head);
+    if (searchAbortController) {
+      searchAbortController.abort();
+      searchAbortController = null;
+    }
+    resetSearch();
+    resetUrlFields();
+    setSelectedPage(null);
+    pageDescription.value = selectedText;
+    urlDescription.value = selectedText;
+    document.getElementById("link-modal-delete").style.display = editingLink ? "" : "none";
+    if (editingLink) {
+      if (editingLink.url.startsWith("denote:")) {
+        const noteId2 = editingLink.url.slice("denote:".length);
+        pageDescription.value = editingLink.description ?? "";
+        lookupPageById(noteId2, editingLink.description ?? "");
+        selectTab("page");
+      } else {
+        urlInput.value = editingLink.url;
+        urlDescription.value = editingLink.description ?? "";
+        selectTab("url");
+      }
+    } else {
+      selectTab("page");
+    }
+    modal.classList.add("open");
+    pageSearch?.focus();
+    return true;
+  };
+  document.querySelectorAll(".link-tab").forEach((tab) => {
+    tab.addEventListener("click", () => selectTab(tab.dataset.tab));
+  });
+  const runSearch = async () => {
+    const query = pageSearch.value.trim();
+    if (!query) {
+      pageResults.innerHTML = "";
+      pageResults.classList.remove("has-results");
+      return;
+    }
+    if (searchAbortController) searchAbortController.abort();
+    searchAbortController = new AbortController();
+    try {
+      const resp = await fetch(`/api/search?q=${encodeURIComponent(query)}`, {
+        signal: searchAbortController.signal
+      });
+      const notes = resp.ok ? await resp.json() : [];
+      renderSearchResults(Array.isArray(notes) ? notes : [], query);
+    } catch (err) {
+      if (err.name !== "AbortError") console.error("Search error", err);
+    }
+  };
+  if (pageSearch) {
+    pageSearch.addEventListener("input", () => {
+      if (searchTimeout) clearTimeout(searchTimeout);
+      searchTimeout = setTimeout(runSearch, 200);
+    });
+  }
+  pageClearBtn?.addEventListener("click", () => setSelectedPage(null));
+  const insertLinkText = (linkText) => {
+    const view = typeof getView2 === "function" ? getView2() : null;
+    if (!view || !linkText) return;
+    const { state } = view;
+    const range = editingLink ? { from: editingLink.from, to: editingLink.to } : selectionRange;
+    const anchor = range.from + linkText.length;
+    view.dispatch({
+      changes: { from: range.from, to: range.to, insert: linkText },
+      selection: { anchor },
+      scrollIntoView: true
+    });
+  };
+  const handleSave = () => {
+    const tab = getActiveTab();
+    let linkText = "";
+    if (tab === "page" && selectedPage) {
+      const desc = pageDescription.value.trim() || selectedPage.title;
+      linkText = `[[denote:${selectedPage.id}][${desc}]]`;
+    } else if (tab === "url") {
+      const url = urlInput.value.trim();
+      const desc = urlDescription.value.trim();
+      if (url) linkText = desc ? `[[${url}][${desc}]]` : `[[${url}]]`;
+    }
+    if (linkText) {
+      insertLinkText(linkText);
+      closeModal();
+    }
+  };
+  const handleDelete = () => {
+    if (!editingLink) return;
+    const view = typeof getView2 === "function" ? getView2() : null;
+    if (!view) return;
+    view.dispatch({
+      changes: { from: editingLink.from, to: editingLink.to, insert: "" },
+      selection: { anchor: editingLink.from },
+      scrollIntoView: true
+    });
+    closeModal();
+  };
+  saveBtn?.addEventListener("click", handleSave);
+  deleteBtn?.addEventListener("click", handleDelete);
+  cancelBtn?.addEventListener("click", closeModal);
+  closeBtn?.addEventListener("click", closeModal);
+  modal.addEventListener("click", (event) => {
+    if (event.target === modal) closeModal();
+  });
+  return { open };
+}
+
+// srv/static/js/editor-demo/mobileGestures.js
+var DOUBLE_TAP_WINDOW = 400;
+var TAP_MOVEMENT_THRESHOLD = 15;
+var SWIPE_THRESHOLD = 50;
+function createMobileGestureHandler({ getView: getView2, runCommand }) {
+  let touchStartX = 0;
+  let touchStartY = 0;
+  let touchStartTime = 0;
+  let swipeTarget = null;
+  let lastTapTime = 0;
+  let lastTapLine = null;
+  const getLineInfoAtCoords = (view, clientX, clientY) => {
+    const pos = view.posAtCoords({ x: clientX, y: clientY });
+    if (pos == null) return null;
+    const line = view.state.doc.lineAt(pos);
+    const structure = getLineStructure(view.state, line.from);
+    return { line, structure };
+  };
+  const setCursorToLine = (view, line) => {
+    view.dispatch({
+      selection: { anchor: line.from },
+      scrollIntoView: false
+    });
+  };
+  const handleDoubleTap = (lineInfo) => {
+    const view = typeof getView2 === "function" ? getView2() : null;
+    if (!view || !lineInfo?.line) return;
+    if (!lineInfo.structure || lineInfo.structure.kind !== "heading" && lineInfo.structure.kind !== "list") {
+      return;
+    }
+    setCursorToLine(view, lineInfo.line);
+    view.focus();
+    if (typeof runCommand === "function") {
+      runCommand("demo.cycleTodo");
+    }
+  };
+  const handleSwipe = (lineInfo, deltaX) => {
+    const view = typeof getView2 === "function" ? getView2() : null;
+    if (!view || !lineInfo?.line) return;
+    if (!lineInfo.structure || lineInfo.structure.kind !== "heading" && lineInfo.structure.kind !== "list") {
+      return;
+    }
+    setCursorToLine(view, lineInfo.line);
+    view.focus();
+    if (deltaX > 0) {
+      smartIndentCommand(view);
+    } else {
+      smartDedentCommand(view);
+    }
+  };
+  document.addEventListener("touchstart", (event) => {
+    const touch = event.touches[0];
+    if (!touch) return;
+    touchStartX = touch.clientX;
+    touchStartY = touch.clientY;
+    touchStartTime = Date.now();
+    if (touchStartX < 30) {
+      swipeTarget = "edge";
+      return;
+    }
+    const view = typeof getView2 === "function" ? getView2() : null;
+    if (!view) {
+      swipeTarget = null;
+      return;
+    }
+    const info = getLineInfoAtCoords(view, touch.clientX, touch.clientY);
+    swipeTarget = info ? { line: info.line.number, info } : null;
+  }, { passive: true });
+  document.addEventListener("touchmove", (event) => {
+    if (!swipeTarget) return;
+    const touch = event.touches[0];
+    if (!touch) return;
+    const deltaX = touch.clientX - touchStartX;
+    const deltaY = touch.clientY - touchStartY;
+    if (Math.abs(deltaY) > Math.abs(deltaX) + 10) {
+      swipeTarget = null;
+    }
+  }, { passive: true });
+  const clearTarget = () => {
+    swipeTarget = null;
+  };
+  document.addEventListener("touchcancel", clearTarget, { passive: true });
+  document.addEventListener("touchend", (event) => {
+    if (!swipeTarget) return;
+    const touch = event.changedTouches[0];
+    if (!touch) {
+      clearTarget();
+      return;
+    }
+    const deltaX = touch.clientX - touchStartX;
+    const deltaY = touch.clientY - touchStartY;
+    const deltaTime = Date.now() - touchStartTime;
+    if (Math.abs(deltaX) < TAP_MOVEMENT_THRESHOLD && Math.abs(deltaY) < TAP_MOVEMENT_THRESHOLD && deltaTime < 300) {
+      if (swipeTarget !== "edge") {
+        const now = Date.now();
+        if (lastTapLine === swipeTarget.line && now - lastTapTime < DOUBLE_TAP_WINDOW) {
+          handleDoubleTap(swipeTarget.info);
+          lastTapTime = 0;
+          lastTapLine = null;
+        } else {
+          lastTapTime = now;
+          lastTapLine = swipeTarget.line;
+        }
+      }
+      clearTarget();
+      return;
+    }
+    if (Math.abs(deltaX) >= SWIPE_THRESHOLD && Math.abs(deltaY) <= Math.abs(deltaX) && deltaTime <= 500) {
+      if (swipeTarget === "edge" && deltaX > SWIPE_THRESHOLD) {
+        window.location.href = "/";
+      } else if (swipeTarget?.info) {
+        handleSwipe(swipeTarget.info, deltaX);
+      }
+    }
+    clearTarget();
+  }, { passive: true });
+}
+
 // srv/static/js/codemirror-edit.js
 var mount = document.getElementById("codemirror-editor");
 if (!mount) {
   throw new Error("Missing CodeMirror mount");
 }
 var initialDoc = window.DENOTE_CONFIG?.initialContent ?? "";
+var noteId = window.DENOTE_CONFIG?.noteId ?? "";
+var statusElement = document.getElementById("status");
+var titleInput = document.getElementById("title");
+var tagsInput = document.getElementById("tags");
+var dateDisplay = document.getElementById("date-display");
+var dateModal = document.getElementById("date-modal");
+var dateInput = document.getElementById("date-input");
+var timeInput = document.getElementById("time-input");
+var dateModalClose = document.getElementById("date-modal-close");
+var dateModalCancel = document.getElementById("date-modal-cancel");
+var dateModalSave = document.getElementById("date-modal-save");
+var heroImageInput = document.getElementById("hero-image-value");
+var heroImageSection = document.getElementById("hero-image-section");
+var heroImagePreview = document.getElementById("hero-image-preview");
+var heroImageImg = document.getElementById("hero-image-img");
+var heroImageAddBtn = document.getElementById("hero-image-add-btn");
+var heroImageRemoveBtn = document.getElementById("hero-image-remove");
+var currentDateStr = dateDisplay?.dataset.date ?? "";
+var heroImageFallback = window.DENOTE_CONFIG?.heroImage ?? "";
+var isDirty = false;
+var isSaving = false;
+var saveTimeout = null;
+var statusResetTimeout = null;
+var SAVE_DEBOUNCE_MS = 3e3;
+var activeUploads = 0;
+var voiceProcessing = false;
+var editorRef = null;
+var getView = () => editorRef?.view ?? null;
+var tableEditor = createTableEditorModal({
+  getView
+});
+var linkModal = createLinkModalController({
+  getView
+});
 var registry = createCommandRegistry();
-registerDemoCommands(registry);
+registerDemoCommands(registry, {
+  openLinkModal: () => linkModal?.open() ?? false
+});
+function getDocumentBody() {
+  return editorRef?.view?.state?.doc?.toString() ?? "";
+}
+function getHeroImageValue() {
+  if (heroImageInput) return heroImageInput.value;
+  return heroImageFallback;
+}
+function setStatus(state) {
+  if (!statusElement) return;
+  statusElement.className = state ? `editor-status ${state}` : "editor-status";
+  if (statusResetTimeout) {
+    clearTimeout(statusResetTimeout);
+    statusResetTimeout = null;
+  }
+  if (state === "saved") {
+    statusResetTimeout = window.setTimeout(() => {
+      if (!isDirty) {
+        statusElement.className = "editor-status";
+      }
+    }, 2e3);
+  }
+}
+function scheduleSave() {
+  isDirty = true;
+  setStatus("dirty");
+  if (saveTimeout) {
+    clearTimeout(saveTimeout);
+    saveTimeout = null;
+  }
+  saveTimeout = window.setTimeout(() => {
+    saveTimeout = null;
+    save();
+  }, SAVE_DEBOUNCE_MS);
+}
+async function save() {
+  if (!noteId) return;
+  if (!isDirty || isSaving) return;
+  isSaving = true;
+  setStatus("saving");
+  currentDateStr = dateDisplay?.dataset.date ?? currentDateStr;
+  const heroImage = getHeroImageValue();
+  try {
+    const response = await fetch(`/note/${noteId}/save`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: titleInput?.value ?? "",
+        tags: tagsInput?.value ?? "",
+        date: currentDateStr,
+        body: getDocumentBody(),
+        heroImage
+      })
+    });
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(errText || "Save failed");
+    }
+    isDirty = false;
+    setStatus("saved");
+  } catch (err) {
+    console.error("Save error", err);
+    isDirty = true;
+    setStatus("dirty");
+  } finally {
+    isSaving = false;
+  }
+}
+async function saveNow() {
+  if (saveTimeout) {
+    clearTimeout(saveTimeout);
+    saveTimeout = null;
+  }
+  await save();
+}
+function hasPendingOperations() {
+  return activeUploads > 0 || voiceProcessing;
+}
+async function waitForPendingOperations() {
+  while (hasPendingOperations()) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+}
+function ensureHeroImageInput() {
+  if (heroImageInput) return heroImageInput;
+  const hidden = document.createElement("input");
+  hidden.type = "hidden";
+  hidden.id = "hero-image-value";
+  heroImageFallback = heroImageFallback ?? "";
+  hidden.value = heroImageFallback;
+  heroImageSection?.insertBefore(hidden, heroImageAddBtn ?? null);
+  return hidden;
+}
+function updateHeroImage(value) {
+  const input = ensureHeroImageInput();
+  input.value = value ?? "";
+  heroImageFallback = input.value;
+  if (heroImagePreview && heroImageImg) {
+    if (value) {
+      heroImagePreview.style.display = "block";
+      heroImageImg.src = value;
+      heroImageAddBtn?.classList.add("has-image");
+    } else {
+      heroImagePreview.style.display = "none";
+      heroImageImg.src = "";
+      heroImageAddBtn?.classList.remove("has-image");
+    }
+  }
+  scheduleSave();
+}
+async function handleHeroImageUpload(files) {
+  const file = files?.[0];
+  if (!file) return;
+  const formData = new FormData();
+  formData.append("image", file);
+  try {
+    activeUploads++;
+    const response = await fetch("/api/upload-image", {
+      method: "POST",
+      body: formData
+    });
+    if (!response.ok) {
+      throw new Error("Upload failed");
+    }
+    const data = await response.json();
+    const path = data?.filename ? `images/${data.filename}` : "";
+    updateHeroImage(path);
+  } catch (err) {
+    console.error("Hero image upload failed", err);
+    alert("Failed to upload image");
+  } finally {
+    activeUploads = Math.max(0, activeUploads - 1);
+  }
+}
 var editor = createEditor({
   doc: initialDoc,
   parent: mount,
-  registry
+  registry,
+  onDocChange: () => scheduleSave(),
+  onRequestTableEditor: () => tableEditor?.open()
+});
+editorRef = editor;
+createMobileGestureHandler({
+  getView,
+  runCommand: (name2) => registry.run(name2, { view: editor.view })
 });
 var run = (command2) => {
   if (!command2) return;
   registry.run(command2, { view: editor.view });
 };
-var actionToCommand = /* @__PURE__ */ new Map([
+var toolbarActions = /* @__PURE__ */ new Map([
   ["heading", "demo.toggleHeadingLevel"],
   ["list", "demo.toggleList"],
   ["link", "demo.openLinkModal"],
   ["todo-cycle", "demo.cycleTodo"],
   ["move-up", "demo.moveBlockUp"],
   ["move-down", "demo.moveBlockDown"],
-  ["cycle-fold", "demo.cycleFold"]
+  ["cycle-fold", "demo.cycleFold"],
+  ["table", () => tableEditor?.open()]
 ]);
 document.querySelectorAll("[data-action]").forEach((btn) => {
   btn.addEventListener("click", () => {
     const action = btn.getAttribute("data-action");
-    const command2 = actionToCommand.get(action);
-    if (command2) {
-      run(command2);
-      editor.view.focus();
+    if (!action) return;
+    const handler = toolbarActions.get(action);
+    if (!handler) return;
+    if (typeof handler === "string") {
+      run(handler);
+    } else if (typeof handler === "function") {
+      handler();
     }
+    editor.view.focus();
   });
+});
+[titleInput, tagsInput, heroImageInput].forEach((input) => {
+  if (input) {
+    input.addEventListener("input", scheduleSave);
+  }
+});
+window.addEventListener("beforeunload", (event) => {
+  if (isDirty || hasPendingOperations()) {
+    event.preventDefault();
+    event.returnValue = "";
+  }
+});
+var backLink = document.querySelector(".editor-back");
+if (backLink) {
+  backLink.addEventListener("click", async (event) => {
+    if (!isDirty && !isSaving && !hasPendingOperations()) return;
+    event.preventDefault();
+    await waitForPendingOperations();
+    if (isDirty && !isSaving) {
+      await saveNow();
+    }
+    while (isSaving) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    window.location.href = backLink.href;
+  });
+}
+var heroImageFileInput = null;
+function getHeroImageFileInput() {
+  if (heroImageFileInput) return heroImageFileInput;
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = "image/*";
+  input.style.display = "none";
+  input.addEventListener("change", (event) => {
+    handleHeroImageUpload(event.target.files);
+    event.target.value = "";
+  });
+  document.body.appendChild(input);
+  heroImageFileInput = input;
+  return input;
+}
+heroImageAddBtn?.addEventListener("click", () => {
+  const input = getHeroImageFileInput();
+  input.click();
+});
+heroImageRemoveBtn?.addEventListener("click", (event) => {
+  event.preventDefault();
+  updateHeroImage("");
+});
+function openDateModal() {
+  if (!dateDisplay || !dateModal) return;
+  const parts = currentDateStr.split(" ");
+  dateInput.value = parts[0] || "";
+  if (parts.length >= 3 && /^[A-Za-z]{3}$/.test(parts[1])) {
+    timeInput.value = parts[2] || "";
+  } else {
+    timeInput.value = parts[1] || "";
+  }
+  dateModal.classList.add("open");
+  dateInput.focus();
+}
+dateDisplay?.addEventListener("click", openDateModal);
+dateModalClose?.addEventListener("click", () => dateModal?.classList.remove("open"));
+dateModalCancel?.addEventListener("click", () => dateModal?.classList.remove("open"));
+dateModalSave?.addEventListener("click", () => {
+  if (!dateModal) return;
+  const dateVal = dateInput.value;
+  const timeVal = timeInput.value;
+  if (dateVal) {
+    currentDateStr = timeVal ? `${dateVal} ${timeVal}` : dateVal;
+    if (dateDisplay) {
+      dateDisplay.textContent = currentDateStr;
+      dateDisplay.dataset.date = currentDateStr;
+    }
+    scheduleSave();
+  }
+  dateModal.classList.remove("open");
 });
 //# sourceMappingURL=codemirror-edit.bundle.js.map

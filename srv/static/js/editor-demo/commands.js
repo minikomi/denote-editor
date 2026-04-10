@@ -25,7 +25,8 @@ export function createCommandRegistry() {
     return {register, run, list};
 }
 
-export function registerDemoCommands(registry) {
+export function registerDemoCommands(registry, options = {}) {
+    const {openLinkModal} = options;
     const indentLength = (text) => text.replace(/\t/g, "    ").match(/^\s*/)[0].length;
 
     const getHeadingRange = (state, structure) => {
@@ -285,6 +286,10 @@ export function registerDemoCommands(registry) {
 
     registry.register("demo.cycleTodo", ({view}) => registry.run("demo.toggleTodoKeyword", {view}));
     registry.register("demo.openLinkModal", ({view}) => {
+        if (typeof openLinkModal === "function") {
+            const handled = openLinkModal({view});
+            if (handled) return true;
+        }
         const hasWindow = typeof window !== "undefined";
         const {state} = view;
         const cursor = state.selection.main.head;
