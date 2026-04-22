@@ -202,7 +202,7 @@ function updateHeroImage(value) {
     if (heroImagePreview && heroImageImg) {
         if (value) {
             heroImagePreview.style.display = "block";
-            heroImageImg.src = value;
+            heroImageImg.src = resolveHeroImageSrc(value);
             heroImageAddBtn?.classList.add("has-image");
         } else {
             heroImagePreview.style.display = "none";
@@ -228,7 +228,9 @@ async function handleHeroImageUpload(files) {
             throw new Error("Upload failed");
         }
         const data = await response.json();
-        const path = data?.filename ? `images/${data.filename}` : "";
+        const path = typeof data?.path === "string" && data.path.length > 0
+            ? data.path
+            : (data?.filename ? `images/${data.filename}` : "");
         updateHeroImage(path);
     } catch (err) {
         console.error("Hero image upload failed", err);
@@ -236,6 +238,19 @@ async function handleHeroImageUpload(files) {
     } finally {
         activeUploads = Math.max(0, activeUploads - 1);
     }
+}
+
+function resolveHeroImageSrc(path) {
+    if (!path) return "";
+    if (
+        path.startsWith("/") ||
+        path.startsWith("http://") ||
+        path.startsWith("https://") ||
+        path.startsWith("data:")
+    ) {
+        return path;
+    }
+    return `/${path}`;
 }
 
 const editor = createEditor({
@@ -468,6 +483,10 @@ heroImageRemoveBtn?.addEventListener("click", (event) => {
     event.preventDefault();
     updateHeroImage("");
 });
+
+if (heroImageInput?.value && heroImageImg) {
+    heroImageImg.src = resolveHeroImageSrc(heroImageInput.value);
+}
 
 function refreshUploadProgress() {
     if (!uploadProgress || !uploadProgressText || !uploadProgressFill) return;
