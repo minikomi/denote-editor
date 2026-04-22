@@ -38,6 +38,28 @@ const toolbarNormal = document.getElementById("toolbar-normal");
 const toolbarTable = document.getElementById("toolbar-table");
 const toolbarOverflow = document.getElementById("toolbar-overflow");
 const tableOverflow = document.getElementById("toolbar-table-overflow");
+const propsModal = document.getElementById("props-modal");
+const propsList = document.getElementById("props-list");
+const propsAddBtn = document.getElementById("props-add-btn");
+const propsModalClose = document.getElementById("props-modal-close");
+const propsModalCancel = document.getElementById("props-modal-cancel");
+const propsModalSave = document.getElementById("props-modal-save");
+const versionsModal = document.getElementById("versions-modal");
+const versionsList = document.getElementById("versions-list");
+const versionPreview = document.getElementById("version-preview");
+const versionPreviewContent = document.getElementById("version-preview-content");
+const versionPreviewDate = document.getElementById("version-preview-date");
+const versionsRestoreBtn = document.getElementById("versions-restore-btn");
+const versionsModalClose = document.getElementById("versions-modal-close");
+const versionsModalCancel = document.getElementById("versions-modal-cancel");
+const versionPreviewBack = document.getElementById("version-preview-back");
+const captionModal = document.getElementById("caption-modal");
+const captionInput = document.getElementById("caption-input");
+const captionImage = document.getElementById("caption-image");
+const captionModalClose = document.getElementById("caption-modal-close");
+const captionModalCancel = document.getElementById("caption-modal-cancel");
+const captionModalSave = document.getElementById("caption-modal-save");
+const captionModalRemove = document.getElementById("caption-modal-remove");
 let isTableToolbarActive = false;
 let voiceModal = null;
 let mediaRecorder = null;
@@ -57,6 +79,9 @@ const SAVE_DEBOUNCE_MS = 3000;
 let activeUploads = 0;
 let voiceProcessing = false;
 let editorRef = null;
+let propsContext = null;
+let selectedVersion = null;
+let captionLineNumber = -1;
 const getView = () => editorRef?.view ?? null;
 const tableEditor = createTableEditorModal({
     getView,
@@ -225,6 +250,9 @@ editorRef = editor;
 createMobileGestureHandler({
     getView,
     runCommand: (name) => registry.run(name, {view: editor.view}),
+    onLongPressTodo: (lineInfo) => showDeadlineMenu(lineInfo?.line?.number ?? -1),
+    onLongPressImage: (lineInfo) => showCaptionModal(lineInfo?.line?.number ?? -1),
+    onTapTable: () => tableEditor?.open(),
 });
 
 function handleTableTabNavigation(event) {
@@ -267,6 +295,9 @@ const toolbarActions = new Map([
     ["table", () => tableEditor?.open()],
     ["image", () => openImagePicker()],
     ["voice", () => openVoiceRecorder()],
+    ["properties", () => openPropertiesModal()],
+    ["versions", () => openVersionsModal()],
+    ["summarize", () => summarizeSelection()],
     ["indent", () => editor.view && smartIndentCommand(editor.view)],
     ["dedent", () => editor.view && smartDedentCommand(editor.view)],
     ["undo", () => editor.view && undo(editor.view)],
@@ -443,6 +474,331 @@ function replacePlaceholderText(placeholder, replacement) {
         selection: {anchor, head},
         scrollIntoView: true,
     });
+}
+
+function getLinesFromState(state) {
+    if (!state) return [];
+    return state.doc.toString().split("\n");
+}
+
+function getPositionFromLineColumn(lines, lineNumber, column) {
+    if (!lines.length) return 0;
+    const targetIndex = Math.max(0, Math.min(lineNumber - 1, lines.length - 1));
+    let pos = 0;
+    for (let i = 0; i < targetIndex; i++) {
+        pos += lines[i].length;
+        if (i < lines.length - 1) pos += 1;
+    }
+    const lineLength = lines[targetIndex]?.length ?? 0;
+    return pos + Math.max(0, Math.min(column, lineLength));
+}
+
+function replaceDocumentWithLines(oldLines, newLines, anchorLine = 1, anchorColumn = 0) {
+    const view = getView();
+    if (!view) return;
+    const oldText = oldLines.join("\n");
+    const newText = newLines.join("\n");
+    if (oldText === newText) return;
+    const anchor = getPositionFromLineColumn(newLines, anchorLine, anchorColumn);
+    view.dispatch({
+        changes: {from: 0, to: view.state.doc.length, insert: newText},
+        selection: {anchor},
+        scrollIntoView: true,
+    });
+}
+
+function parsePropertiesForLine(state, targetLineIndex) {
+    const lines = getLinesFromState(state);
+    const properties = [];
+    let drawerStart = -1;
+    let drawerEnd = -1;
+    let headerLineIndex = -1;
+    if (!lines.length) {
+        return {properties, drawerStart, drawerEnd, headerLineIndex, lines};
+    }
+    const safeTarget = Math.max(0, Math.min(targetLineIndex, lines.length - 1));
+    for (let i = safeTarget; i >= 0; i--) {
+        if (/^\*+\s/.test(lines[i])) {
+            headerLineIndex = i;
+            break;
+        }
+    }
+    const collectDrawer = (startIndex) => {
+        drawerStart = startIndex;
+        for (let i = startIndex + 1; i < lines.length; i++) {
+            const trimmed = lines[i].trim();
+            if (trimmed === ":END:") {
+                drawerEnd = i;
+                break;
+            }
+            const match = trimmed.match(/^:([^:]+):\s*(.*)$/);
+            if (match) {
+                properties.push({key: match[1].trim(), value: match[2].trim()});
+            }
+        }
+    };
+    if (headerLineIndex >= 0) {
+        const nextLine = headerLineIndex + 1;
+        if (lines[nextLine]?.trim() === ":PROPERTIES:") {
+            collectDrawer(nextLine);
+        }
+    }
+    if (drawerStart === -1) {
+        let potentialStart = -1;
+        for (let i = 0; i < lines.length; i++) {
+            const trimmed = lines[i].trim();
+            if (trimmed === ":PROPERTIES:" && potentialStart === -1) {
+                potentialStart = i;
+                drawerStart = i;
+                continue;
+            }
+            if (trimmed === ":END:" && potentialStart !== -1) {
+                drawerEnd = i;
+                break;
+            }
+            if (potentialStart !== -1 && drawerEnd === -1) {
+                const match = trimmed.match(/^:([^:]+):\s*(.*)$/);
+                if (match) {
+                    properties.push({key: match[1].trim(), value: match[2].trim()});
+                }
+            }
+            if (potentialStart === -1 && trimmed !== "" && !trimmed.startsWith(":")) {
+                break;
+            }
+        }
+    }
+    return {properties, drawerStart, drawerEnd, headerLineIndex, lines};
+}
+
+function clearPropertiesList(message = "No properties. Click + to add.") {
+    if (!propsList) return;
+    propsList.innerHTML = `<div class="props-empty">${message}</div>`;
+}
+
+function appendPropertyRow(key = "", value = "") {
+    if (!propsList) return null;
+    const emptyState = propsList.querySelector(".props-empty");
+    if (emptyState) emptyState.remove();
+    const row = document.createElement("div");
+    row.className = "props-row";
+    const keyInput = document.createElement("input");
+    keyInput.type = "text";
+    keyInput.className = "props-key-input";
+    keyInput.placeholder = "Key";
+    keyInput.value = key;
+    const valueInput = document.createElement("input");
+    valueInput.type = "text";
+    valueInput.className = "props-value-input";
+    valueInput.placeholder = "Value";
+    valueInput.value = value;
+    const deleteBtn = document.createElement("button");
+    deleteBtn.type = "button";
+    deleteBtn.className = "props-delete-btn";
+    deleteBtn.textContent = "×";
+    deleteBtn.addEventListener("click", () => {
+        row.remove();
+        if (!propsList.querySelector(".props-row")) {
+            clearPropertiesList();
+        }
+    });
+    row.append(keyInput, valueInput, deleteBtn);
+    propsList.appendChild(row);
+    return row;
+}
+
+function renderPropertiesList(props) {
+    if (!propsList) return;
+    propsList.innerHTML = "";
+    if (!props?.length) {
+        clearPropertiesList();
+        return;
+    }
+    props.forEach((prop) => appendPropertyRow(prop.key, prop.value));
+}
+
+function focusFirstPropertyInput() {
+    propsList?.querySelector(".props-key-input")?.focus();
+}
+
+function openPropertiesModal() {
+    if (!propsModal) return false;
+    const view = getView();
+    if (!view) return false;
+    const line = view.state.doc.lineAt(view.state.selection.main.head);
+    const lineIndex = line.number - 1;
+    propsContext = {lineIndex};
+    const info = parsePropertiesForLine(view.state, lineIndex);
+    renderPropertiesList(info.properties);
+    propsModal.classList.add("open");
+    focusFirstPropertyInput();
+    return true;
+}
+
+propsAddBtn?.addEventListener("click", () => {
+    const row = appendPropertyRow();
+    row?.querySelector(".props-key-input")?.focus();
+});
+
+const closePropsModal = () => {
+    propsModal?.classList.remove("open");
+    propsContext = null;
+};
+
+propsModalClose?.addEventListener("click", closePropsModal);
+propsModalCancel?.addEventListener("click", closePropsModal);
+
+propsModalSave?.addEventListener("click", () => {
+    const view = getView();
+    if (!view || !propsList) return;
+    const baseLine = propsContext?.lineIndex ?? (view.state.doc.lineAt(view.state.selection.main.head).number - 1);
+    const {lines, drawerStart, drawerEnd, headerLineIndex} = parsePropertiesForLine(view.state, baseLine);
+    const rows = propsList.querySelectorAll(".props-row");
+    const props = [];
+    rows.forEach((row) => {
+        const key = row.querySelector(".props-key-input")?.value.trim().toUpperCase() ?? "";
+        const value = row.querySelector(".props-value-input")?.value.trim() ?? "";
+        if (key) {
+            props.push({key, value});
+        }
+    });
+    const drawerLines = [];
+    if (props.length > 0) {
+        drawerLines.push(":PROPERTIES:");
+        props.forEach((prop) => {
+            drawerLines.push(`:${prop.key}: ${prop.value}`);
+        });
+        drawerLines.push(":END:");
+    }
+    let newLines = lines;
+    if (drawerStart !== -1 && drawerEnd !== -1) {
+        if (drawerLines.length > 0) {
+            newLines = [...lines.slice(0, drawerStart), ...drawerLines, ...lines.slice(drawerEnd + 1)];
+        } else {
+            newLines = [...lines.slice(0, drawerStart), ...lines.slice(drawerEnd + 1)];
+        }
+    } else if (drawerLines.length > 0) {
+        const insertAt = headerLineIndex >= 0 ? headerLineIndex + 1 : 0;
+        newLines = [...lines.slice(0, insertAt), ...drawerLines, ...lines.slice(insertAt)];
+    }
+    replaceDocumentWithLines(lines, newLines, (headerLineIndex >= 0 ? headerLineIndex + 1 : 1), 0);
+    closePropsModal();
+});
+
+function resetVersionsModalView() {
+    if (!versionsList) return;
+    versionsList.style.display = "";
+    versionPreview?.style && (versionPreview.style.display = "none");
+    if (versionsRestoreBtn) versionsRestoreBtn.style.display = "none";
+    selectedVersion = null;
+}
+
+async function openVersionsModal() {
+    if (!versionsModal || !versionsList) return false;
+    versionsModal.classList.add("open");
+    versionsList.innerHTML = '<div class="versions-loading">Loading versions...</div>';
+    resetVersionsModalView();
+    try {
+        const response = await fetch(`/api/note/${noteId}/versions`);
+        if (!response.ok) throw new Error("Load failed");
+        const versions = await response.json();
+        if (!versions.length) {
+            versionsList.innerHTML = '<div class="versions-empty">No previous versions</div>';
+            return true;
+        }
+        versionsList.innerHTML = "";
+        versions.forEach((version) => {
+            const item = document.createElement("div");
+            item.className = "version-item";
+            const dateSpan = document.createElement("span");
+            dateSpan.className = "version-date";
+            dateSpan.textContent = version.date;
+            item.appendChild(dateSpan);
+            item.addEventListener("click", () => showVersionPreview(version));
+            versionsList.appendChild(item);
+        });
+    } catch (err) {
+        console.error("Versions error", err);
+        versionsList.innerHTML = '<div class="versions-empty">Error loading versions</div>';
+    }
+    return true;
+}
+
+async function showVersionPreview(version) {
+    if (!versionPreview || !versionPreviewContent || !versionsList) return;
+    try {
+        const response = await fetch(`/api/note/${noteId}/version/${version.timestamp}`);
+        if (!response.ok) throw new Error("Preview failed");
+        const data = await response.json();
+        versionPreviewDate && (versionPreviewDate.textContent = version.date);
+        versionPreviewContent.textContent = data.content ?? "";
+        versionPreview.style.display = "";
+        versionsList.style.display = "none";
+        if (versionsRestoreBtn) versionsRestoreBtn.style.display = "";
+        selectedVersion = data;
+    } catch (err) {
+        console.error("Version preview error", err);
+    }
+}
+
+const closeVersionsModal = () => {
+    versionsModal?.classList.remove("open");
+    resetVersionsModalView();
+};
+
+versionPreviewBack?.addEventListener("click", () => {
+    resetVersionsModalView();
+});
+
+versionsRestoreBtn?.addEventListener("click", () => {
+    if (!selectedVersion) return;
+    const view = getView();
+    if (!view) return;
+    const content = selectedVersion.content ?? "";
+    view.dispatch({
+        changes: {from: 0, to: view.state.doc.length, insert: content},
+        selection: {anchor: 0},
+        scrollIntoView: true,
+    });
+    closeVersionsModal();
+});
+
+versionsModalClose?.addEventListener("click", closeVersionsModal);
+versionsModalCancel?.addEventListener("click", closeVersionsModal);
+
+async function summarizeSelection() {
+    const view = getView();
+    if (!view) return;
+    const selection = view.state.selection.main;
+    const hasSelection = selection.from !== selection.to;
+    const textToSummarize = hasSelection
+        ? view.state.sliceDoc(selection.from, selection.to)
+        : view.state.doc.toString();
+    if (!textToSummarize.trim()) {
+        alert("Nothing to summarize.");
+        return;
+    }
+    const placeholder = `[[summarizing-${Date.now()}-${Math.random().toString(36).slice(2, 8)}]]`;
+    if (hasSelection) {
+        insertTextAtSelection(placeholder);
+    } else {
+        insertTextAtSelection(`\n${placeholder}\n`);
+    }
+    try {
+        const response = await fetch("/api/summarize", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({text: textToSummarize}),
+        });
+        if (!response.ok) {
+            const errText = await response.text();
+            throw new Error(errText || "Summarize failed");
+        }
+        const data = await response.json();
+        replacePlaceholderText(placeholder, data.summary ?? "");
+    } catch (err) {
+        console.error("Summarize error", err);
+        replacePlaceholderText(placeholder, `[[summarize failed: ${err.message}]]`);
+    }
 }
 
 function compressImage(file, maxDimension = 2000, quality = 0.85) {
@@ -1168,4 +1524,243 @@ dateModalSave?.addEventListener("click", () => {
         scheduleSave();
     }
     dateModal.classList.remove("open");
+});
+
+function removeDeadlineMenuOverlays() {
+    document.querySelectorAll(".deadline-menu-overlay").forEach((element) => element.remove());
+}
+
+function formatOrgDate(dateStr, timeStr, timeEndStr) {
+    const date = new Date(`${dateStr}T12:00:00`);
+    const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const dayName = days[date.getDay()];
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    let result = `${year}-${month}-${day} ${dayName}`;
+    if (timeStr) {
+        result += ` ${timeStr}`;
+        if (timeEndStr) {
+            result += `-${timeEndStr}`;
+        }
+    }
+    return result;
+}
+
+function insertDeadlineScheduled(lineNumber, type, dateStr, timeStr, timeEndStr) {
+    const view = getView();
+    if (!view) return;
+    const lineIndex = lineNumber - 1;
+    const oldLines = getLinesFromState(view.state);
+    if (lineIndex < 0 || lineIndex >= oldLines.length) return;
+    const newLines = oldLines.slice();
+    const keyword = type === "deadline" ? "DEADLINE" : "SCHEDULED";
+    const orgDate = formatOrgDate(dateStr, timeStr, timeEndStr);
+    const newLine = `${keyword}: <${orgDate}>`;
+    const nextLine = newLines[lineIndex + 1] || "";
+    const hasTimestamp = /^\s*(DEADLINE|SCHEDULED):/.test(nextLine);
+    if (hasTimestamp) {
+        if (nextLine.includes(`${keyword}:`)) {
+            newLines[lineIndex + 1] = newLine;
+        } else {
+            const otherMatch = nextLine.match(/^\s*(DEADLINE|SCHEDULED):\s*<[^>]+>/);
+            if (otherMatch) {
+                newLines[lineIndex + 1] = `${newLine} ${otherMatch[0].trim()}`;
+            } else {
+                newLines[lineIndex + 1] = `${newLine} ${nextLine}`.trimEnd();
+            }
+        }
+    } else {
+        newLines.splice(lineIndex + 1, 0, newLine);
+    }
+    replaceDocumentWithLines(oldLines, newLines, Math.min(lineIndex + 2, newLines.length), 0);
+}
+
+function removeDeadlineScheduled(lineNumber) {
+    const view = getView();
+    if (!view) return;
+    const lineIndex = lineNumber - 1;
+    const oldLines = getLinesFromState(view.state);
+    if (lineIndex < 0 || lineIndex >= oldLines.length) return;
+    const nextLine = oldLines[lineIndex + 1] || "";
+    if (!/^\s*(DEADLINE|SCHEDULED):/.test(nextLine)) return;
+    const newLines = oldLines.slice();
+    newLines.splice(lineIndex + 1, 1);
+    replaceDocumentWithLines(oldLines, newLines, Math.min(lineIndex + 1, newLines.length), 0);
+}
+
+function showDatePicker(lineNumber, type) {
+    removeDeadlineMenuOverlays();
+    const overlay = document.createElement("div");
+    overlay.className = "deadline-menu-overlay";
+    const defaultDate = new Date();
+    if (type === "deadline") defaultDate.setDate(defaultDate.getDate() + 1);
+    const dateStr = defaultDate.toISOString().split("T")[0];
+    const timeFields = type === "scheduled"
+        ? `
+            <div class="deadline-time-row">
+                <input type="time" class="deadline-time-input" placeholder="Start">
+                <span class="deadline-time-sep">-</span>
+                <input type="time" class="deadline-time-end" placeholder="End">
+            </div>
+        `
+        : `
+            <input type="time" class="deadline-time-input" placeholder="Time (optional)">
+        `;
+    overlay.innerHTML = `
+        <div class="deadline-menu">
+            <div class="deadline-menu-title">${type === "deadline" ? "Deadline" : "Scheduled"}</div>
+            <input type="date" class="deadline-date-input" value="${dateStr}">
+            ${timeFields}
+            <div class="deadline-menu-actions">
+                <button type="button" data-action="cancel" class="deadline-menu-cancel">Cancel</button>
+                <button type="button" data-action="set" class="deadline-menu-set">Set</button>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(overlay);
+    const dateInputEl = overlay.querySelector(".deadline-date-input");
+    const timeInputEl = overlay.querySelector(".deadline-time-input");
+    const timeEndInputEl = overlay.querySelector(".deadline-time-end");
+    dateInputEl?.focus();
+    overlay.addEventListener("click", (event) => {
+        const btn = event.target.closest("button");
+        if (!btn) return;
+        const action = btn.dataset.action;
+        if (action === "cancel") {
+            overlay.remove();
+            return;
+        }
+        if (action === "set") {
+            const dateValue = dateInputEl?.value ?? "";
+            const timeValue = timeInputEl?.value ?? "";
+            const timeEndValue = timeEndInputEl?.value ?? "";
+            if (dateValue) {
+                insertDeadlineScheduled(lineNumber, type, dateValue, timeValue, timeEndValue);
+            }
+            overlay.remove();
+        }
+    });
+}
+
+function showDeadlineMenu(lineNumber) {
+    if (lineNumber < 1) return;
+    const view = getView();
+    if (!view) return;
+    const lines = getLinesFromState(view.state);
+    const line = lines[lineNumber - 1];
+    if (!line) return;
+    const nextLine = lines[lineNumber] || "";
+    const hasDeadline = /^\s*DEADLINE:/.test(nextLine);
+    const hasScheduled = /^\s*SCHEDULED:/.test(nextLine);
+    removeDeadlineMenuOverlays();
+    const overlay = document.createElement("div");
+    overlay.className = "deadline-menu-overlay";
+    overlay.innerHTML = `
+        <div class="deadline-menu">
+            <div class="deadline-menu-title">Set Date</div>
+            <div class="deadline-menu-options">
+                <button type="button" data-action="deadline" class="deadline-menu-btn${hasDeadline ? " active" : ""}">
+                    <span class="deadline-menu-icon">⏰</span>
+                    <span>Deadline</span>
+                </button>
+                <button type="button" data-action="scheduled" class="deadline-menu-btn${hasScheduled ? " active" : ""}">
+                    <span class="deadline-menu-icon">📅</span>
+                    <span>Scheduled</span>
+                </button>
+            </div>
+            ${hasDeadline || hasScheduled ? '<button type="button" data-action="remove" class="deadline-menu-remove">Remove dates</button>' : ""}
+            <button type="button" data-action="cancel" class="deadline-menu-cancel">Cancel</button>
+        </div>
+    `;
+    document.body.appendChild(overlay);
+    overlay.addEventListener("click", (event) => {
+        const btn = event.target.closest("button");
+        if (!btn) return;
+        const action = btn.dataset.action;
+        overlay.remove();
+        if (action === "cancel") return;
+        if (action === "remove") {
+            removeDeadlineScheduled(lineNumber);
+            return;
+        }
+        showDatePicker(lineNumber, action);
+    });
+}
+
+function closeCaptionModal() {
+    captionModal?.classList.remove("open");
+    captionLineNumber = -1;
+}
+
+function showCaptionModal(lineNumber) {
+    if (lineNumber < 1 || !captionModal || !captionInput) return;
+    const view = getView();
+    if (!view) return;
+    const lines = getLinesFromState(view.state);
+    const line = lines[lineNumber - 1] || "";
+    const imageMatch = line.match(/\[\[file:(images\/[^\]]+\.(?:jpg|jpeg|png|gif|webp))\]/i);
+    if (!imageMatch) return;
+    captionLineNumber = lineNumber;
+    let currentCaption = "";
+    if (lineNumber > 1) {
+        const previous = lines[lineNumber - 2] || "";
+        const captionMatch = previous.match(/^\s*#\+CAPTION:\s*(.*)$/i);
+        if (captionMatch) {
+            currentCaption = captionMatch[1].trim();
+        }
+    }
+    captionInput.value = currentCaption;
+    if (captionImage) {
+        captionImage.src = `/${imageMatch[1]}`;
+    }
+    captionModal.classList.add("open");
+    captionInput.focus();
+}
+
+function applyCaptionChange(mode) {
+    if (captionLineNumber < 1) return;
+    const view = getView();
+    if (!view || !captionInput) return;
+    const oldLines = getLinesFromState(view.state);
+    const lineIndex = captionLineNumber - 1;
+    if (lineIndex < 0 || lineIndex >= oldLines.length) return;
+    const newLines = oldLines.slice();
+    const caption = captionInput.value.trim();
+    const previousIndex = lineIndex - 1;
+    const previousLine = previousIndex >= 0 ? newLines[previousIndex] : "";
+    const hasCaptionLine = /^\s*#\+CAPTION:/i.test(previousLine);
+    if (mode === "remove") {
+        if (hasCaptionLine) {
+            newLines.splice(previousIndex, 1);
+        }
+        replaceDocumentWithLines(oldLines, newLines, Math.max(1, lineIndex), 0);
+        return;
+    }
+    if (hasCaptionLine) {
+        if (caption) {
+            newLines[previousIndex] = `#+CAPTION: ${caption}`;
+        } else {
+            newLines.splice(previousIndex, 1);
+        }
+    } else if (caption) {
+        newLines.splice(lineIndex, 0, `#+CAPTION: ${caption}`);
+    }
+    replaceDocumentWithLines(oldLines, newLines, Math.max(1, lineIndex), 0);
+}
+
+captionModalClose?.addEventListener("click", closeCaptionModal);
+captionModalCancel?.addEventListener("click", closeCaptionModal);
+captionModal?.addEventListener("click", (event) => {
+    if (event.target === captionModal) {
+        closeCaptionModal();
+    }
+});
+captionModalSave?.addEventListener("click", () => {
+    applyCaptionChange("save");
+    closeCaptionModal();
+});
+captionModalRemove?.addEventListener("click", () => {
+    applyCaptionChange("remove");
+    closeCaptionModal();
 });

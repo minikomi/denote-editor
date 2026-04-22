@@ -19352,6 +19352,47 @@ function registerDemoCommands(registry2, options = {}) {
     const match = line.text.match(/^\s*/);
     return match ? match[0] : "";
   };
+  const cycleTodoLine = ({ line, structure }) => {
+    if (line.text.trim() === "" || /^#\+/.test(line.text)) {
+      return null;
+    }
+    if (structure?.kind === "heading") {
+      let next = "";
+      if (structure.keyword === "TODO") {
+        next = "DONE";
+      } else if (structure.keyword === "DONE") {
+        next = "";
+      } else {
+        next = "TODO";
+      }
+      const indent2 = structure.indent ?? "";
+      const contentText = structure.content ?? "";
+      const segments = [structure.stars];
+      if (next) segments.push(next);
+      if (contentText) segments.push(contentText);
+      let body = segments.join(" ");
+      if (!contentText) {
+        body += " ";
+      }
+      const insert3 = `${indent2}${body}`;
+      return insert3 === line.text ? null : insert3;
+    }
+    if (structure?.kind === "list") {
+      const cycle = ["", "[ ]", "[X]"];
+      const currentIdx = cycle.indexOf(structure.checkbox ?? "");
+      const nextIdx = (currentIdx + 1) % cycle.length;
+      const nextCheckbox = cycle[nextIdx];
+      const textPart = structure.content.length > 0 ? `${structure.content}` : "";
+      let insert3 = `${structure.indent}${structure.marker}${nextCheckbox ? `${nextCheckbox}${textPart ? " " : ""}` : ""}${textPart}`.trimEnd();
+      if (!nextCheckbox && textPart.length === 0) {
+        insert3 = `${structure.indent}${structure.marker}`;
+      }
+      return insert3 === line.text ? null : insert3;
+    }
+    const indent = (line.text.match(/^\s*/) ?? [""])[0];
+    const insert2 = `${indent}- [ ] ${line.text.trimStart()}`;
+    return insert2 === line.text ? null : insert2;
+  };
   registry2.register("demo.toggleHeadingLevel", ({ view }) => {
     const { state } = view;
     const lines = getSelectionLines(state);
@@ -19492,47 +19533,22 @@ ${indent}${marker}`;
   });
   registry2.register("demo.toggleTodoKeyword", ({ view }) => {
     const { state } = view;
-    const line = state.doc.lineAt(state.selection.main.head);
-    const structure = getLineStructure(state, line.from);
-    if (!structure) {
+    const lines = getSelectionLines(state);
+    const changes = [];
+    lines.forEach((lineInfo) => {
+      const insert2 = cycleTodoLine(lineInfo);
+      if (insert2 === null) return;
+      changes.push({
+        from: lineInfo.line.from,
+        to: lineInfo.line.to,
+        insert: insert2
+      });
+    });
+    if (changes.length === 0) {
       return false;
     }
-    const cursorOffset = state.selection.main.head - line.from;
-    let insert2 = line.text;
-    if (structure.kind === "heading") {
-      let next = "";
-      if (structure.keyword === "TODO") {
-        next = "DONE";
-      } else if (structure.keyword === "DONE") {
-        next = "";
-      } else {
-        next = "TODO";
-      }
-      const indent = structure.indent ?? "";
-      const contentText = structure.content ?? "";
-      const segments = [structure.stars];
-      if (next) segments.push(next);
-      if (contentText) segments.push(contentText);
-      let body = segments.join(" ");
-      if (!contentText) {
-        body += " ";
-      }
-      insert2 = `${indent}${body}`;
-    } else if (structure.kind === "list") {
-      const cycle = ["", "[ ]", "[X]"];
-      const currentIdx = cycle.indexOf(structure.checkbox ?? "");
-      const nextIdx = (currentIdx + 1) % cycle.length;
-      const nextCheckbox = cycle[nextIdx];
-      const textPart = structure.content.length > 0 ? `${structure.content}` : "";
-      insert2 = `${structure.indent}${structure.marker}${nextCheckbox ? `${nextCheckbox}${textPart ? " " : ""}` : ""}${textPart}`.trimEnd();
-      if (!nextCheckbox && textPart.length === 0) {
-        insert2 = `${structure.indent}${structure.marker}`;
-      }
-    }
-    const newHead = line.from + Math.min(insert2.length, Math.max(0, cursorOffset));
     view.dispatch({
-      changes: { from: line.from, to: line.to, insert: insert2 },
-      selection: { anchor: newHead }
+      changes
     });
     return true;
   });

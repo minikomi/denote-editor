@@ -231,6 +231,51 @@ export function registerDemoCommands(registry, options = {}) {
         return match ? match[0] : "";
     };
 
+    const cycleTodoLine = ({line, structure}) => {
+        if (line.text.trim() === "" || /^#\+/.test(line.text)) {
+            return null;
+        }
+
+        if (structure?.kind === "heading") {
+            let next = "";
+            if (structure.keyword === "TODO") {
+                next = "DONE";
+            } else if (structure.keyword === "DONE") {
+                next = "";
+            } else {
+                next = "TODO";
+            }
+            const indent = structure.indent ?? "";
+            const contentText = structure.content ?? "";
+            const segments = [structure.stars];
+            if (next) segments.push(next);
+            if (contentText) segments.push(contentText);
+            let body = segments.join(" ");
+            if (!contentText) {
+                body += " ";
+            }
+            const insert = `${indent}${body}`;
+            return insert === line.text ? null : insert;
+        }
+
+        if (structure?.kind === "list") {
+            const cycle = ["", "[ ]", "[X]"];
+            const currentIdx = cycle.indexOf(structure.checkbox ?? "");
+            const nextIdx = (currentIdx + 1) % cycle.length;
+            const nextCheckbox = cycle[nextIdx];
+            const textPart = structure.content.length > 0 ? `${structure.content}` : "";
+            let insert = `${structure.indent}${structure.marker}${nextCheckbox ? `${nextCheckbox}${textPart ? " " : ""}` : ""}${textPart}`.trimEnd();
+            if (!nextCheckbox && textPart.length === 0) {
+                insert = `${structure.indent}${structure.marker}`;
+            }
+            return insert === line.text ? null : insert;
+        }
+
+        const indent = (line.text.match(/^\s*/) ?? [""])[0];
+        const insert = `${indent}- [ ] ${line.text.trimStart()}`;
+        return insert === line.text ? null : insert;
+    };
+
     registry.register("demo.toggleHeadingLevel", ({view}) => {
         const {state} = view;
         const lines = getSelectionLines(state);
@@ -377,49 +422,22 @@ export function registerDemoCommands(registry, options = {}) {
 
     registry.register("demo.toggleTodoKeyword", ({view}) => {
         const {state} = view;
-        const line = state.doc.lineAt(state.selection.main.head);
-        const structure = getLineStructure(state, line.from);
-        if (!structure) {
+        const lines = getSelectionLines(state);
+        const changes = [];
+        lines.forEach((lineInfo) => {
+            const insert = cycleTodoLine(lineInfo);
+            if (insert === null) return;
+            changes.push({
+                from: lineInfo.line.from,
+                to: lineInfo.line.to,
+                insert,
+            });
+        });
+        if (changes.length === 0) {
             return false;
         }
-        const cursorOffset = state.selection.main.head - line.from;
-        let insert = line.text;
-
-        if (structure.kind === "heading") {
-            let next = "";
-            if (structure.keyword === "TODO") {
-                next = "DONE";
-            } else if (structure.keyword === "DONE") {
-                next = "";
-            } else {
-                next = "TODO";
-            }
-            const indent = structure.indent ?? "";
-            const contentText = structure.content ?? "";
-            const segments = [structure.stars];
-            if (next) segments.push(next);
-            if (contentText) segments.push(contentText);
-            let body = segments.join(" ");
-            if (!contentText) {
-                body += " ";
-            }
-            insert = `${indent}${body}`;
-        } else if (structure.kind === "list") {
-            const cycle = ["", "[ ]", "[X]"];
-            const currentIdx = cycle.indexOf(structure.checkbox ?? "");
-            const nextIdx = (currentIdx + 1) % cycle.length;
-            const nextCheckbox = cycle[nextIdx];
-            const textPart = structure.content.length > 0 ? `${structure.content}` : "";
-            insert = `${structure.indent}${structure.marker}${nextCheckbox ? `${nextCheckbox}${textPart ? " " : ""}` : ""}${textPart}`.trimEnd();
-            if (!nextCheckbox && textPart.length === 0) {
-                insert = `${structure.indent}${structure.marker}`;
-            }
-        }
-
-        const newHead = line.from + Math.min(insert.length, Math.max(0, cursorOffset));
         view.dispatch({
-            changes: {from: line.from, to: line.to, insert},
-            selection: {anchor: newHead},
+            changes,
         });
         return true;
     });

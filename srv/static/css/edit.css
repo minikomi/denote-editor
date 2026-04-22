@@ -438,6 +438,7 @@ html, body {
     background: transparent;
     font-family: inherit;
     min-height: inherit;
+    -webkit-touch-callout: none;
 }
 
 .codemirror-editor-mount .cm-editor .cm-scroller {

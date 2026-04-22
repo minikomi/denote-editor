@@ -40,17 +40,21 @@
 ** DONE Ordered list indentation parity
    - Parser now classifies numbered lines as lists, the comma/list commands understand ordered markers, and a renumber helper rewrites digits when structure changes.
    - Tab/Shift-Tab (and Mod-[/]) run ordered-aware indent/dedent so `1./2./3.` sequences nest under parents and top-level items renumber, matching the textarea behavior in Part 25.
-** TODO Port block property helpers
-   - Bring over block-level commands (toggle TODO keyword, checkbox cycle) for multi-line selections as in edit.js.
-** TODO Swap demo into main editor
-   - Replace the textarea/overlay combo in `edit.html` with the CodeMirror view, wiring the same DOM hooks (status, undo stack, save triggers).
-   - Keep frontmatter/title/tags inputs intact—only the body editor swaps to CodeMirror.
+** DONE Port block property helpers
+   - `demo.toggleTodoKeyword`/`demo.cycleTodo` now apply across every selected line (headings, lists, plain text fallback) and skip blank/`#+` directive lines to match edit.js behavior.
+   - Added `tests/todoCycle.test.mjs` coverage for multi-line selection cycling and single-cursor compatibility.
+** DONE Swap demo into main editor
+   - `edit.html` now mounts CodeMirror (`#codemirror-editor`) and loads `codemirror-edit.bundle.js`; the textarea/overlay combo is removed from the active edit view.
+   - Save/status/undo toolbar hooks are wired via `codemirror-edit.js` while keeping frontmatter/title/tags/date/hero-image inputs unchanged.
+   - Verified with `npm run build:codemirror` and `npm test` after integration changes.
 ** TODO Rebuild mobile gestures + toolbar parity
    - Port the gesture handlers, long-press logic, and bottom toolbar actions so the new editor still supports mobile swipes + quick buttons.
    - Ensure block move, fold cycle, and table toolbar interactions continue to work when CodeMirror is the underlying view.
 ** TODO Table editor + stub removal
    - Make the table modal read/write CodeMirror doc lines directly and remove the textarea stub system so tables render inline.
-** TODO Properties/versions/summarize modals
-   - Port the remaining overflow actions (properties drawer, version history, summarize) to operate on CodeMirror state.
-** TODO Gesture parity
-   - Bring back long-press deadlines/captions, table auto-open, edge-swipe navigation, and other mobile gestures from edit.js.
+** DONE Properties/versions/summarize modals
+   - Hooked the overflow actions up to CodeMirror: the properties modal now reads/writes drawers via the current selection, version history fetches + restores snapshots, and summarize inserts placeholders that get swapped with AI output.
+** DONE Gesture parity
+   - Ported long-press gesture handling into CodeMirror mobile gestures: TODO headings open the deadline/scheduled picker and image lines open the caption modal.
+   - Added mobile table auto-open on tap for table lines and preserved edge-swipe navigation + double-tap TODO cycling/swipe indent-dedent behavior.
+   - Wired gesture callbacks into `codemirror-edit.js` using CodeMirror document updates (no textarea dependency).

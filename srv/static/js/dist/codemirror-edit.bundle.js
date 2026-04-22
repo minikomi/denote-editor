@@ -19352,6 +19352,47 @@ function registerDemoCommands(registry2, options = {}) {
     const match = line.text.match(/^\s*/);
     return match ? match[0] : "";
   };
+  const cycleTodoLine = ({ line, structure }) => {
+    if (line.text.trim() === "" || /^#\+/.test(line.text)) {
+      return null;
+    }
+    if (structure?.kind === "heading") {
+      let next = "";
+      if (structure.keyword === "TODO") {
+        next = "DONE";
+      } else if (structure.keyword === "DONE") {
+        next = "";
+      } else {
+        next = "TODO";
+      }
+      const indent2 = structure.indent ?? "";
+      const contentText = structure.content ?? "";
+      const segments = [structure.stars];
+      if (next) segments.push(next);
+      if (contentText) segments.push(contentText);
+      let body = segments.join(" ");
+      if (!contentText) {
+        body += " ";
+      }
+      const insert3 = `${indent2}${body}`;
+      return insert3 === line.text ? null : insert3;
+    }
+    if (structure?.kind === "list") {
+      const cycle = ["", "[ ]", "[X]"];
+      const currentIdx = cycle.indexOf(structure.checkbox ?? "");
+      const nextIdx = (currentIdx + 1) % cycle.length;
+      const nextCheckbox = cycle[nextIdx];
+      const textPart = structure.content.length > 0 ? `${structure.content}` : "";
+      let insert3 = `${structure.indent}${structure.marker}${nextCheckbox ? `${nextCheckbox}${textPart ? " " : ""}` : ""}${textPart}`.trimEnd();
+      if (!nextCheckbox && textPart.length === 0) {
+        insert3 = `${structure.indent}${structure.marker}`;
+      }
+      return insert3 === line.text ? null : insert3;
+    }
+    const indent = (line.text.match(/^\s*/) ?? [""])[0];
+    const insert2 = `${indent}- [ ] ${line.text.trimStart()}`;
+    return insert2 === line.text ? null : insert2;
+  };
   registry2.register("demo.toggleHeadingLevel", ({ view }) => {
     const { state } = view;
     const lines = getSelectionLines(state);
@@ -19492,47 +19533,22 @@ ${indent}${marker}`;
   });
   registry2.register("demo.toggleTodoKeyword", ({ view }) => {
     const { state } = view;
-    const line = state.doc.lineAt(state.selection.main.head);
-    const structure = getLineStructure(state, line.from);
-    if (!structure) {
+    const lines = getSelectionLines(state);
+    const changes = [];
+    lines.forEach((lineInfo) => {
+      const insert2 = cycleTodoLine(lineInfo);
+      if (insert2 === null) return;
+      changes.push({
+        from: lineInfo.line.from,
+        to: lineInfo.line.to,
+        insert: insert2
+      });
+    });
+    if (changes.length === 0) {
       return false;
     }
-    const cursorOffset = state.selection.main.head - line.from;
-    let insert2 = line.text;
-    if (structure.kind === "heading") {
-      let next = "";
-      if (structure.keyword === "TODO") {
-        next = "DONE";
-      } else if (structure.keyword === "DONE") {
-        next = "";
-      } else {
-        next = "TODO";
-      }
-      const indent = structure.indent ?? "";
-      const contentText = structure.content ?? "";
-      const segments = [structure.stars];
-      if (next) segments.push(next);
-      if (contentText) segments.push(contentText);
-      let body = segments.join(" ");
-      if (!contentText) {
-        body += " ";
-      }
-      insert2 = `${indent}${body}`;
-    } else if (structure.kind === "list") {
-      const cycle = ["", "[ ]", "[X]"];
-      const currentIdx = cycle.indexOf(structure.checkbox ?? "");
-      const nextIdx = (currentIdx + 1) % cycle.length;
-      const nextCheckbox = cycle[nextIdx];
-      const textPart = structure.content.length > 0 ? `${structure.content}` : "";
-      insert2 = `${structure.indent}${structure.marker}${nextCheckbox ? `${nextCheckbox}${textPart ? " " : ""}` : ""}${textPart}`.trimEnd();
-      if (!nextCheckbox && textPart.length === 0) {
-        insert2 = `${structure.indent}${structure.marker}`;
-      }
-    }
-    const newHead = line.from + Math.min(insert2.length, Math.max(0, cursorOffset));
     view.dispatch({
-      changes: { from: line.from, to: line.to, insert: insert2 },
-      selection: { anchor: newHead }
+      changes
     });
     return true;
   });
@@ -20145,27 +20161,74 @@ function createLinkModalController({ getView: getView2 }) {
 
 // srv/static/js/editor-demo/mobileGestures.js
 var DOUBLE_TAP_WINDOW = 400;
+var FIRST_TAP_FOCUS_DELAY = 320;
+var CARET_PROXIMITY_PX = 22;
+var LONG_PRESS_WINDOW = 500;
 var TAP_MOVEMENT_THRESHOLD = 15;
 var SWIPE_THRESHOLD = 50;
-function createMobileGestureHandler({ getView: getView2, runCommand }) {
+var TABLE_LINE_RE = /^\s*\|.*\|\s*$/;
+function createMobileGestureHandler({
+  getView: getView2,
+  runCommand,
+  onLongPressTodo,
+  onLongPressImage,
+  onTapTable
+}) {
   let touchStartX = 0;
   let touchStartY = 0;
   let touchStartTime = 0;
+  let touchStartedInEditor = false;
   let swipeTarget = null;
   let lastTapTime = 0;
   let lastTapLine = null;
+  let longPressTimer = null;
+  let longPressLine = null;
+  let longPressConsumed = false;
+  let suppressContextMenuUntil = 0;
+  let suppressSelectionUntil = 0;
+  let blockFocusUntil = 0;
+  const armContextMenuSuppression = (durationMs = 700) => {
+    suppressContextMenuUntil = Date.now() + durationMs;
+  };
+  const armSelectionSuppression = (durationMs = 700) => {
+    suppressSelectionUntil = Date.now() + durationMs;
+  };
+  const clearDomSelection = () => {
+    const selection = window.getSelection?.();
+    if (selection && selection.rangeCount > 0 && !selection.isCollapsed) {
+      selection.removeAllRanges();
+    }
+  };
+  const clearLongPress = () => {
+    if (longPressTimer) {
+      clearTimeout(longPressTimer);
+      longPressTimer = null;
+    }
+    longPressLine = null;
+    longPressConsumed = false;
+  };
   const getLineInfoAtCoords = (view, clientX, clientY) => {
     const pos = view.posAtCoords({ x: clientX, y: clientY });
     if (pos == null) return null;
     const line = view.state.doc.lineAt(pos);
     const structure = getLineStructure(view.state, line.from);
-    return { line, structure };
+    return { line, structure, pos };
   };
-  const setCursorToLine = (view, line) => {
+  const setCursorToPos = (view, pos) => {
     view.dispatch({
-      selection: { anchor: line.from },
+      selection: { anchor: pos },
       scrollIntoView: false
     });
+  };
+  const isTapNearCaret = (view, touchX, touchY, tappedLineNumber) => {
+    const head = view.state.selection.main.head;
+    const caretLine = view.state.doc.lineAt(head).number;
+    if (caretLine !== tappedLineNumber) return false;
+    const caretRect = view.coordsAtPos(head);
+    if (!caretRect) return false;
+    const dx = Math.abs(touchX - caretRect.left);
+    const dy = Math.abs(touchY - (caretRect.top + caretRect.bottom) / 2);
+    return dx <= CARET_PROXIMITY_PX && dy <= CARET_PROXIMITY_PX;
   };
   const handleDoubleTap = (lineInfo) => {
     const view = typeof getView2 === "function" ? getView2() : null;
@@ -20173,11 +20236,12 @@ function createMobileGestureHandler({ getView: getView2, runCommand }) {
     if (!lineInfo.structure || lineInfo.structure.kind !== "heading" && lineInfo.structure.kind !== "list") {
       return;
     }
-    setCursorToLine(view, lineInfo.line);
+    setCursorToPos(view, lineInfo.pos ?? lineInfo.line.from);
     view.focus();
     if (typeof runCommand === "function") {
       runCommand("demo.cycleTodo");
     }
+    view.contentDOM?.blur();
   };
   const handleSwipe = (lineInfo, deltaX) => {
     const view = typeof getView2 === "function" ? getView2() : null;
@@ -20185,7 +20249,7 @@ function createMobileGestureHandler({ getView: getView2, runCommand }) {
     if (!lineInfo.structure || lineInfo.structure.kind !== "heading" && lineInfo.structure.kind !== "list") {
       return;
     }
-    setCursorToLine(view, lineInfo.line);
+    setCursorToPos(view, lineInfo.pos ?? lineInfo.line.from);
     view.focus();
     if (deltaX > 0) {
       smartIndentCommand(view);
@@ -20196,36 +20260,81 @@ function createMobileGestureHandler({ getView: getView2, runCommand }) {
   document.addEventListener("touchstart", (event) => {
     const touch = event.touches[0];
     if (!touch) return;
+    const view = typeof getView2 === "function" ? getView2() : null;
+    touchStartedInEditor = Boolean(view?.dom && view.dom.contains(event.target));
     touchStartX = touch.clientX;
     touchStartY = touch.clientY;
     touchStartTime = Date.now();
+    clearLongPress();
     if (touchStartX < 30) {
       swipeTarget = "edge";
       return;
     }
-    const view = typeof getView2 === "function" ? getView2() : null;
-    if (!view) {
+    if (!touchStartedInEditor || !view) {
       swipeTarget = null;
       return;
     }
     const info = getLineInfoAtCoords(view, touch.clientX, touch.clientY);
     swipeTarget = info ? { line: info.line.number, info } : null;
-  }, { passive: true });
+    if (!swipeTarget?.info) return;
+    const now = Date.now();
+    const isGestureLine = swipeTarget.info.structure && (swipeTarget.info.structure.kind === "heading" || swipeTarget.info.structure.kind === "list");
+    const isHeadingLine = swipeTarget.info.structure?.kind === "heading";
+    if (isGestureLine && now - lastTapTime < DOUBLE_TAP_WINDOW && lastTapLine === swipeTarget.line) {
+      armContextMenuSuppression(900);
+      armSelectionSuppression(900);
+      clearDomSelection();
+      event.preventDefault();
+    } else if (isHeadingLine && isTapNearCaret(view, touchStartX, touchStartY, swipeTarget.line)) {
+      blockFocusUntil = now + FIRST_TAP_FOCUS_DELAY;
+      view.contentDOM?.blur();
+      event.preventDefault();
+    }
+    const lineText = swipeTarget.info.line.text ?? "";
+    const isTodoHeading = /^\*+\s+(TODO|DOING|WAITING|NEXT|STARTED)\s/.test(lineText);
+    const isImageLine = /\[\[file:(images\/[^\]]+\.(?:jpg|jpeg|png|gif|webp))\]/i.test(lineText);
+    if (!isTodoHeading && !isImageLine) return;
+    armContextMenuSuppression(LONG_PRESS_WINDOW + 1e3);
+    armSelectionSuppression(LONG_PRESS_WINDOW + 1e3);
+    const targetLine = swipeTarget.line;
+    longPressLine = targetLine;
+    longPressTimer = setTimeout(() => {
+      if (!swipeTarget?.info || longPressLine !== targetLine) return;
+      longPressConsumed = true;
+      armContextMenuSuppression(700);
+      armSelectionSuppression(700);
+      clearDomSelection();
+      const activeView = typeof getView2 === "function" ? getView2() : null;
+      activeView?.contentDOM?.blur();
+      if (isTodoHeading && typeof onLongPressTodo === "function") {
+        onLongPressTodo(swipeTarget.info);
+      } else if (isImageLine && typeof onLongPressImage === "function") {
+        onLongPressImage(swipeTarget.info);
+      }
+    }, LONG_PRESS_WINDOW);
+  }, { passive: false });
   document.addEventListener("touchmove", (event) => {
-    if (!swipeTarget) return;
     const touch = event.touches[0];
     if (!touch) return;
     const deltaX = touch.clientX - touchStartX;
     const deltaY = touch.clientY - touchStartY;
+    if (Math.abs(deltaX) > 10 || Math.abs(deltaY) > 10) {
+      clearLongPress();
+    }
+    if (!swipeTarget) return;
     if (Math.abs(deltaY) > Math.abs(deltaX) + 10) {
       swipeTarget = null;
     }
   }, { passive: true });
   const clearTarget = () => {
+    clearLongPress();
     swipeTarget = null;
+    touchStartedInEditor = false;
   };
   document.addEventListener("touchcancel", clearTarget, { passive: true });
   document.addEventListener("touchend", (event) => {
+    const hadLongPress = longPressConsumed;
+    clearLongPress();
     if (!swipeTarget) return;
     const touch = event.changedTouches[0];
     if (!touch) {
@@ -20235,10 +20344,26 @@ function createMobileGestureHandler({ getView: getView2, runCommand }) {
     const deltaX = touch.clientX - touchStartX;
     const deltaY = touch.clientY - touchStartY;
     const deltaTime = Date.now() - touchStartTime;
+    if (hadLongPress) {
+      event.preventDefault();
+      clearTarget();
+      return;
+    }
     if (Math.abs(deltaX) < TAP_MOVEMENT_THRESHOLD && Math.abs(deltaY) < TAP_MOVEMENT_THRESHOLD && deltaTime < 300) {
-      if (swipeTarget !== "edge") {
+      if (swipeTarget !== "edge" && swipeTarget?.line != null) {
+        const lineText = swipeTarget.info?.line?.text ?? "";
+        if (touchStartedInEditor && typeof onTapTable === "function" && window.innerWidth <= 600 && TABLE_LINE_RE.test(lineText)) {
+          event.preventDefault();
+          onTapTable(swipeTarget.info);
+          clearTarget();
+          return;
+        }
         const now = Date.now();
-        if (lastTapLine === swipeTarget.line && now - lastTapTime < DOUBLE_TAP_WINDOW) {
+        if (now - lastTapTime < DOUBLE_TAP_WINDOW && lastTapLine === swipeTarget.line) {
+          event.preventDefault();
+          armContextMenuSuppression(600);
+          armSelectionSuppression(600);
+          clearDomSelection();
           handleDoubleTap(swipeTarget.info);
           lastTapTime = 0;
           lastTapLine = null;
@@ -20258,7 +20383,34 @@ function createMobileGestureHandler({ getView: getView2, runCommand }) {
       }
     }
     clearTarget();
-  }, { passive: true });
+  }, { passive: false });
+  document.addEventListener("contextmenu", (event) => {
+    if (Date.now() >= suppressContextMenuUntil) return;
+    const view = typeof getView2 === "function" ? getView2() : null;
+    if (!view?.dom) return;
+    if (view.dom.contains(event.target)) {
+      event.preventDefault();
+    }
+  }, { capture: true });
+  document.addEventListener("selectionchange", () => {
+    if (Date.now() >= suppressSelectionUntil) return;
+    const view = typeof getView2 === "function" ? getView2() : null;
+    if (!view?.dom) return;
+    const selection = window.getSelection?.();
+    if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return;
+    const { anchorNode, focusNode } = selection;
+    if (anchorNode && view.dom.contains(anchorNode) || focusNode && view.dom.contains(focusNode)) {
+      clearDomSelection();
+    }
+  }, { capture: true });
+  document.addEventListener("focusin", (event) => {
+    if (Date.now() >= blockFocusUntil) return;
+    const view = typeof getView2 === "function" ? getView2() : null;
+    if (!view?.dom) return;
+    if (view.dom.contains(event.target)) {
+      view.contentDOM?.blur();
+    }
+  }, { capture: true });
 }
 
 // srv/static/js/codemirror-edit.js
@@ -20293,6 +20445,28 @@ var toolbarNormal = document.getElementById("toolbar-normal");
 var toolbarTable = document.getElementById("toolbar-table");
 var toolbarOverflow = document.getElementById("toolbar-overflow");
 var tableOverflow = document.getElementById("toolbar-table-overflow");
+var propsModal = document.getElementById("props-modal");
+var propsList = document.getElementById("props-list");
+var propsAddBtn = document.getElementById("props-add-btn");
+var propsModalClose = document.getElementById("props-modal-close");
+var propsModalCancel = document.getElementById("props-modal-cancel");
+var propsModalSave = document.getElementById("props-modal-save");
+var versionsModal = document.getElementById("versions-modal");
+var versionsList = document.getElementById("versions-list");
+var versionPreview = document.getElementById("version-preview");
+var versionPreviewContent = document.getElementById("version-preview-content");
+var versionPreviewDate = document.getElementById("version-preview-date");
+var versionsRestoreBtn = document.getElementById("versions-restore-btn");
+var versionsModalClose = document.getElementById("versions-modal-close");
+var versionsModalCancel = document.getElementById("versions-modal-cancel");
+var versionPreviewBack = document.getElementById("version-preview-back");
+var captionModal = document.getElementById("caption-modal");
+var captionInput = document.getElementById("caption-input");
+var captionImage = document.getElementById("caption-image");
+var captionModalClose = document.getElementById("caption-modal-close");
+var captionModalCancel = document.getElementById("caption-modal-cancel");
+var captionModalSave = document.getElementById("caption-modal-save");
+var captionModalRemove = document.getElementById("caption-modal-remove");
 var isTableToolbarActive = false;
 var voiceModal = null;
 var mediaRecorder = null;
@@ -20300,7 +20474,7 @@ var audioChunks = [];
 var audioBlob = null;
 var voiceTimerInterval = null;
 var voiceStartTime = null;
-var TABLE_LINE_RE = /^\s*\|.*\|\s*$/;
+var TABLE_LINE_RE2 = /^\s*\|.*\|\s*$/;
 var TABLE_SEPARATOR_RE = /^\s*\|[-+]+\|\s*$/;
 var currentDateStr = dateDisplay?.dataset.date ?? "";
 var heroImageFallback = window.DENOTE_CONFIG?.heroImage ?? "";
@@ -20312,6 +20486,9 @@ var SAVE_DEBOUNCE_MS = 3e3;
 var activeUploads = 0;
 var voiceProcessing = false;
 var editorRef = null;
+var propsContext = null;
+var selectedVersion = null;
+var captionLineNumber = -1;
 var getView = () => editorRef?.view ?? null;
 var tableEditor = createTableEditorModal({
   getView
@@ -20467,7 +20644,10 @@ var editor = createEditor({
 editorRef = editor;
 createMobileGestureHandler({
   getView,
-  runCommand: (name2) => registry.run(name2, { view: editor.view })
+  runCommand: (name2) => registry.run(name2, { view: editor.view }),
+  onLongPressTodo: (lineInfo) => showDeadlineMenu(lineInfo?.line?.number ?? -1),
+  onLongPressImage: (lineInfo) => showCaptionModal(lineInfo?.line?.number ?? -1),
+  onTapTable: () => tableEditor?.open()
 });
 function handleTableTabNavigation(event) {
   if (event.key !== "Tab") return;
@@ -20507,6 +20687,9 @@ var toolbarActions = /* @__PURE__ */ new Map([
   ["table", () => tableEditor?.open()],
   ["image", () => openImagePicker()],
   ["voice", () => openVoiceRecorder()],
+  ["properties", () => openPropertiesModal()],
+  ["versions", () => openVersionsModal()],
+  ["summarize", () => summarizeSelection()],
   ["indent", () => editor.view && smartIndentCommand(editor.view)],
   ["dedent", () => editor.view && smartDedentCommand(editor.view)],
   ["undo", () => editor.view && undo(editor.view)],
@@ -20669,6 +20852,310 @@ function replacePlaceholderText(placeholder, replacement) {
     scrollIntoView: true
   });
 }
+function getLinesFromState(state) {
+  if (!state) return [];
+  return state.doc.toString().split("\n");
+}
+function getPositionFromLineColumn(lines, lineNumber, column) {
+  if (!lines.length) return 0;
+  const targetIndex = Math.max(0, Math.min(lineNumber - 1, lines.length - 1));
+  let pos = 0;
+  for (let i = 0; i < targetIndex; i++) {
+    pos += lines[i].length;
+    if (i < lines.length - 1) pos += 1;
+  }
+  const lineLength = lines[targetIndex]?.length ?? 0;
+  return pos + Math.max(0, Math.min(column, lineLength));
+}
+function replaceDocumentWithLines(oldLines, newLines, anchorLine = 1, anchorColumn = 0) {
+  const view = getView();
+  if (!view) return;
+  const oldText = oldLines.join("\n");
+  const newText = newLines.join("\n");
+  if (oldText === newText) return;
+  const anchor = getPositionFromLineColumn(newLines, anchorLine, anchorColumn);
+  view.dispatch({
+    changes: { from: 0, to: view.state.doc.length, insert: newText },
+    selection: { anchor },
+    scrollIntoView: true
+  });
+}
+function parsePropertiesForLine(state, targetLineIndex) {
+  const lines = getLinesFromState(state);
+  const properties = [];
+  let drawerStart = -1;
+  let drawerEnd = -1;
+  let headerLineIndex = -1;
+  if (!lines.length) {
+    return { properties, drawerStart, drawerEnd, headerLineIndex, lines };
+  }
+  const safeTarget = Math.max(0, Math.min(targetLineIndex, lines.length - 1));
+  for (let i = safeTarget; i >= 0; i--) {
+    if (/^\*+\s/.test(lines[i])) {
+      headerLineIndex = i;
+      break;
+    }
+  }
+  const collectDrawer = (startIndex) => {
+    drawerStart = startIndex;
+    for (let i = startIndex + 1; i < lines.length; i++) {
+      const trimmed = lines[i].trim();
+      if (trimmed === ":END:") {
+        drawerEnd = i;
+        break;
+      }
+      const match = trimmed.match(/^:([^:]+):\s*(.*)$/);
+      if (match) {
+        properties.push({ key: match[1].trim(), value: match[2].trim() });
+      }
+    }
+  };
+  if (headerLineIndex >= 0) {
+    const nextLine = headerLineIndex + 1;
+    if (lines[nextLine]?.trim() === ":PROPERTIES:") {
+      collectDrawer(nextLine);
+    }
+  }
+  if (drawerStart === -1) {
+    let potentialStart = -1;
+    for (let i = 0; i < lines.length; i++) {
+      const trimmed = lines[i].trim();
+      if (trimmed === ":PROPERTIES:" && potentialStart === -1) {
+        potentialStart = i;
+        drawerStart = i;
+        continue;
+      }
+      if (trimmed === ":END:" && potentialStart !== -1) {
+        drawerEnd = i;
+        break;
+      }
+      if (potentialStart !== -1 && drawerEnd === -1) {
+        const match = trimmed.match(/^:([^:]+):\s*(.*)$/);
+        if (match) {
+          properties.push({ key: match[1].trim(), value: match[2].trim() });
+        }
+      }
+      if (potentialStart === -1 && trimmed !== "" && !trimmed.startsWith(":")) {
+        break;
+      }
+    }
+  }
+  return { properties, drawerStart, drawerEnd, headerLineIndex, lines };
+}
+function clearPropertiesList(message = "No properties. Click + to add.") {
+  if (!propsList) return;
+  propsList.innerHTML = `<div class="props-empty">${message}</div>`;
+}
+function appendPropertyRow(key = "", value = "") {
+  if (!propsList) return null;
+  const emptyState = propsList.querySelector(".props-empty");
+  if (emptyState) emptyState.remove();
+  const row = document.createElement("div");
+  row.className = "props-row";
+  const keyInput = document.createElement("input");
+  keyInput.type = "text";
+  keyInput.className = "props-key-input";
+  keyInput.placeholder = "Key";
+  keyInput.value = key;
+  const valueInput = document.createElement("input");
+  valueInput.type = "text";
+  valueInput.className = "props-value-input";
+  valueInput.placeholder = "Value";
+  valueInput.value = value;
+  const deleteBtn = document.createElement("button");
+  deleteBtn.type = "button";
+  deleteBtn.className = "props-delete-btn";
+  deleteBtn.textContent = "\xD7";
+  deleteBtn.addEventListener("click", () => {
+    row.remove();
+    if (!propsList.querySelector(".props-row")) {
+      clearPropertiesList();
+    }
+  });
+  row.append(keyInput, valueInput, deleteBtn);
+  propsList.appendChild(row);
+  return row;
+}
+function renderPropertiesList(props) {
+  if (!propsList) return;
+  propsList.innerHTML = "";
+  if (!props?.length) {
+    clearPropertiesList();
+    return;
+  }
+  props.forEach((prop) => appendPropertyRow(prop.key, prop.value));
+}
+function focusFirstPropertyInput() {
+  propsList?.querySelector(".props-key-input")?.focus();
+}
+function openPropertiesModal() {
+  if (!propsModal) return false;
+  const view = getView();
+  if (!view) return false;
+  const line = view.state.doc.lineAt(view.state.selection.main.head);
+  const lineIndex = line.number - 1;
+  propsContext = { lineIndex };
+  const info = parsePropertiesForLine(view.state, lineIndex);
+  renderPropertiesList(info.properties);
+  propsModal.classList.add("open");
+  focusFirstPropertyInput();
+  return true;
+}
+propsAddBtn?.addEventListener("click", () => {
+  const row = appendPropertyRow();
+  row?.querySelector(".props-key-input")?.focus();
+});
+var closePropsModal = () => {
+  propsModal?.classList.remove("open");
+  propsContext = null;
+};
+propsModalClose?.addEventListener("click", closePropsModal);
+propsModalCancel?.addEventListener("click", closePropsModal);
+propsModalSave?.addEventListener("click", () => {
+  const view = getView();
+  if (!view || !propsList) return;
+  const baseLine = propsContext?.lineIndex ?? view.state.doc.lineAt(view.state.selection.main.head).number - 1;
+  const { lines, drawerStart, drawerEnd, headerLineIndex } = parsePropertiesForLine(view.state, baseLine);
+  const rows = propsList.querySelectorAll(".props-row");
+  const props = [];
+  rows.forEach((row) => {
+    const key = row.querySelector(".props-key-input")?.value.trim().toUpperCase() ?? "";
+    const value = row.querySelector(".props-value-input")?.value.trim() ?? "";
+    if (key) {
+      props.push({ key, value });
+    }
+  });
+  const drawerLines = [];
+  if (props.length > 0) {
+    drawerLines.push(":PROPERTIES:");
+    props.forEach((prop) => {
+      drawerLines.push(`:${prop.key}: ${prop.value}`);
+    });
+    drawerLines.push(":END:");
+  }
+  let newLines = lines;
+  if (drawerStart !== -1 && drawerEnd !== -1) {
+    if (drawerLines.length > 0) {
+      newLines = [...lines.slice(0, drawerStart), ...drawerLines, ...lines.slice(drawerEnd + 1)];
+    } else {
+      newLines = [...lines.slice(0, drawerStart), ...lines.slice(drawerEnd + 1)];
+    }
+  } else if (drawerLines.length > 0) {
+    const insertAt = headerLineIndex >= 0 ? headerLineIndex + 1 : 0;
+    newLines = [...lines.slice(0, insertAt), ...drawerLines, ...lines.slice(insertAt)];
+  }
+  replaceDocumentWithLines(lines, newLines, headerLineIndex >= 0 ? headerLineIndex + 1 : 1, 0);
+  closePropsModal();
+});
+function resetVersionsModalView() {
+  if (!versionsList) return;
+  versionsList.style.display = "";
+  versionPreview?.style && (versionPreview.style.display = "none");
+  if (versionsRestoreBtn) versionsRestoreBtn.style.display = "none";
+  selectedVersion = null;
+}
+async function openVersionsModal() {
+  if (!versionsModal || !versionsList) return false;
+  versionsModal.classList.add("open");
+  versionsList.innerHTML = '<div class="versions-loading">Loading versions...</div>';
+  resetVersionsModalView();
+  try {
+    const response = await fetch(`/api/note/${noteId}/versions`);
+    if (!response.ok) throw new Error("Load failed");
+    const versions = await response.json();
+    if (!versions.length) {
+      versionsList.innerHTML = '<div class="versions-empty">No previous versions</div>';
+      return true;
+    }
+    versionsList.innerHTML = "";
+    versions.forEach((version) => {
+      const item = document.createElement("div");
+      item.className = "version-item";
+      const dateSpan = document.createElement("span");
+      dateSpan.className = "version-date";
+      dateSpan.textContent = version.date;
+      item.appendChild(dateSpan);
+      item.addEventListener("click", () => showVersionPreview(version));
+      versionsList.appendChild(item);
+    });
+  } catch (err) {
+    console.error("Versions error", err);
+    versionsList.innerHTML = '<div class="versions-empty">Error loading versions</div>';
+  }
+  return true;
+}
+async function showVersionPreview(version) {
+  if (!versionPreview || !versionPreviewContent || !versionsList) return;
+  try {
+    const response = await fetch(`/api/note/${noteId}/version/${version.timestamp}`);
+    if (!response.ok) throw new Error("Preview failed");
+    const data = await response.json();
+    versionPreviewDate && (versionPreviewDate.textContent = version.date);
+    versionPreviewContent.textContent = data.content ?? "";
+    versionPreview.style.display = "";
+    versionsList.style.display = "none";
+    if (versionsRestoreBtn) versionsRestoreBtn.style.display = "";
+    selectedVersion = data;
+  } catch (err) {
+    console.error("Version preview error", err);
+  }
+}
+var closeVersionsModal = () => {
+  versionsModal?.classList.remove("open");
+  resetVersionsModalView();
+};
+versionPreviewBack?.addEventListener("click", () => {
+  resetVersionsModalView();
+});
+versionsRestoreBtn?.addEventListener("click", () => {
+  if (!selectedVersion) return;
+  const view = getView();
+  if (!view) return;
+  const content2 = selectedVersion.content ?? "";
+  view.dispatch({
+    changes: { from: 0, to: view.state.doc.length, insert: content2 },
+    selection: { anchor: 0 },
+    scrollIntoView: true
+  });
+  closeVersionsModal();
+});
+versionsModalClose?.addEventListener("click", closeVersionsModal);
+versionsModalCancel?.addEventListener("click", closeVersionsModal);
+async function summarizeSelection() {
+  const view = getView();
+  if (!view) return;
+  const selection = view.state.selection.main;
+  const hasSelection2 = selection.from !== selection.to;
+  const textToSummarize = hasSelection2 ? view.state.sliceDoc(selection.from, selection.to) : view.state.doc.toString();
+  if (!textToSummarize.trim()) {
+    alert("Nothing to summarize.");
+    return;
+  }
+  const placeholder = `[[summarizing-${Date.now()}-${Math.random().toString(36).slice(2, 8)}]]`;
+  if (hasSelection2) {
+    insertTextAtSelection(placeholder);
+  } else {
+    insertTextAtSelection(`
+${placeholder}
+`);
+  }
+  try {
+    const response = await fetch("/api/summarize", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: textToSummarize })
+    });
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(errText || "Summarize failed");
+    }
+    const data = await response.json();
+    replacePlaceholderText(placeholder, data.summary ?? "");
+  } catch (err) {
+    console.error("Summarize error", err);
+    replacePlaceholderText(placeholder, `[[summarize failed: ${err.message}]]`);
+  }
+}
 function compressImage(file, maxDimension = 2e3, quality = 0.85) {
   return new Promise((resolve) => {
     if (file.type === "image/gif") {
@@ -20820,7 +21307,7 @@ function padEndDisplay(str, targetWidth) {
   return padding > 0 ? `${str}${" ".repeat(padding)}` : str;
 }
 function isTableLineText(text) {
-  return TABLE_LINE_RE.test(text);
+  return TABLE_LINE_RE2.test(text);
 }
 function isTableSeparatorLine(text) {
   return TABLE_SEPARATOR_RE.test(text);
@@ -21343,5 +21830,232 @@ dateModalSave?.addEventListener("click", () => {
     scheduleSave();
   }
   dateModal.classList.remove("open");
+});
+function removeDeadlineMenuOverlays() {
+  document.querySelectorAll(".deadline-menu-overlay").forEach((element) => element.remove());
+}
+function formatOrgDate(dateStr, timeStr, timeEndStr) {
+  const date = /* @__PURE__ */ new Date(`${dateStr}T12:00:00`);
+  const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const dayName = days[date.getDay()];
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  let result = `${year}-${month}-${day} ${dayName}`;
+  if (timeStr) {
+    result += ` ${timeStr}`;
+    if (timeEndStr) {
+      result += `-${timeEndStr}`;
+    }
+  }
+  return result;
+}
+function insertDeadlineScheduled(lineNumber, type, dateStr, timeStr, timeEndStr) {
+  const view = getView();
+  if (!view) return;
+  const lineIndex = lineNumber - 1;
+  const oldLines = getLinesFromState(view.state);
+  if (lineIndex < 0 || lineIndex >= oldLines.length) return;
+  const newLines = oldLines.slice();
+  const keyword2 = type === "deadline" ? "DEADLINE" : "SCHEDULED";
+  const orgDate = formatOrgDate(dateStr, timeStr, timeEndStr);
+  const newLine = `${keyword2}: <${orgDate}>`;
+  const nextLine = newLines[lineIndex + 1] || "";
+  const hasTimestamp = /^\s*(DEADLINE|SCHEDULED):/.test(nextLine);
+  if (hasTimestamp) {
+    if (nextLine.includes(`${keyword2}:`)) {
+      newLines[lineIndex + 1] = newLine;
+    } else {
+      const otherMatch = nextLine.match(/^\s*(DEADLINE|SCHEDULED):\s*<[^>]+>/);
+      if (otherMatch) {
+        newLines[lineIndex + 1] = `${newLine} ${otherMatch[0].trim()}`;
+      } else {
+        newLines[lineIndex + 1] = `${newLine} ${nextLine}`.trimEnd();
+      }
+    }
+  } else {
+    newLines.splice(lineIndex + 1, 0, newLine);
+  }
+  replaceDocumentWithLines(oldLines, newLines, Math.min(lineIndex + 2, newLines.length), 0);
+}
+function removeDeadlineScheduled(lineNumber) {
+  const view = getView();
+  if (!view) return;
+  const lineIndex = lineNumber - 1;
+  const oldLines = getLinesFromState(view.state);
+  if (lineIndex < 0 || lineIndex >= oldLines.length) return;
+  const nextLine = oldLines[lineIndex + 1] || "";
+  if (!/^\s*(DEADLINE|SCHEDULED):/.test(nextLine)) return;
+  const newLines = oldLines.slice();
+  newLines.splice(lineIndex + 1, 1);
+  replaceDocumentWithLines(oldLines, newLines, Math.min(lineIndex + 1, newLines.length), 0);
+}
+function showDatePicker(lineNumber, type) {
+  removeDeadlineMenuOverlays();
+  const overlay = document.createElement("div");
+  overlay.className = "deadline-menu-overlay";
+  const defaultDate = /* @__PURE__ */ new Date();
+  if (type === "deadline") defaultDate.setDate(defaultDate.getDate() + 1);
+  const dateStr = defaultDate.toISOString().split("T")[0];
+  const timeFields = type === "scheduled" ? `
+            <div class="deadline-time-row">
+                <input type="time" class="deadline-time-input" placeholder="Start">
+                <span class="deadline-time-sep">-</span>
+                <input type="time" class="deadline-time-end" placeholder="End">
+            </div>
+        ` : `
+            <input type="time" class="deadline-time-input" placeholder="Time (optional)">
+        `;
+  overlay.innerHTML = `
+        <div class="deadline-menu">
+            <div class="deadline-menu-title">${type === "deadline" ? "Deadline" : "Scheduled"}</div>
+            <input type="date" class="deadline-date-input" value="${dateStr}">
+            ${timeFields}
+            <div class="deadline-menu-actions">
+                <button type="button" data-action="cancel" class="deadline-menu-cancel">Cancel</button>
+                <button type="button" data-action="set" class="deadline-menu-set">Set</button>
+            </div>
+        </div>
+    `;
+  document.body.appendChild(overlay);
+  const dateInputEl = overlay.querySelector(".deadline-date-input");
+  const timeInputEl = overlay.querySelector(".deadline-time-input");
+  const timeEndInputEl = overlay.querySelector(".deadline-time-end");
+  dateInputEl?.focus();
+  overlay.addEventListener("click", (event) => {
+    const btn = event.target.closest("button");
+    if (!btn) return;
+    const action = btn.dataset.action;
+    if (action === "cancel") {
+      overlay.remove();
+      return;
+    }
+    if (action === "set") {
+      const dateValue = dateInputEl?.value ?? "";
+      const timeValue = timeInputEl?.value ?? "";
+      const timeEndValue = timeEndInputEl?.value ?? "";
+      if (dateValue) {
+        insertDeadlineScheduled(lineNumber, type, dateValue, timeValue, timeEndValue);
+      }
+      overlay.remove();
+    }
+  });
+}
+function showDeadlineMenu(lineNumber) {
+  if (lineNumber < 1) return;
+  const view = getView();
+  if (!view) return;
+  const lines = getLinesFromState(view.state);
+  const line = lines[lineNumber - 1];
+  if (!line) return;
+  const nextLine = lines[lineNumber] || "";
+  const hasDeadline = /^\s*DEADLINE:/.test(nextLine);
+  const hasScheduled = /^\s*SCHEDULED:/.test(nextLine);
+  removeDeadlineMenuOverlays();
+  const overlay = document.createElement("div");
+  overlay.className = "deadline-menu-overlay";
+  overlay.innerHTML = `
+        <div class="deadline-menu">
+            <div class="deadline-menu-title">Set Date</div>
+            <div class="deadline-menu-options">
+                <button type="button" data-action="deadline" class="deadline-menu-btn${hasDeadline ? " active" : ""}">
+                    <span class="deadline-menu-icon">\u23F0</span>
+                    <span>Deadline</span>
+                </button>
+                <button type="button" data-action="scheduled" class="deadline-menu-btn${hasScheduled ? " active" : ""}">
+                    <span class="deadline-menu-icon">\u{1F4C5}</span>
+                    <span>Scheduled</span>
+                </button>
+            </div>
+            ${hasDeadline || hasScheduled ? '<button type="button" data-action="remove" class="deadline-menu-remove">Remove dates</button>' : ""}
+            <button type="button" data-action="cancel" class="deadline-menu-cancel">Cancel</button>
+        </div>
+    `;
+  document.body.appendChild(overlay);
+  overlay.addEventListener("click", (event) => {
+    const btn = event.target.closest("button");
+    if (!btn) return;
+    const action = btn.dataset.action;
+    overlay.remove();
+    if (action === "cancel") return;
+    if (action === "remove") {
+      removeDeadlineScheduled(lineNumber);
+      return;
+    }
+    showDatePicker(lineNumber, action);
+  });
+}
+function closeCaptionModal() {
+  captionModal?.classList.remove("open");
+  captionLineNumber = -1;
+}
+function showCaptionModal(lineNumber) {
+  if (lineNumber < 1 || !captionModal || !captionInput) return;
+  const view = getView();
+  if (!view) return;
+  const lines = getLinesFromState(view.state);
+  const line = lines[lineNumber - 1] || "";
+  const imageMatch = line.match(/\[\[file:(images\/[^\]]+\.(?:jpg|jpeg|png|gif|webp))\]/i);
+  if (!imageMatch) return;
+  captionLineNumber = lineNumber;
+  let currentCaption = "";
+  if (lineNumber > 1) {
+    const previous = lines[lineNumber - 2] || "";
+    const captionMatch = previous.match(/^\s*#\+CAPTION:\s*(.*)$/i);
+    if (captionMatch) {
+      currentCaption = captionMatch[1].trim();
+    }
+  }
+  captionInput.value = currentCaption;
+  if (captionImage) {
+    captionImage.src = `/${imageMatch[1]}`;
+  }
+  captionModal.classList.add("open");
+  captionInput.focus();
+}
+function applyCaptionChange(mode) {
+  if (captionLineNumber < 1) return;
+  const view = getView();
+  if (!view || !captionInput) return;
+  const oldLines = getLinesFromState(view.state);
+  const lineIndex = captionLineNumber - 1;
+  if (lineIndex < 0 || lineIndex >= oldLines.length) return;
+  const newLines = oldLines.slice();
+  const caption = captionInput.value.trim();
+  const previousIndex = lineIndex - 1;
+  const previousLine = previousIndex >= 0 ? newLines[previousIndex] : "";
+  const hasCaptionLine = /^\s*#\+CAPTION:/i.test(previousLine);
+  if (mode === "remove") {
+    if (hasCaptionLine) {
+      newLines.splice(previousIndex, 1);
+    }
+    replaceDocumentWithLines(oldLines, newLines, Math.max(1, lineIndex), 0);
+    return;
+  }
+  if (hasCaptionLine) {
+    if (caption) {
+      newLines[previousIndex] = `#+CAPTION: ${caption}`;
+    } else {
+      newLines.splice(previousIndex, 1);
+    }
+  } else if (caption) {
+    newLines.splice(lineIndex, 0, `#+CAPTION: ${caption}`);
+  }
+  replaceDocumentWithLines(oldLines, newLines, Math.max(1, lineIndex), 0);
+}
+captionModalClose?.addEventListener("click", closeCaptionModal);
+captionModalCancel?.addEventListener("click", closeCaptionModal);
+captionModal?.addEventListener("click", (event) => {
+  if (event.target === captionModal) {
+    closeCaptionModal();
+  }
+});
+captionModalSave?.addEventListener("click", () => {
+  applyCaptionChange("save");
+  closeCaptionModal();
+});
+captionModalRemove?.addEventListener("click", () => {
+  applyCaptionChange("remove");
+  closeCaptionModal();
 });
 //# sourceMappingURL=codemirror-edit.bundle.js.map
