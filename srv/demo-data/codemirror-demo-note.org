@@ -1,0 +1,52 @@
+#+title:      CodeMirror Demo Sample
+#+date:       [2024-05-19 Sun 08:00]
+#+filetags:   :demo:codemirror:
+#+identifier: 20240519T080000
+
+* Morning prep
+This document mirrors the shape of my actual notes while remaining safe to edit.
+
+** TODO Brew coffee and skim feeds
+DEADLINE: <2024-05-19 Sun 08:30>
+- espresso ratio logged in journal
+- capture highlights that feel important
+
+** TODO Collect quick tasks
+- [ ] inbox reach zero
+- [ ] migrate loose links into capture
+- [ ] trim errands list
+
+* Workbench
+*** Ideas to poke later
+- Capture flow should allow quick tagging
+- Agenda filter feels too dry right now
+- Try CodeMirror overlays instead of DOM hacks
+
+*** Notes
+This section intentionally contains mixed indentation so the demo can stress cursor motion.
+
+1. research tap delay on mobile
+2. review Smart Enter spec again
+3. sketch table feel ideas
+
+* Lunch
+| Time | Place     | Notes                      |
+|------+-----------+----------------------------|
+| 12:00 | Kitchen  | Finish leftovers            |
+| 12:30 | Balcony  | Take sun + check TODO list |
+
+* Afternoon focus
+** SCHEDULED Special project sync
+SCHEDULED: <2024-05-19 Sun 14:00>
+Notes from last session should stay nearby.
+
+** Scratchpad
+#+BEGIN_QUOTE
+Remember to keep gestures simple while prototyping.
+#+END_QUOTE
+
+* Evening wrap
+State of the day:
+- DONE Publish journal snapshot
+- TODO Stretch + unwind
+- WAIT tackle bike maintenance tomorrow

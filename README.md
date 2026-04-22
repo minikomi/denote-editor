@@ -40,8 +40,13 @@ A mobile-friendly web interface for viewing and editing [Denote](https://protesi
 ```bash
 git clone https://github.com/minikomi/denote-editor.git
 cd denote-editor
-make build
+npm install
+npm run build
 ```
+
+`npm run build` bundles CodeMirror assets and builds Go binaries:
+- `denote-srv`
+- `publish-notes`
 
 ### Run
 
@@ -52,6 +57,22 @@ make build
 Flags:
 - `-notes` - Path to your Denote notes directory (default: `$HOME/org/notes`)
 - `-listen` - Address to listen on (default: `:8000`)
+
+### Development
+
+Prepare a disposable dev notes directory:
+
+```bash
+npm run setupdev
+```
+
+This copies `testnotes/` to `tmp/testnotes` so local editing does not mutate tracked fixture notes.
+
+Run the dev server with rebuild-on-change:
+
+```bash
+npm run dev
+```
 
 ### Run as a systemd service
 

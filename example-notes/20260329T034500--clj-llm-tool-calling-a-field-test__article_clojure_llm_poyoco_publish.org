@@ -1,0 +1,203 @@
+#+title:      clj-llm run-agent: A Field Test
+#+date:       [2026-03-29 Sun 03:45]
+#+filetags:   :article:clojure:llm:publish:poyoco:
+#+identifier: 20260329T034500
+
+* What is an Agent?
+
+At Anthropic's developer conference, Hannah Moran put it simply:
+
+> "Agents are models using tools in a loop"
+
+[[https://simonwillison.net/2025/May/22/tools-in-a-loop/][Simon Willison notes]] that this definition cuts through the hype.
+
+That's exactly what clj-llm's =run-agent= does - a minimal implementation of this pattern.
+
+* The Components
+
+** Tools
+
+Tools are Clojure functions with Malli schemas:
+
+#+begin_src clojure
+(defn read-file [{:keys [path]}]
+  {:malli/schema [:=> [:cat :string] :string]}
+  (try
+    {:success true :content (slurp path)}
+    (catch Exception e
+      {:success false :error (.getMessage e)})))
+
+(defn create-file [{:keys [path content]}]
+  {:malli/schema [:=> [:cat :string :string] :string]}
+  (try
+    (spit path content)
+    {:success true :path path}
+    (catch Exception e
+      {:success false :error (.getMessage e)})))
+
+(defn run-shell [{:keys [command]}]
+  {:malli/schema [:=> [:cat :string] :string]}
+  (let [result (shell/sh "sh" "-c" command :out :string :err :string)]
+    {:success (zero? (:exit result))
+     :output (:out result)}))
+
+def ^:dynamic *tools* [#'read-file #'create-file #'run-shell]
+#+end_src
+
+** The Loop
+
+#+begin_src clojure
+(llm/run-agent provider *tools* {:max-steps 20
+  :on-tool-calls (fn [{:keys [step tool-calls]}]
+                    (println "📍 STEP" step)
+                    (doseq [tc tool-calls]
+                      (println "  🔧" (:name tc) "->" (:arguments tc))))
+  :on-tool-result (fn [{:keys [step tool-call result]}]
+                     (println "  ✅" (:name tool-call) "=>" (pr-str result)))}
+  "...")
+#+end_src
+
+Each iteration: LLM receives conversation history + tool schemas → decides which tools to call → tools execute → results added to history → repeat until no more tool calls.
+
+* In Action: Building a TODO API
+
+#+begin_user :title prompt
+Build a TODO REST API with Node.js native http module (no dependencies!), start it on port 3000, add 3 todos via curl, show all, delete one, show remaining.
+#+end_user
+
+** The agent in action
+
+#+begin_src clojure
+📍 STEP 0
+  🔧 run-shell -> {:command "mkdir -p /tmp/todo_api"}
+  ✅ run-shell => {:success true, :output ""}
+
+📍 STEP 1
+  🔧 create-file -> {:path "/tmp/todo_api/server.js", 
+                     :content "const http = require('http');..."}
+  ✅ create-file => {:success true, :path "/tmp/todo_api/server.js"}
+
+📍 STEP 2
+  🔧 run-shell -> {:command "cd /tmp/todo_api && node server.js &"}
+  ✅ run-shell => {:success true, :output ""}
+
+📍 STEP 3
+  🔧 run-shell -> {:command "curl -X POST http://localhost:3000/todos -d '{\"text\":\"Learn Clojure\"}'"}
+  ✅ run-shell => {:success true, :output "{\"id\":1,\"text\":\"Learn Clojure\"}\n"}
+
+📍 STEP 4
+  🔧 run-shell -> {:command "curl -X POST http://localhost:3000/todos -d '{\"text\":\"Build an agent\"}'"}
+  ✅ run-shell => {:success true, :output "{\"id\":2,\"text\":\"Build an agent\"}\n"}
+
+📍 STEP 5
+  🔧 run-shell -> {:command "curl -X POST http://localhost:3000/todos -d '{\"text\":\"Ship to prod\"}'"}
+  ✅ run-shell => {:success true, :output "{\"id\":3,\"text\":\"Ship to prod\"}\n"}
+
+📍 STEP 6
+  🔧 run-shell -> {:command "curl http://localhost:3000/todos"}
+  ✅ run-shell => {:success true, :output "[{\"id\":1,...},{\"id\":2,...},{\"id\":3,...}]\n"}
+
+📍 STEP 7
+  🔧 run-shell -> {:command "curl -X DELETE http://localhost:3000/todos/2"}
+  ✅ run-shell => {:success true, :output "\"deleted\"\n"}
+
+📍 STEP 8
+  🔧 run-shell -> {:command "curl http://localhost:3000/todos"}
+  ✅ run-shell => {:success true, :output "[{\"id\":1,...},{\"id\":3,...}]\n"}
+
+📍 STEP 9
+  🔧 run-shell -> {:command "pkill -f 'node server.js'"}
+  ✅ run-shell => {:success true, :output ""}
+#+end_src
+
+Ten iterations. The model planned, executed, observed results, and adjusted. After step 9, it determined the task complete and stopped calling tools.
+
+* In Action: HTTP + File Operations
+
+Added an HTTP request tool:
+
+#+begin_src clojure
+(defn http-request [{:keys [url method body]}]
+  {:malli/schema [:=> [:cat :string] :string]}
+  (let [response (clj-http.client/request
+                    {:url url
+                     :method (keyword (or method "get"))
+                     :body body})]
+    {:success true
+     :status (:status response)
+     :body (:body response)}))
+
+def ^:dynamic *tools* [#'read-file #'create-file #'run-shell #'http-request]
+#+end_src
+
+#+begin_user :title prompt
+Fetch the first 3 posts from JSONPlaceholder API (https://jsonplaceholder.typicode.com/posts), save them to /tmp/api_data/posts.json, then read the file and extract the titles into a summary file.
+#+end_user
+
+#+begin_src clojure
+📍 STEP 0
+  🔧 http-request -> {:url "https://jsonplaceholder.typicode.com/posts", 
+                        :method "get"}
+  ✅ http-request => {:success true, :status 200, 
+                       :body "[{\"id\":1,\"title\":\"sunt aut...\"},...]"}
+
+📍 STEP 1
+  🔧 run-shell -> {:command "mkdir -p /tmp/api_data"}
+  ✅ run-shell => {:success true, :output ""}
+
+📍 STEP 2
+  🔧 create-file -> {:path "/tmp/api_data/posts.json", 
+                     :content "[{\"id\":1,\"title\":\"sunt aut...\"},...]"}
+  ✅ create-file => {:success true, :path "/tmp/api_data/posts.json"}
+
+📍 STEP 3
+  🔧 read-file -> {:path "/tmp/api_data/posts.json"}
+  ✅ read-file => {:success true, 
+                   :content "[{\"id\":1,\"title\":\"sunt aut...\"},...]"}
+
+📍 STEP 4
+  🔧 create-file -> {:path "/tmp/api_data/summary.txt", 
+                     :content "1. sunt aut facere...\n2. qui est esse...\n3. ea molestias..."}
+  ✅ create-file => {:success true, :path "/tmp/api_data/summary.txt"}
+#+end_src
+
+Five iterations. The agent fetched external data, persisted it, then performed analysis.
+
+* In Action: Code Analysis and Refactoring
+
+#+begin_user :title prompt
+Create a sample Clojure file at /tmp/code_sample.clj with a function that calculates factorial using recursion. Then read the file, identify any potential issues, and create a refactored version at /tmp/code_sample_improved.clj using tail recursion.
+#+end_user
+
+#+begin_src clojure
+📍 STEP 0
+  🔧 create-file -> {:path "/tmp/code_sample.clj", 
+                     :content "(ns sample)\n\n(defn factorial [n]\n  (if (<= n 1)\n    1\n    (* n (factorial (dec n))))"}
+  ✅ create-file => {:success true, :path "/tmp/code_sample.clj"}
+
+📍 STEP 1
+  🔧 read-file -> {:path "/tmp/code_sample.clj"}
+  ✅ read-file => {:success true, 
+                   :content "(ns sample)\n\n(defn factorial [n]\n  (if (<= n 1)\n    1\n    (* n (factorial (dec n))))"}
+
+📍 STEP 2
+  🔧 create-file -> {:path "/tmp/code_sample_improved.clj", 
+                     :content "(ns sample)\n\n(defn factorial [n]\n  (loop [acc 1, n n]\n    (if (<= n 1)\n      acc\n      (recur (* acc n) (dec n)))))"}
+  ✅ create-file => {:success true, :path "/tmp/code_sample_improved.clj"}
+#+end_src
+
+Three iterations. Create, read, analyze, improve.
+
+* Cost
+
+Using minimax/m2.5 via OpenRouter:
+
+| Use Case | Iterations | Prompt Tokens | Completion Tokens | Cost |
+|----------|------------|---------------|-------------------|------|
+| TODO API | 10 | 892 | 2847 | $0.003 |
+| HTTP + Files | 5 | 456 | 892 | $0.001 |
+| Code refactor | 3 | 312 | 445 | $0.001 |
+
+----
+
+That's the agent pattern in its simplest form. An LLM, some tools, a loop. The model decides what to do at each step, executes, observes, and continues until satisfied. The complexity comes from the tools you provide and the tasks you assign - the pattern itself stays the same.

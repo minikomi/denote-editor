@@ -1,0 +1,83 @@
+.track-capture-page {
+    min-height: 100vh;
+    background: #faf9f6;
+}
+
+.track-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    background: #fff;
+    border-bottom: 1px solid #e8e5df;
+}
+
+.back-btn {
+    font-size: 24px;
+    color: #4a4035;
+    text-decoration: none;
+    padding: 4px;
+}
+
+.header-title {
+    font-size: 18px;
+    font-weight: 600;
+    color: #2d2926;
+    margin: 0;
+}
+
+.track-form {
+    padding: 24px 20px;
+    max-width: 500px;
+    margin: 0 auto;
+}
+
+.form-row {
+    margin-bottom: 20px;
+}
+
+.form-row label {
+    display: block;
+    font-size: 14px;
+    font-weight: 500;
+    color: #5a554c;
+    margin-bottom: 8px;
+}
+
+.form-row input {
+    width: 100%;
+    padding: 14px 16px;
+    font-size: 16px;
+    border: 2px solid #e0dcd0;
+    border-radius: 8px;
+    background: #fff;
+    color: #2d2926;
+    box-sizing: border-box;
+    transition: border-color 0.2s;
+}
+
+.form-row input:focus {
+    outline: none;
+    border-color: #2563eb;
+}
+
+.save-btn {
+    width: 100%;
+    padding: 16px;
+    font-size: 16px;
+    font-weight: 600;
+    color: #fff;
+    background: #2563eb;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    margin-top: 12px;
+}
+
+.save-btn:hover {
+    background: #1d4ed8;
+}
+
+.save-btn:active {
+    transform: scale(0.98);
+}

@@ -1,0 +1,81 @@
+{{define "title"}}Add Track{{end}}
+
+{{define "head"}}
+<link rel="stylesheet" href="/static/css/track-capture.css?v={{.AssetVersion}}">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+{{end}}
+
+{{define "body"}}
+<div class="track-capture-page">
+    <header class="track-header">
+        <a href="/note/20260304T105356" class="back-btn">←</a>
+        <h1 class="header-title">Add Track</h1>
+        <div></div>
+    </header>
+    
+    <div class="track-form">
+        <div class="form-row">
+            <label for="artist">Artist</label>
+            <input type="text" id="artist" placeholder="Artist name" autofocus>
+        </div>
+        
+        <div class="form-row">
+            <label for="trackname">Track</label>
+            <input type="text" id="trackname" placeholder="Track name">
+        </div>
+        
+        <div class="form-row">
+            <label for="note">Note</label>
+            <input type="text" id="note" placeholder="Notes about this track">
+        </div>
+        
+        <button id="save-btn" class="save-btn">Add to Table</button>
+    </div>
+</div>
+
+<script>
+const NOTE_ID = "20260304T105356";
+
+document.getElementById('artist').focus();
+
+document.getElementById('save-btn').addEventListener('click', async () => {
+    const artist = document.getElementById('artist').value.trim();
+    const trackname = document.getElementById('trackname').value.trim();
+    const note = document.getElementById('note').value.trim();
+    
+    if (!artist && !trackname) {
+        alert('Please enter at least artist or track name');
+        return;
+    }
+    
+    // Build table row with org-mode table syntax
+    const row = `| ${artist} | ${trackname} | ${note} |`;
+    
+    try {
+        const response = await fetch(`/note/${NOTE_ID}/append`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ content: row })
+        });
+        
+        if (!response.ok) {
+            throw new Error('Failed to save');
+        }
+        
+        // Go back to the tracks page
+        window.location.href = '/note/' + NOTE_ID;
+    } catch (e) {
+        alert('Failed to save track: ' + e.message);
+    }
+});
+
+// Allow Enter key to submit
+document.querySelectorAll('input').forEach(input => {
+    input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            document.getElementById('save-btn').click();
+        }
+    });
+});
+</script>
+{{end}}

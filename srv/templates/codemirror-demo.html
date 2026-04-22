@@ -1,0 +1,107 @@
+{{define "title"}}CodeMirror Demo{{end}}
+
+{{define "head"}}
+<link href="https://iosevka-webfonts.github.io/iosevka-ss14/iosevka-ss14.css" rel="stylesheet">
+<style>
+@font-face {
+    font-family: 'Iosevka Heading';
+    font-display: swap;
+    font-weight: 900;
+    font-stretch: normal;
+    font-style: normal;
+    src: url('https://iosevka-webfonts.github.io/iosevka/WOFF2/Iosevka-Heavy.woff2') format('woff2');
+}
+</style>
+<link rel="stylesheet" href="/static/css/codemirror-demo.css?v={{.AssetVersion}}">
+{{end}}
+
+{{define "body"}}
+<main class="codemirror-demo">
+    <header class="demo-header">
+        <div class="demo-header-row">
+            <a href="/" class="demo-back">← All Notes</a>
+            <span class="demo-title">CodeMirror Demo</span>
+        </div>
+        <p>
+            This sandbox loads <code>{{.SampleSource}}</code>. It is isolated from your real notes so you can focus on feel and interaction.
+        </p>
+    </header>
+
+    <section class="demo-toolbar" aria-label="Demo Controls">
+        <div class="demo-controls">
+            <button type="button" data-demo-action="reset">Reset Document</button>
+            <button type="button" data-demo-action="focus">Focus Editor</button>
+            <button type="button" data-demo-action="log-state">Log Selection</button>
+        </div>
+        <div class="demo-controls demo-commands" aria-label="Command palette">
+            <span class="demo-commands-label">Structural Commands</span>
+            <div class="demo-command-buttons">
+                <button type="button" data-command="demo.insertHeadingBelow">+ Heading Below</button>
+                <button type="button" data-command="demo.insertListItem">+ List Item</button>
+                <button type="button" data-command="demo.toggleTodoKeyword">Toggle TODO/DONE</button>
+                <button type="button" data-command="demo.toggleHeadingLevel">Toggle Heading</button>
+                <button type="button" data-command="demo.toggleList">Toggle List</button>
+                <button type="button" data-command="demo.cycleTodo">Next TODO State</button>
+                <button type="button" data-command="demo.cycleFold">Cycle Fold</button>
+                <button type="button" data-command="demo.moveBlockUp">▲ Move Up</button>
+                <button type="button" data-command="demo.moveBlockDown">▼ Move Down</button>
+            </div>
+        </div>
+        <div class="demo-stats" id="demo-stats"></div>
+    </section>
+
+    <section class="demo-editor">
+        <div id="codemirror-demo-editor" class="demo-editor-mount" aria-label="CodeMirror demo editor"></div>
+    </section>
+
+    <section class="demo-inspector" aria-label="Parser Inspector">
+        <div class="inspector-actions">
+            <button type="button" id="cursor-structure-btn">Show Cursor Structure</button>
+        </div>
+        <div class="inspector-grid">
+            <div class="inspector-panel">
+                <h3>Structure Snapshot</h3>
+                <pre id="structure-dump" class="inspector-pre">(loading…)</pre>
+            </div>
+            <div class="inspector-panel">
+                <h3>Cursor Line</h3>
+                <pre id="cursor-structure" class="inspector-pre">(none)</pre>
+            </div>
+        </div>
+    </section>
+</main>
+
+<div id="table-editor-modal" class="demo-modal" aria-hidden="true">
+    <div class="demo-modal-panel">
+        <header class="demo-modal-header">
+            <span class="demo-modal-title" id="table-editor-title">Table Editor</span>
+            <button type="button" class="demo-modal-close" id="table-editor-close">✕</button>
+        </header>
+        <div class="table-editor-body">
+            <div class="table-editor-toolbar">
+                <button type="button" id="table-editor-add-row">+ Row</button>
+                <button type="button" id="table-editor-add-col">+ Col</button>
+                <button type="button" id="table-editor-del-row" class="danger">− Row</button>
+                <button type="button" id="table-editor-del-col" class="danger">− Col</button>
+                <span class="toolbar-spacer"></span>
+                <button type="button" id="table-editor-move-row-up">↑ Row</button>
+                <button type="button" id="table-editor-move-row-down">↓ Row</button>
+                <button type="button" id="table-editor-move-col-left">← Col</button>
+                <button type="button" id="table-editor-move-col-right">→ Col</button>
+            </div>
+            <div class="table-editor-scroll">
+                <table class="table-editor-grid" id="table-editor-grid">
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+        <footer class="demo-modal-footer">
+            <button type="button" class="modal-btn" id="table-editor-cancel">Cancel</button>
+            <button type="button" class="modal-btn primary" id="table-editor-save">Apply</button>
+        </footer>
+    </div>
+</div>
+
+<script type="application/json" id="codemirror-demo-doc">{{.SampleDoc}}</script>
+<script type="module" src="/static/js/dist/codemirror-demo.bundle.js?v={{.AssetVersion}}"></script>
+{{end}}
