@@ -67,6 +67,46 @@ function findTableBounds(doc, lineNumber) {
     return {start, end};
 }
 
+function getSelectionLineNumbers(state) {
+    const selection = state.selection.main;
+    const fromLine = state.doc.lineAt(selection.from).number;
+    const toPos = Math.max(selection.from, selection.to - 1);
+    const toLine = state.doc.lineAt(toPos).number;
+    const lines = [];
+    for (let lineNumber = fromLine; lineNumber <= toLine; lineNumber++) {
+        lines.push(lineNumber);
+    }
+    return lines;
+}
+
+function findExistingTableContext(state, lineNumber) {
+    const doc = state.doc;
+
+    const lineNumbers = getSelectionLineNumbers(state);
+    for (const ln of lineNumbers) {
+        const text = doc.line(ln).text;
+        if (!tableLineRegex.test(text)) continue;
+        const bounds = findTableBounds(doc, ln);
+        return {
+            lineNumber: ln,
+            bounds,
+        };
+    }
+
+    const probes = [lineNumber, lineNumber - 1, lineNumber + 1, lineNumber - 2, lineNumber + 2]
+        .filter((ln) => ln >= 1 && ln <= doc.lines);
+    for (const ln of probes) {
+        const text = doc.line(ln).text;
+        if (!tableLineRegex.test(text)) continue;
+        const bounds = findTableBounds(doc, ln);
+        return {
+            lineNumber: ln,
+            bounds,
+        };
+    }
+    return null;
+}
+
 function focusInput(input) {
     if (!input) return;
     input.focus();
@@ -104,15 +144,18 @@ export function createTableEditorModal({getView}) {
         return doc.line(Math.max(1, Math.min(number, doc.lines)));
     }
 
-    function open() {
+    function open(options = {}) {
         const view = typeof getView === "function" ? getView() : null;
         if (!view) return false;
         const {state: cmState} = view;
-        const pos = cmState.selection.main.head;
-        const line = cmState.doc.lineAt(pos);
+        const requestedLine = Number.isInteger(options?.lineNumber) ? options.lineNumber : null;
+        const line = requestedLine
+            ? getDocLine(cmState.doc, requestedLine)
+            : cmState.doc.lineAt(cmState.selection.main.head);
         const lineNumber = line.number;
-        if (tableLineRegex.test(line.text)) {
-            const bounds = findTableBounds(cmState.doc, lineNumber);
+        const existingTable = findExistingTableContext(cmState, lineNumber);
+        if (existingTable) {
+            const bounds = existingTable.bounds;
             const textLines = [];
             for (let ln = bounds.start; ln <= bounds.end; ln++) {
                 textLines.push(cmState.doc.line(ln).text);

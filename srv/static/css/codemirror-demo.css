@@ -263,6 +263,48 @@ body {
     font-weight: 600;
 }
 
+.demo-editor-mount .cm-line.org-meta-timestamp-line {
+    background: rgba(192, 120, 68, 0.08);
+}
+
+.demo-editor-mount .cm-line.org-meta-caption-line {
+    background: rgba(78, 120, 156, 0.08);
+}
+
+.demo-editor-mount .cm-line.org-meta-property-line,
+.demo-editor-mount .cm-line.org-meta-drawer-line {
+    background: rgba(108, 108, 132, 0.08);
+}
+
+.demo-editor-mount .org-meta-keyword {
+    color: #9c4f12;
+    font-weight: 700;
+}
+
+.demo-editor-mount .org-meta-value {
+    color: #6f5a46;
+}
+
+.demo-editor-mount .org-meta-caption-keyword {
+    color: #315c80;
+    font-weight: 700;
+}
+
+.demo-editor-mount .org-meta-caption-value {
+    color: #3f5568;
+    font-style: italic;
+}
+
+.demo-editor-mount .org-meta-property-key,
+.demo-editor-mount .org-meta-drawer-keyword {
+    color: #4f5276;
+    font-weight: 700;
+}
+
+.demo-editor-mount .org-meta-property-value {
+    color: #4e5168;
+}
+
 .demo-inspector {
     border: 1px solid var(--demo-border);
     border-radius: 8px;

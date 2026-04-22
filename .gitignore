@@ -30,3 +30,9 @@ Thumbs.db
 
 # Test notes
 testnotes/
+
+# Local version snapshots
+.stversions/
+
+# Local dev workspace
+tmp/

@@ -2,8 +2,6 @@ import {smartIndentCommand, smartDedentCommand} from "./keymap.js";
 import {getLineStructure} from "./fields/structure.js";
 
 const DOUBLE_TAP_WINDOW = 400;
-const FIRST_TAP_FOCUS_DELAY = 320;
-const CARET_PROXIMITY_PX = 22;
 const LONG_PRESS_WINDOW = 500;
 const TAP_MOVEMENT_THRESHOLD = 15;
 const SWIPE_THRESHOLD = 50;
@@ -14,6 +12,7 @@ export function createMobileGestureHandler({
     runCommand,
     onLongPressTodo,
     onLongPressImage,
+    onLongPressProperties,
     onTapTable,
 }) {
     let touchStartX = 0;
@@ -28,7 +27,6 @@ export function createMobileGestureHandler({
     let longPressConsumed = false;
     let suppressContextMenuUntil = 0;
     let suppressSelectionUntil = 0;
-    let blockFocusUntil = 0;
 
     const armContextMenuSuppression = (durationMs = 700) => {
         suppressContextMenuUntil = Date.now() + durationMs;
@@ -55,7 +53,11 @@ export function createMobileGestureHandler({
     };
 
     const getLineInfoAtCoords = (view, clientX, clientY) => {
-        const pos = view.posAtCoords({x: clientX, y: clientY});
+        let pos = view.posAtCoords({x: clientX, y: clientY});
+        if (pos == null) {
+            const fallbackX = view.contentDOM.getBoundingClientRect().left + 4;
+            pos = view.posAtCoords({x: fallbackX, y: clientY});
+        }
         if (pos == null) return null;
         const line = view.state.doc.lineAt(pos);
         const structure = getLineStructure(view.state, line.from);
@@ -67,17 +69,6 @@ export function createMobileGestureHandler({
             selection: {anchor: pos},
             scrollIntoView: false,
         });
-    };
-
-    const isTapNearCaret = (view, touchX, touchY, tappedLineNumber) => {
-        const head = view.state.selection.main.head;
-        const caretLine = view.state.doc.lineAt(head).number;
-        if (caretLine !== tappedLineNumber) return false;
-        const caretRect = view.coordsAtPos(head);
-        if (!caretRect) return false;
-        const dx = Math.abs(touchX - caretRect.left);
-        const dy = Math.abs(touchY - ((caretRect.top + caretRect.bottom) / 2));
-        return dx <= CARET_PROXIMITY_PX && dy <= CARET_PROXIMITY_PX;
     };
 
     const handleDoubleTap = (lineInfo) => {
@@ -129,32 +120,31 @@ export function createMobileGestureHandler({
             swipeTarget = null;
             return;
         }
-
         const info = getLineInfoAtCoords(view, touch.clientX, touch.clientY);
-        swipeTarget = info ? {line: info.line.number, info} : null;
+        if (!info) {
+            swipeTarget = null;
+            return;
+        }
+        swipeTarget = {line: info.line.number, info};
         if (!swipeTarget?.info) return;
 
         const now = Date.now();
         const isGestureLine = swipeTarget.info.structure &&
             (swipeTarget.info.structure.kind === "heading" || swipeTarget.info.structure.kind === "list");
-        const isHeadingLine = swipeTarget.info.structure?.kind === "heading";
         if (isGestureLine && now - lastTapTime < DOUBLE_TAP_WINDOW && lastTapLine === swipeTarget.line) {
             // Only consume second tap; first tap remains native cursor placement.
             armContextMenuSuppression(900);
             armSelectionSuppression(900);
             clearDomSelection();
             event.preventDefault();
-        } else if (isHeadingLine && isTapNearCaret(view, touchStartX, touchStartY, swipeTarget.line)) {
-            // Experiment: briefly block focus only when tapping directly near current caret.
-            blockFocusUntil = now + FIRST_TAP_FOCUS_DELAY;
-            view.contentDOM?.blur();
-            event.preventDefault();
         }
 
         const lineText = swipeTarget.info.line.text ?? "";
+        const isHeadingLine = swipeTarget.info.structure?.kind === "heading";
         const isTodoHeading = /^\*+\s+(TODO|DOING|WAITING|NEXT|STARTED)\s/.test(lineText);
         const isImageLine = /\[\[file:(images\/[^\]]+\.(?:jpg|jpeg|png|gif|webp))\]/i.test(lineText);
-        if (!isTodoHeading && !isImageLine) return;
+        const isPropertiesHeading = isHeadingLine && !isTodoHeading && !isImageLine;
+        if (!isTodoHeading && !isImageLine && !isPropertiesHeading) return;
 
         // Suppress Android long-press text/context menus while we wait for gesture resolution.
         armContextMenuSuppression(LONG_PRESS_WINDOW + 1000);
@@ -173,6 +163,8 @@ export function createMobileGestureHandler({
                 onLongPressTodo(swipeTarget.info);
             } else if (isImageLine && typeof onLongPressImage === "function") {
                 onLongPressImage(swipeTarget.info);
+            } else if (isPropertiesHeading && typeof onLongPressProperties === "function") {
+                onLongPressProperties(swipeTarget.info);
             }
         }, LONG_PRESS_WINDOW);
     }, {passive: false});
@@ -284,15 +276,6 @@ export function createMobileGestureHandler({
         const {anchorNode, focusNode} = selection;
         if ((anchorNode && view.dom.contains(anchorNode)) || (focusNode && view.dom.contains(focusNode))) {
             clearDomSelection();
-        }
-    }, {capture: true});
-
-    document.addEventListener("focusin", (event) => {
-        if (Date.now() >= blockFocusUntil) return;
-        const view = typeof getView === "function" ? getView() : null;
-        if (!view?.dom) return;
-        if (view.dom.contains(event.target)) {
-            view.contentDOM?.blur();
         }
     }, {capture: true});
 }

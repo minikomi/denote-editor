@@ -74,6 +74,37 @@ export function cycleFoldMode(view) {
 }
 
 export function createFoldState() {
+    const indentLength = (text) => text.replace(/\t/g, "    ").match(/^\s*/)[0].length;
+
+    const listFoldRange = (state, info) => {
+        const startLine = state.doc.line(info.line);
+        const baseIndent = info.indentLen ?? 0;
+        let endLine = startLine;
+        for (let lineNumber = startLine.number + 1; lineNumber <= state.doc.lines; lineNumber++) {
+            const line = state.doc.line(lineNumber);
+            const next = getLineStructure(state, line.from);
+            if (next?.kind === "heading") break;
+            if (next?.kind === "list") {
+                if ((next.indentLen ?? 0) <= baseIndent) break;
+                endLine = line;
+                continue;
+            }
+            if (!line.text.trim()) {
+                endLine = line;
+                continue;
+            }
+            if (indentLength(line.text) > baseIndent) {
+                endLine = line;
+                continue;
+            }
+            break;
+        }
+        const from = info.to;
+        const to = endLine.to;
+        if (to > from) return {from, to};
+        return null;
+    };
+
     const foldFromStructure = foldService.of((state, lineStart) => {
         const info = getLineStructure(state, lineStart);
         if (!info) return null;
@@ -91,6 +122,9 @@ export function createFoldState() {
             if (to > from) {
                 return {from, to};
             }
+        }
+        if (info.kind === "list") {
+            return listFoldRange(state, info);
         }
         return null;
     });

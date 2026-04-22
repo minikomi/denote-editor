@@ -31,6 +31,7 @@ const baseTheme = EditorView.theme({
     ".cm-scroller": {
         fontFamily: "inherit",
         backgroundColor: "#f5f3e8",
+        overflow: "auto",
     },
     ".cm-lineNumbers": {
         fontFamily: "inherit",
@@ -42,9 +43,23 @@ const baseTheme = EditorView.theme({
         background: "#f5f3e8",
         color: "#8a8577",
         border: "none",
+        position: "sticky",
+        right: "0",
+        zIndex: "4",
+        borderLeft: "1px solid #e3ddcf",
+        flex: "0 0 auto",
+        order: "2",
     },
     ".cm-foldGutter .cm-gutterElement": {
         color: "#9f9884",
+        fontFamily: "ui-monospace, Menlo, Monaco, 'SF Mono', monospace",
+        fontWeight: "700",
+    },
+    ".cm-foldMarker": {
+        display: "inline-block",
+        width: "1ch",
+        textAlign: "center",
+        lineHeight: "1",
     },
 }, {dark: false});
 

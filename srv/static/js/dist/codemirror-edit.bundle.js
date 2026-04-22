@@ -18693,6 +18693,13 @@ var linkRegex2 = /\[\[([^\]\n]+)\](?:\[([^\]\n]*?)\])?\]/g;
 var bracketMark = Decoration.mark({ attributes: { class: "org-link-bracket" } });
 var urlMark = Decoration.mark({ attributes: { class: "org-link-url" } });
 var descMark = Decoration.mark({ attributes: { class: "org-link-desc" } });
+var metaKeywordMark = Decoration.mark({ attributes: { class: "org-meta-keyword" } });
+var metaValueMark = Decoration.mark({ attributes: { class: "org-meta-value" } });
+var captionKeywordMark = Decoration.mark({ attributes: { class: "org-meta-caption-keyword" } });
+var captionValueMark = Decoration.mark({ attributes: { class: "org-meta-caption-value" } });
+var propertyKeywordMark = Decoration.mark({ attributes: { class: "org-meta-property-key" } });
+var propertyValueMark = Decoration.mark({ attributes: { class: "org-meta-property-value" } });
+var drawerKeywordMark = Decoration.mark({ attributes: { class: "org-meta-drawer-keyword" } });
 function classForBlockType(blockType) {
   if (!blockType) return null;
   const key = blockType.toUpperCase();
@@ -18798,11 +18805,69 @@ function buildTableDecorations(state) {
   }
   return ranges;
 }
+function buildMetadataDecorations(state) {
+  const ranges = [];
+  const doc2 = state.doc;
+  for (let lineNumber = 1; lineNumber <= doc2.lines; lineNumber++) {
+    const line = doc2.line(lineNumber);
+    const text = line.text;
+    const timestampMatch = text.match(/^(\s*)(DEADLINE|SCHEDULED):\s*(<[^>]+>.*)$/i);
+    if (timestampMatch) {
+      const indentLen = timestampMatch[1].length;
+      const keywordLen = `${timestampMatch[2]}:`.length;
+      const keywordFrom = line.from + indentLen;
+      const keywordTo = keywordFrom + keywordLen;
+      ranges.push(Decoration.line({ class: "org-meta-timestamp-line" }).range(line.from));
+      ranges.push(metaKeywordMark.range(keywordFrom, keywordTo));
+      if (keywordTo < line.to) {
+        ranges.push(metaValueMark.range(keywordTo, line.to));
+      }
+      continue;
+    }
+    const captionMatch = text.match(/^(\s*)(#\+CAPTION:)\s*(.*)$/i);
+    if (captionMatch) {
+      const indentLen = captionMatch[1].length;
+      const keywordLen = captionMatch[2].length;
+      const keywordFrom = line.from + indentLen;
+      const keywordTo = keywordFrom + keywordLen;
+      ranges.push(Decoration.line({ class: "org-meta-caption-line" }).range(line.from));
+      ranges.push(captionKeywordMark.range(keywordFrom, keywordTo));
+      if (keywordTo < line.to) {
+        ranges.push(captionValueMark.range(keywordTo, line.to));
+      }
+      continue;
+    }
+    const drawerMatch = text.match(/^(\s*)(:PROPERTIES:|:END:)\s*$/i);
+    if (drawerMatch) {
+      const indentLen = drawerMatch[1].length;
+      const keywordLen = drawerMatch[2].length;
+      const keywordFrom = line.from + indentLen;
+      const keywordTo = keywordFrom + keywordLen;
+      ranges.push(Decoration.line({ class: "org-meta-drawer-line" }).range(line.from));
+      ranges.push(drawerKeywordMark.range(keywordFrom, keywordTo));
+      continue;
+    }
+    const propertyMatch = text.match(/^(\s*)(:[^:\s][^:]*:)\s*(.*)$/);
+    if (propertyMatch) {
+      const indentLen = propertyMatch[1].length;
+      const keywordLen = propertyMatch[2].length;
+      const keywordFrom = line.from + indentLen;
+      const keywordTo = keywordFrom + keywordLen;
+      ranges.push(Decoration.line({ class: "org-meta-property-line" }).range(line.from));
+      ranges.push(propertyKeywordMark.range(keywordFrom, keywordTo));
+      if (keywordTo < line.to) {
+        ranges.push(propertyValueMark.range(keywordTo, line.to));
+      }
+    }
+  }
+  return ranges;
+}
 function buildDecorations(state) {
   const ranges = [
     ...buildBlockRanges(state),
     ...buildLinkRanges(state),
-    ...buildTableDecorations(state)
+    ...buildTableDecorations(state),
+    ...buildMetadataDecorations(state)
   ];
   if (ranges.length === 0) return Decoration.none;
   ranges.sort((a, b) => a.from - b.from || a.to - b.to);
@@ -18824,10 +18889,21 @@ function createDemoDecorations() {
 
 // srv/static/js/editor-demo/gutters.js
 function createDemoGutters() {
+  const buildMarker = (open) => {
+    const marker = document.createElement("span");
+    marker.className = "cm-foldMarker";
+    marker.textContent = open ? "\u25BC" : "\u25B6";
+    return marker;
+  };
   return [
     foldGutter({
-      openText: "\u25BF",
-      closedText: "\u25B9"
+      markerDOM(open) {
+        return buildMarker(open);
+      },
+      // Keep gutter width stable so marker doesn't disappear on fold state changes.
+      initialSpacer() {
+        return buildMarker(false);
+      }
     }),
     keymap.of(foldKeymap)
   ];
@@ -18899,6 +18975,35 @@ function cycleFoldMode(view) {
   return applyFoldMode(view, next);
 }
 function createFoldState() {
+  const indentLength = (text) => text.replace(/\t/g, "    ").match(/^\s*/)[0].length;
+  const listFoldRange = (state, info) => {
+    const startLine = state.doc.line(info.line);
+    const baseIndent = info.indentLen ?? 0;
+    let endLine = startLine;
+    for (let lineNumber = startLine.number + 1; lineNumber <= state.doc.lines; lineNumber++) {
+      const line = state.doc.line(lineNumber);
+      const next = getLineStructure(state, line.from);
+      if (next?.kind === "heading") break;
+      if (next?.kind === "list") {
+        if ((next.indentLen ?? 0) <= baseIndent) break;
+        endLine = line;
+        continue;
+      }
+      if (!line.text.trim()) {
+        endLine = line;
+        continue;
+      }
+      if (indentLength(line.text) > baseIndent) {
+        endLine = line;
+        continue;
+      }
+      break;
+    }
+    const from = info.to;
+    const to = endLine.to;
+    if (to > from) return { from, to };
+    return null;
+  };
   const foldFromStructure = foldService.of((state, lineStart) => {
     const info = getLineStructure(state, lineStart);
     if (!info) return null;
@@ -18916,6 +19021,9 @@ function createFoldState() {
       if (to > from) {
         return { from, to };
       }
+    }
+    if (info.kind === "list") {
+      return listFoldRange(state, info);
     }
     return null;
   });
@@ -19033,7 +19141,8 @@ var baseTheme2 = EditorView.theme({
   },
   ".cm-scroller": {
     fontFamily: "inherit",
-    backgroundColor: "#f5f3e8"
+    backgroundColor: "#f5f3e8",
+    overflow: "auto"
   },
   ".cm-lineNumbers": {
     fontFamily: "inherit"
@@ -19044,10 +19153,24 @@ var baseTheme2 = EditorView.theme({
   ".cm-gutters": {
     background: "#f5f3e8",
     color: "#8a8577",
-    border: "none"
+    border: "none",
+    position: "sticky",
+    right: "0",
+    zIndex: "4",
+    borderLeft: "1px solid #e3ddcf",
+    flex: "0 0 auto",
+    order: "2"
   },
   ".cm-foldGutter .cm-gutterElement": {
-    color: "#9f9884"
+    color: "#9f9884",
+    fontFamily: "ui-monospace, Menlo, Monaco, 'SF Mono', monospace",
+    fontWeight: "700"
+  },
+  ".cm-foldMarker": {
+    display: "inline-block",
+    width: "1ch",
+    textAlign: "center",
+    lineHeight: "1"
   }
 }, { dark: false });
 function createEditor({
@@ -19618,6 +19741,41 @@ function findTableBounds(doc2, lineNumber) {
   }
   return { start, end };
 }
+function getSelectionLineNumbers(state) {
+  const selection = state.selection.main;
+  const fromLine = state.doc.lineAt(selection.from).number;
+  const toPos = Math.max(selection.from, selection.to - 1);
+  const toLine = state.doc.lineAt(toPos).number;
+  const lines = [];
+  for (let lineNumber = fromLine; lineNumber <= toLine; lineNumber++) {
+    lines.push(lineNumber);
+  }
+  return lines;
+}
+function findExistingTableContext(state, lineNumber) {
+  const doc2 = state.doc;
+  const lineNumbers2 = getSelectionLineNumbers(state);
+  for (const ln of lineNumbers2) {
+    const text = doc2.line(ln).text;
+    if (!tableLineRegex2.test(text)) continue;
+    const bounds = findTableBounds(doc2, ln);
+    return {
+      lineNumber: ln,
+      bounds
+    };
+  }
+  const probes = [lineNumber, lineNumber - 1, lineNumber + 1, lineNumber - 2, lineNumber + 2].filter((ln) => ln >= 1 && ln <= doc2.lines);
+  for (const ln of probes) {
+    const text = doc2.line(ln).text;
+    if (!tableLineRegex2.test(text)) continue;
+    const bounds = findTableBounds(doc2, ln);
+    return {
+      lineNumber: ln,
+      bounds
+    };
+  }
+  return null;
+}
 function focusInput(input) {
   if (!input) return;
   input.focus();
@@ -19649,15 +19807,16 @@ function createTableEditorModal({ getView: getView2 }) {
   function getDocLine(doc2, number2) {
     return doc2.line(Math.max(1, Math.min(number2, doc2.lines)));
   }
-  function open() {
+  function open(options = {}) {
     const view = typeof getView2 === "function" ? getView2() : null;
     if (!view) return false;
     const { state: cmState } = view;
-    const pos = cmState.selection.main.head;
-    const line = cmState.doc.lineAt(pos);
+    const requestedLine = Number.isInteger(options?.lineNumber) ? options.lineNumber : null;
+    const line = requestedLine ? getDocLine(cmState.doc, requestedLine) : cmState.doc.lineAt(cmState.selection.main.head);
     const lineNumber = line.number;
-    if (tableLineRegex2.test(line.text)) {
-      const bounds = findTableBounds(cmState.doc, lineNumber);
+    const existingTable = findExistingTableContext(cmState, lineNumber);
+    if (existingTable) {
+      const bounds = existingTable.bounds;
       const textLines = [];
       for (let ln = bounds.start; ln <= bounds.end; ln++) {
         textLines.push(cmState.doc.line(ln).text);
@@ -20161,8 +20320,6 @@ function createLinkModalController({ getView: getView2 }) {
 
 // srv/static/js/editor-demo/mobileGestures.js
 var DOUBLE_TAP_WINDOW = 400;
-var FIRST_TAP_FOCUS_DELAY = 320;
-var CARET_PROXIMITY_PX = 22;
 var LONG_PRESS_WINDOW = 500;
 var TAP_MOVEMENT_THRESHOLD = 15;
 var SWIPE_THRESHOLD = 50;
@@ -20172,6 +20329,7 @@ function createMobileGestureHandler({
   runCommand,
   onLongPressTodo,
   onLongPressImage,
+  onLongPressProperties,
   onTapTable
 }) {
   let touchStartX = 0;
@@ -20186,7 +20344,6 @@ function createMobileGestureHandler({
   let longPressConsumed = false;
   let suppressContextMenuUntil = 0;
   let suppressSelectionUntil = 0;
-  let blockFocusUntil = 0;
   const armContextMenuSuppression = (durationMs = 700) => {
     suppressContextMenuUntil = Date.now() + durationMs;
   };
@@ -20208,7 +20365,11 @@ function createMobileGestureHandler({
     longPressConsumed = false;
   };
   const getLineInfoAtCoords = (view, clientX, clientY) => {
-    const pos = view.posAtCoords({ x: clientX, y: clientY });
+    let pos = view.posAtCoords({ x: clientX, y: clientY });
+    if (pos == null) {
+      const fallbackX = view.contentDOM.getBoundingClientRect().left + 4;
+      pos = view.posAtCoords({ x: fallbackX, y: clientY });
+    }
     if (pos == null) return null;
     const line = view.state.doc.lineAt(pos);
     const structure = getLineStructure(view.state, line.from);
@@ -20219,16 +20380,6 @@ function createMobileGestureHandler({
       selection: { anchor: pos },
       scrollIntoView: false
     });
-  };
-  const isTapNearCaret = (view, touchX, touchY, tappedLineNumber) => {
-    const head = view.state.selection.main.head;
-    const caretLine = view.state.doc.lineAt(head).number;
-    if (caretLine !== tappedLineNumber) return false;
-    const caretRect = view.coordsAtPos(head);
-    if (!caretRect) return false;
-    const dx = Math.abs(touchX - caretRect.left);
-    const dy = Math.abs(touchY - (caretRect.top + caretRect.bottom) / 2);
-    return dx <= CARET_PROXIMITY_PX && dy <= CARET_PROXIMITY_PX;
   };
   const handleDoubleTap = (lineInfo) => {
     const view = typeof getView2 === "function" ? getView2() : null;
@@ -20275,25 +20426,26 @@ function createMobileGestureHandler({
       return;
     }
     const info = getLineInfoAtCoords(view, touch.clientX, touch.clientY);
-    swipeTarget = info ? { line: info.line.number, info } : null;
+    if (!info) {
+      swipeTarget = null;
+      return;
+    }
+    swipeTarget = { line: info.line.number, info };
     if (!swipeTarget?.info) return;
     const now = Date.now();
     const isGestureLine = swipeTarget.info.structure && (swipeTarget.info.structure.kind === "heading" || swipeTarget.info.structure.kind === "list");
-    const isHeadingLine = swipeTarget.info.structure?.kind === "heading";
     if (isGestureLine && now - lastTapTime < DOUBLE_TAP_WINDOW && lastTapLine === swipeTarget.line) {
       armContextMenuSuppression(900);
       armSelectionSuppression(900);
       clearDomSelection();
       event.preventDefault();
-    } else if (isHeadingLine && isTapNearCaret(view, touchStartX, touchStartY, swipeTarget.line)) {
-      blockFocusUntil = now + FIRST_TAP_FOCUS_DELAY;
-      view.contentDOM?.blur();
-      event.preventDefault();
     }
     const lineText = swipeTarget.info.line.text ?? "";
+    const isHeadingLine = swipeTarget.info.structure?.kind === "heading";
     const isTodoHeading = /^\*+\s+(TODO|DOING|WAITING|NEXT|STARTED)\s/.test(lineText);
     const isImageLine = /\[\[file:(images\/[^\]]+\.(?:jpg|jpeg|png|gif|webp))\]/i.test(lineText);
-    if (!isTodoHeading && !isImageLine) return;
+    const isPropertiesHeading = isHeadingLine && !isTodoHeading && !isImageLine;
+    if (!isTodoHeading && !isImageLine && !isPropertiesHeading) return;
     armContextMenuSuppression(LONG_PRESS_WINDOW + 1e3);
     armSelectionSuppression(LONG_PRESS_WINDOW + 1e3);
     const targetLine = swipeTarget.line;
@@ -20310,6 +20462,8 @@ function createMobileGestureHandler({
         onLongPressTodo(swipeTarget.info);
       } else if (isImageLine && typeof onLongPressImage === "function") {
         onLongPressImage(swipeTarget.info);
+      } else if (isPropertiesHeading && typeof onLongPressProperties === "function") {
+        onLongPressProperties(swipeTarget.info);
       }
     }, LONG_PRESS_WINDOW);
   }, { passive: false });
@@ -20401,14 +20555,6 @@ function createMobileGestureHandler({
     const { anchorNode, focusNode } = selection;
     if (anchorNode && view.dom.contains(anchorNode) || focusNode && view.dom.contains(focusNode)) {
       clearDomSelection();
-    }
-  }, { capture: true });
-  document.addEventListener("focusin", (event) => {
-    if (Date.now() >= blockFocusUntil) return;
-    const view = typeof getView2 === "function" ? getView2() : null;
-    if (!view?.dom) return;
-    if (view.dom.contains(event.target)) {
-      view.contentDOM?.blur();
     }
   }, { capture: true });
 }
@@ -20647,7 +20793,8 @@ createMobileGestureHandler({
   runCommand: (name2) => registry.run(name2, { view: editor.view }),
   onLongPressTodo: (lineInfo) => showDeadlineMenu(lineInfo?.line?.number ?? -1),
   onLongPressImage: (lineInfo) => showCaptionModal(lineInfo?.line?.number ?? -1),
-  onTapTable: () => tableEditor?.open()
+  onLongPressProperties: () => openPropertiesModal(),
+  onTapTable: (lineInfo) => tableEditor?.open({ lineNumber: lineInfo?.line?.number })
 });
 function handleTableTabNavigation(event) {
   if (event.key !== "Tab") return;
@@ -20711,24 +20858,62 @@ var tableActionHandlers = /* @__PURE__ */ new Map([
   ["move-col-right", () => moveTableColumn(editor.view, 1)],
   ["align", () => alignTableAtSelection(editor.view)]
 ]);
+var focusToolbarActions = /* @__PURE__ */ new Set([
+  "heading",
+  "list",
+  "todo-cycle",
+  "move-up",
+  "move-down",
+  "cycle-fold",
+  "indent",
+  "dedent",
+  "undo",
+  "redo"
+]);
+var keepOverflowOpenActions = /* @__PURE__ */ new Set([
+  "move-up",
+  "move-down"
+]);
+var focusTableActions = /* @__PURE__ */ new Set([
+  "nav-left",
+  "nav-right",
+  "nav-up",
+  "nav-down",
+  "add-row",
+  "del-row",
+  "add-col",
+  "del-col",
+  "move-row-up",
+  "move-row-down",
+  "move-col-left",
+  "move-col-right",
+  "align",
+  "undo"
+]);
 document.querySelectorAll("[data-action]").forEach((btn) => {
   btn.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
     const action = btn.getAttribute("data-action");
     if (!action) return;
     if (action === "more") {
-      event.stopPropagation();
       toggleOverflowMenu();
       return;
     }
     if (action === "table-more") {
-      event.stopPropagation();
       toggleTableOverflowMenu();
       return;
     }
     const handler = toolbarActions.get(action);
     if (!handler) return;
     handler();
-    editor.view.focus();
+    const inOverflow = Boolean(toolbarOverflow?.contains(btn));
+    if (inOverflow && !keepOverflowOpenActions.has(action)) {
+      closeOverflowMenus();
+    }
+    if (focusToolbarActions.has(action)) {
+      editor.view.focus();
+    }
   });
 });
 document.addEventListener("click", (event) => {
@@ -20738,17 +20923,24 @@ document.addEventListener("click", (event) => {
 });
 document.querySelectorAll("[data-table-action]").forEach((btn) => {
   btn.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
     const action = btn.getAttribute("data-table-action");
     if (!action) return;
     if (action === "table-more") {
-      event.stopPropagation();
       toggleTableOverflowMenu();
       return;
     }
     const handler = tableActionHandlers.get(action);
     if (handler) {
       handler();
-      editor.view.focus();
+      const inTableOverflow = Boolean(tableOverflow?.contains(btn));
+      if (inTableOverflow) {
+        tableOverflow?.classList.remove("visible");
+      }
+      if (focusTableActions.has(action)) {
+        editor.view.focus();
+      }
     }
   });
 });

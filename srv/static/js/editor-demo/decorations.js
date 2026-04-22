@@ -16,6 +16,13 @@ const linkRegex = /\[\[([^\]\n]+)\](?:\[([^\]\n]*?)\])?\]/g;
 const bracketMark = Decoration.mark({attributes: {class: "org-link-bracket"}});
 const urlMark = Decoration.mark({attributes: {class: "org-link-url"}});
 const descMark = Decoration.mark({attributes: {class: "org-link-desc"}});
+const metaKeywordMark = Decoration.mark({attributes: {class: "org-meta-keyword"}});
+const metaValueMark = Decoration.mark({attributes: {class: "org-meta-value"}});
+const captionKeywordMark = Decoration.mark({attributes: {class: "org-meta-caption-keyword"}});
+const captionValueMark = Decoration.mark({attributes: {class: "org-meta-caption-value"}});
+const propertyKeywordMark = Decoration.mark({attributes: {class: "org-meta-property-key"}});
+const propertyValueMark = Decoration.mark({attributes: {class: "org-meta-property-value"}});
+const drawerKeywordMark = Decoration.mark({attributes: {class: "org-meta-drawer-keyword"}});
 
 function classForBlockType(blockType) {
     if (!blockType) return null;
@@ -127,11 +134,73 @@ function buildTableDecorations(state) {
     return ranges;
 }
 
+function buildMetadataDecorations(state) {
+    const ranges = [];
+    const doc = state.doc;
+    for (let lineNumber = 1; lineNumber <= doc.lines; lineNumber++) {
+        const line = doc.line(lineNumber);
+        const text = line.text;
+        const timestampMatch = text.match(/^(\s*)(DEADLINE|SCHEDULED):\s*(<[^>]+>.*)$/i);
+        if (timestampMatch) {
+            const indentLen = timestampMatch[1].length;
+            const keywordLen = `${timestampMatch[2]}:`.length;
+            const keywordFrom = line.from + indentLen;
+            const keywordTo = keywordFrom + keywordLen;
+            ranges.push(Decoration.line({class: "org-meta-timestamp-line"}).range(line.from));
+            ranges.push(metaKeywordMark.range(keywordFrom, keywordTo));
+            if (keywordTo < line.to) {
+                ranges.push(metaValueMark.range(keywordTo, line.to));
+            }
+            continue;
+        }
+
+        const captionMatch = text.match(/^(\s*)(#\+CAPTION:)\s*(.*)$/i);
+        if (captionMatch) {
+            const indentLen = captionMatch[1].length;
+            const keywordLen = captionMatch[2].length;
+            const keywordFrom = line.from + indentLen;
+            const keywordTo = keywordFrom + keywordLen;
+            ranges.push(Decoration.line({class: "org-meta-caption-line"}).range(line.from));
+            ranges.push(captionKeywordMark.range(keywordFrom, keywordTo));
+            if (keywordTo < line.to) {
+                ranges.push(captionValueMark.range(keywordTo, line.to));
+            }
+            continue;
+        }
+
+        const drawerMatch = text.match(/^(\s*)(:PROPERTIES:|:END:)\s*$/i);
+        if (drawerMatch) {
+            const indentLen = drawerMatch[1].length;
+            const keywordLen = drawerMatch[2].length;
+            const keywordFrom = line.from + indentLen;
+            const keywordTo = keywordFrom + keywordLen;
+            ranges.push(Decoration.line({class: "org-meta-drawer-line"}).range(line.from));
+            ranges.push(drawerKeywordMark.range(keywordFrom, keywordTo));
+            continue;
+        }
+
+        const propertyMatch = text.match(/^(\s*)(:[^:\s][^:]*:)\s*(.*)$/);
+        if (propertyMatch) {
+            const indentLen = propertyMatch[1].length;
+            const keywordLen = propertyMatch[2].length;
+            const keywordFrom = line.from + indentLen;
+            const keywordTo = keywordFrom + keywordLen;
+            ranges.push(Decoration.line({class: "org-meta-property-line"}).range(line.from));
+            ranges.push(propertyKeywordMark.range(keywordFrom, keywordTo));
+            if (keywordTo < line.to) {
+                ranges.push(propertyValueMark.range(keywordTo, line.to));
+            }
+        }
+    }
+    return ranges;
+}
+
 function buildDecorations(state) {
     const ranges = [
         ...buildBlockRanges(state),
         ...buildLinkRanges(state),
         ...buildTableDecorations(state),
+        ...buildMetadataDecorations(state),
     ];
     if (ranges.length === 0) return Decoration.none;
     ranges.sort((a, b) => (a.from - b.from) || (a.to - b.to));

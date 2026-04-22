@@ -252,7 +252,8 @@ createMobileGestureHandler({
     runCommand: (name) => registry.run(name, {view: editor.view}),
     onLongPressTodo: (lineInfo) => showDeadlineMenu(lineInfo?.line?.number ?? -1),
     onLongPressImage: (lineInfo) => showCaptionModal(lineInfo?.line?.number ?? -1),
-    onTapTable: () => tableEditor?.open(),
+    onLongPressProperties: () => openPropertiesModal(),
+    onTapTable: (lineInfo) => tableEditor?.open({lineNumber: lineInfo?.line?.number}),
 });
 
 function handleTableTabNavigation(event) {
@@ -321,24 +322,65 @@ const tableActionHandlers = new Map([
     ["align", () => alignTableAtSelection(editor.view)],
 ]);
 
+const focusToolbarActions = new Set([
+    "heading",
+    "list",
+    "todo-cycle",
+    "move-up",
+    "move-down",
+    "cycle-fold",
+    "indent",
+    "dedent",
+    "undo",
+    "redo",
+]);
+
+const keepOverflowOpenActions = new Set([
+    "move-up",
+    "move-down",
+]);
+
+const focusTableActions = new Set([
+    "nav-left",
+    "nav-right",
+    "nav-up",
+    "nav-down",
+    "add-row",
+    "del-row",
+    "add-col",
+    "del-col",
+    "move-row-up",
+    "move-row-down",
+    "move-col-left",
+    "move-col-right",
+    "align",
+    "undo",
+]);
+
 document.querySelectorAll("[data-action]").forEach((btn) => {
     btn.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
         const action = btn.getAttribute("data-action");
         if (!action) return;
         if (action === "more") {
-            event.stopPropagation();
             toggleOverflowMenu();
             return;
         }
         if (action === "table-more") {
-            event.stopPropagation();
             toggleTableOverflowMenu();
             return;
         }
         const handler = toolbarActions.get(action);
         if (!handler) return;
         handler();
-        editor.view.focus();
+        const inOverflow = Boolean(toolbarOverflow?.contains(btn));
+        if (inOverflow && !keepOverflowOpenActions.has(action)) {
+            closeOverflowMenus();
+        }
+        if (focusToolbarActions.has(action)) {
+            editor.view.focus();
+        }
     });
 });
 
@@ -350,17 +392,24 @@ document.addEventListener("click", (event) => {
 
 document.querySelectorAll("[data-table-action]").forEach((btn) => {
     btn.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
         const action = btn.getAttribute("data-table-action");
         if (!action) return;
         if (action === "table-more") {
-            event.stopPropagation();
             toggleTableOverflowMenu();
             return;
         }
         const handler = tableActionHandlers.get(action);
         if (handler) {
             handler();
-            editor.view.focus();
+            const inTableOverflow = Boolean(tableOverflow?.contains(btn));
+            if (inTableOverflow) {
+                tableOverflow?.classList.remove("visible");
+            }
+            if (focusTableActions.has(action)) {
+                editor.view.focus();
+            }
         }
     });
 });

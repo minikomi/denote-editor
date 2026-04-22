@@ -4,8 +4,10 @@
   "description": "A mobile-friendly web interface for viewing and editing [Denote](https://protesilaos.com/emacs/denote) org-mode notes.",
   "main": "index.js",
   "scripts": {
+    "build": "npm run build:codemirror && go build -o denote-srv ./cmd/srv && go build -o publish-notes ./cmd/publish",
     "build:codemirror": "esbuild srv/static/js/codemirror-demo.js --bundle --format=esm --sourcemap --outfile=srv/static/js/dist/codemirror-demo.bundle.js && esbuild srv/static/js/codemirror-edit.js --bundle --format=esm --sourcemap --outfile=srv/static/js/dist/codemirror-edit.bundle.js",
-    "dev": "git ls-files -- ':!:srv/static/js/dist/*' ':!:testnotes/*' | entr -r -s 'npm run build:codemirror; go run ./cmd/srv -listen :8000 -notes ./testnotes'",
+    "setupdev": "./scripts/setupdev.sh",
+    "dev": "npm run setupdev && git ls-files -- ':!:srv/static/js/dist/*' ':!:testnotes/*' ':!:tmp/*' | entr -r -s 'npm run build:codemirror; go run ./cmd/srv -listen :8000 -notes ./tmp/testnotes'",
     "test": "npm run test:cm",
     "test:cm": "node --test tests/*.test.mjs"
   },
