@@ -10,11 +10,15 @@
     const notesCount = document.getElementById('notes-count');
     const emptyState = document.getElementById('empty-state');
     const resetFiltersBtn = document.getElementById('reset-filters');
+    const headerMenu = document.getElementById('header-menu');
+    const headerMenuBtn = document.getElementById('header-menu-btn');
+    const headerMenuPanel = document.getElementById('header-menu-panel');
 
     // State
     let selectedTags = new Set();
     let searchQuery = '';
     let bodySearchController = null; // For canceling in-flight body searches
+    let headerMenuOpen = false;
 
     // Get all notes and tags
     const noteCards = Array.from(document.querySelectorAll('.note-card'));
@@ -273,6 +277,13 @@
         applyFilters();
     }, 150);
 
+    function setHeaderMenuOpen(open) {
+        if (!headerMenuBtn || !headerMenuPanel) return;
+        headerMenuOpen = open;
+        headerMenuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        headerMenuPanel.hidden = !open;
+    }
+
     // Event listeners
     searchInput.addEventListener('input', (e) => {
         searchQuery = e.target.value;
@@ -323,11 +334,34 @@
 
     // Keyboard shortcuts
     document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && headerMenuOpen) {
+            setHeaderMenuOpen(false);
+            headerMenuBtn?.focus();
+            return;
+        }
         if (e.key === '/' && document.activeElement !== searchInput) {
             e.preventDefault();
             searchInput.focus();
         }
     });
+
+    if (headerMenu && headerMenuBtn && headerMenuPanel) {
+        headerMenuBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            setHeaderMenuOpen(!headerMenuOpen);
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!headerMenuOpen) return;
+            if (!headerMenu.contains(e.target)) {
+                setHeaderMenuOpen(false);
+            }
+        });
+
+        headerMenuPanel.addEventListener('click', () => {
+            setHeaderMenuOpen(false);
+        });
+    }
 
     // Initialize
     initFromURL();
@@ -343,9 +377,9 @@
     });
 
     // Quick Journal
-    const fabJournal = document.getElementById('fab-journal');
-    fabJournal.addEventListener('click', async () => {
-        fabJournal.disabled = true;
+    const menuJournalBtn = document.getElementById('menu-journal-btn');
+    menuJournalBtn.addEventListener('click', async () => {
+        menuJournalBtn.disabled = true;
         try {
             const resp = await fetch('/quick-journal', { method: 'POST' });
             if (!resp.ok) throw new Error('Failed to create journal');
@@ -353,13 +387,13 @@
             window.location.href = `/note/${data.id}/edit?focus=end`;
         } catch (err) {
             alert('Failed to create journal entry');
-            fabJournal.disabled = false;
+            menuJournalBtn.disabled = false;
         }
     });
 
     // Quick Capture Modal
     const captureModal = document.getElementById('capture-modal');
-    const fabCapture = document.getElementById('fab-capture');
+    const menuCaptureBtn = document.getElementById('menu-capture-btn');
     const modalClose = document.getElementById('modal-close');
     const captureCancel = document.getElementById('capture-cancel');
     const captureSave = document.getElementById('capture-save');
@@ -368,6 +402,7 @@
     const captureBody = document.getElementById('capture-body');
 
     function openCaptureModal() {
+        setHeaderMenuOpen(false);
         captureTitle.value = '';
         captureTags.value = '';
         captureBody.value = '';
@@ -407,7 +442,7 @@
         }
     }
 
-    fabCapture.addEventListener('click', openCaptureModal);
+    menuCaptureBtn.addEventListener('click', openCaptureModal);
     modalClose.addEventListener('click', closeCaptureModal);
     captureCancel.addEventListener('click', closeCaptureModal);
     captureSave.addEventListener('click', saveCapture);

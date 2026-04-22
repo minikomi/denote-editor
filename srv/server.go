@@ -427,7 +427,7 @@ func (s *Server) HandleSave(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Parse JSON body
-    var req struct {
+	var req struct {
 		Title     string `json:"title"`
 		Tags      string `json:"tags"`
 		Date      string `json:"date"`
@@ -943,6 +943,41 @@ func (s *Server) doJournalEntry(w http.ResponseWriter, r *http.Request) {
 	slog.Info("created journal", "id", identifier, "title", title)
 	s.reloadNotes()
 	http.Redirect(w, r, "/note/"+identifier+"/edit?focus=end", http.StatusSeeOther)
+}
+
+func (s *Server) findJournalForDate(date time.Time) *org.Note {
+	datePrefix := date.Format("20060102")
+	for _, n := range s.notes {
+		if !strings.HasPrefix(n.Identifier, datePrefix) {
+			continue
+		}
+		for _, t := range n.Tags {
+			if t == "journal" {
+				return n
+			}
+		}
+	}
+	return nil
+}
+
+func journalTitleForDate(date time.Time) string {
+	day := date.Day()
+	suffix := "th"
+	switch day % 10 {
+	case 1:
+		if day != 11 {
+			suffix = "st"
+		}
+	case 2:
+		if day != 12 {
+			suffix = "nd"
+		}
+	case 3:
+		if day != 13 {
+			suffix = "rd"
+		}
+	}
+	return date.Format("Monday ") + fmt.Sprintf("%d%s ", day, suffix) + date.Format("Jan 2006")
 }
 
 // HandleCapturePage shows a simple capture form
@@ -2533,6 +2568,16 @@ func (s *Server) HandleVoicePage(w http.ResponseWriter, r *http.Request) {
 	s.renderTemplate(w, "voice.html", data)
 }
 
+// HandlePhotoJournalPage renders the photo-driven journal entry page
+func (s *Server) HandlePhotoJournalPage(w http.ResponseWriter, r *http.Request) {
+	data := struct {
+		AssetVersion string
+	}{
+		AssetVersion: s.AssetVersion,
+	}
+	s.renderTemplate(w, "photojournal.html", data)
+}
+
 // HandleQuickTodoPage renders the quick todo entry page
 func (s *Server) HandleQuickTodoPage(w http.ResponseWriter, r *http.Request) {
 	data := struct {
@@ -2579,6 +2624,112 @@ func (s *Server) HandleProcessTodo(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]string{
 		"orgContent": orgContent,
+	})
+}
+
+// HandlePhotoJournalAdd creates/appends a photo journal entry for a selected date.
+func (s *Server) HandlePhotoJournalAdd(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Date       string   `json:"date"`
+		Heading    string   `json:"heading"`
+		Transcript string   `json:"transcript"`
+		Photos     []string `json:"photos"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request", 400)
+		return
+	}
+
+	req.Date = strings.TrimSpace(req.Date)
+	req.Heading = strings.TrimSpace(req.Heading)
+	req.Transcript = strings.TrimSpace(strings.ReplaceAll(req.Transcript, "\r\n", "\n"))
+
+	if req.Date == "" {
+		http.Error(w, "Date is required", 400)
+		return
+	}
+	if req.Transcript == "" {
+		http.Error(w, "Transcript is required", 400)
+		return
+	}
+
+	entryDate, err := time.ParseInLocation("2006-01-02", req.Date, time.Local)
+	if err != nil {
+		http.Error(w, "Invalid date", 400)
+		return
+	}
+	// Keep a stable daytime timestamp in frontmatter to avoid timezone edge behavior.
+	entryDate = time.Date(entryDate.Year(), entryDate.Month(), entryDate.Day(), 12, 0, 0, 0, time.Local)
+
+	if req.Heading == "" {
+		req.Heading = "Photo journal"
+	}
+
+	now := time.Now()
+	entryTime := "12:00"
+	if now.Format("2006-01-02") == entryDate.Format("2006-01-02") {
+		entryTime = now.Format("15:04")
+	}
+
+	photoPaths := make([]string, 0, len(req.Photos))
+	for _, p := range req.Photos {
+		p = strings.TrimSpace(p)
+		if strings.HasPrefix(p, "images/") {
+			photoPaths = append(photoPaths, p)
+		}
+	}
+
+	lines := []string{fmt.Sprintf("** %s %s", entryTime, req.Heading)}
+	for _, p := range photoPaths {
+		lines = append(lines, fmt.Sprintf("[[file:%s]]", p))
+	}
+	lines = append(lines, "")
+	lines = append(lines, req.Transcript)
+	entryContent := strings.Join(lines, "\n")
+
+	journal := s.findJournalForDate(entryDate)
+	created := false
+	if journal == nil {
+		identifier := entryDate.Format("20060102") + "T" + now.Format("150405")
+		title := journalTitleForDate(entryDate)
+		tags := []string{"journal"}
+		frontmatter := org.GenerateFrontmatter(title, entryDate, tags, identifier)
+		filename := org.GenerateFilename(identifier, title, tags)
+		filePath := filepath.Join(s.NotesDir, filename)
+		content := frontmatter + "\n\n" + entryContent + "\n"
+
+		if err := os.WriteFile(filePath, []byte(content), 0644); err != nil {
+			http.Error(w, "Cannot create journal", 500)
+			return
+		}
+		created = true
+		s.reloadNotes()
+		journal = s.findJournalForDate(entryDate)
+	}
+
+	if journal == nil {
+		http.Error(w, "Failed to load journal after create", 500)
+		return
+	}
+
+	if !created {
+		existing, err := os.ReadFile(journal.Path)
+		if err != nil {
+			http.Error(w, "Cannot read journal", 500)
+			return
+		}
+		updated := strings.TrimRight(string(existing), "\n") + "\n\n" + entryContent + "\n"
+		if err := os.WriteFile(journal.Path, []byte(updated), 0644); err != nil {
+			http.Error(w, "Cannot update journal", 500)
+			return
+		}
+		s.reloadNotes()
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]any{
+		"id":      journal.Identifier,
+		"created": created,
 	})
 }
 
@@ -2950,7 +3101,9 @@ func (s *Server) Serve(addr string, publishedDir string) error {
 	mux.HandleFunc("GET /capture", s.HandleCapturePage)
 	mux.HandleFunc("GET /quick-todo", s.HandleQuickTodoPage)
 	mux.HandleFunc("GET /track-capture", s.HandleTrackCapture)
+	mux.HandleFunc("GET /photojournal", s.HandlePhotoJournalPage)
 	mux.HandleFunc("POST /api/process-todo", s.HandleProcessTodo)
+	mux.HandleFunc("POST /api/photo-journal-add", s.HandlePhotoJournalAdd)
 	mux.HandleFunc("GET /todos", s.HandleTodos)
 	mux.HandleFunc("GET /agenda", s.HandleAgenda)
 	mux.HandleFunc("GET /publish", s.HandlePublishPage)
@@ -3100,7 +3253,7 @@ func (s *Server) HandleAppendNote(w http.ResponseWriter, r *http.Request) {
 	// Append new content - handle table rows specially
 	newContent := strings.TrimSpace(req.Content)
 	oldTrimmed := strings.TrimSpace(oldBody)
-	
+
 	var newBody string
 	// If existing body ends with table row (|) and new content starts with table row (|)
 	// use single newline to connect them, otherwise use double newline

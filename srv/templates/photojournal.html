@@ -1,0 +1,56 @@
+{{define "title"}}Photo Journal{{end}}
+
+{{define "head"}}
+<link rel="stylesheet" href="/static/css/photojournal.css?v={{.AssetVersion}}">
+{{end}}
+
+{{define "body"}}
+<div class="photojournal-page">
+    <header class="photojournal-header">
+        <a href="/" class="back-btn">←</a>
+        <h1 class="header-title">Photo Journal</h1>
+        <button type="button" id="add-btn" class="add-btn" disabled>Add</button>
+    </header>
+
+    <main class="photojournal-content">
+        <section class="card">
+            <label for="entry-date" class="field-label">Journal date</label>
+            <input type="date" id="entry-date" class="date-input">
+        </section>
+
+        <section class="card">
+            <div class="section-header">
+                <h2>Photos (optional)</h2>
+                <label class="upload-btn" for="photo-input">+ Add photos</label>
+            </div>
+            <input type="file" id="photo-input" accept="image/*" multiple hidden>
+            <div id="photos-empty" class="empty-text">No photos selected</div>
+            <div id="photos-grid" class="photos-grid"></div>
+        </section>
+
+        <section class="card">
+            <div class="section-header">
+                <h2>Voice entry</h2>
+            </div>
+            <button id="record-btn" class="record-btn">
+                <span class="record-dot">●</span>
+                <span id="record-text">Tap to record</span>
+            </button>
+            <div id="recording-status" class="status-text"></div>
+            <div id="timer" class="timer">00:00</div>
+            <audio id="audio-playback" class="audio-playback" controls></audio>
+            <div id="processing" class="processing hidden">Processing...</div>
+        </section>
+
+        <section class="card">
+            <label for="heading-input" class="field-label">Heading</label>
+            <input type="text" id="heading-input" class="text-input" placeholder="Generated from your transcript">
+
+            <label for="transcript-input" class="field-label">Transcript</label>
+            <textarea id="transcript-input" class="text-area" placeholder="Transcribed voice text appears here..."></textarea>
+        </section>
+    </main>
+</div>
+
+<script src="/static/js/photojournal.js?v={{.AssetVersion}}"></script>
+{{end}}
