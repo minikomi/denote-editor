@@ -18,39 +18,50 @@
             <input type="date" id="entry-date" class="date-input">
         </section>
 
-        <section class="card">
-            <div class="section-header">
-                <h2>Photos (optional)</h2>
-                <label class="upload-btn" for="photo-input">+ Add photos</label>
-            </div>
-            <input type="file" id="photo-input" accept="image/*" multiple hidden>
-            <div id="photos-empty" class="empty-text">No photos selected</div>
-            <div id="photos-grid" class="photos-grid"></div>
-        </section>
+        <div id="chunks-container" class="chunks-container"></div>
 
-        <section class="card">
-            <div class="section-header">
-                <h2>Voice entry</h2>
-            </div>
-            <button id="record-btn" class="record-btn">
-                <span class="record-dot">●</span>
-                <span id="record-text">Tap to record</span>
-            </button>
-            <div id="recording-status" class="status-text"></div>
-            <div id="timer" class="timer">00:00</div>
-            <audio id="audio-playback" class="audio-playback" controls></audio>
-            <div id="processing" class="processing hidden">Processing...</div>
-        </section>
-
-        <section class="card">
-            <label for="heading-input" class="field-label">Heading</label>
-            <input type="text" id="heading-input" class="text-input" placeholder="Generated from your transcript">
-
-            <label for="transcript-input" class="field-label">Transcript</label>
-            <textarea id="transcript-input" class="text-area" placeholder="Transcribed voice text appears here..."></textarea>
+        <section class="card chunk-actions-card">
+            <button type="button" id="add-chunk-btn" class="upload-btn">+ Add new chunk</button>
         </section>
     </main>
 </div>
+
+<template id="chunk-template">
+    <section class="card chunk-card" data-chunk-id="">
+        <div class="chunk-header">
+            <h2 class="chunk-title">Chunk</h2>
+            <button type="button" class="chunk-remove-btn" title="Remove chunk">Remove</button>
+        </div>
+
+        <label class="field-label">Time (optional)</label>
+        <input type="time" class="time-input text-input" step="60">
+
+        <div class="section-header">
+            <h3>Photos (optional)</h3>
+            <label class="upload-btn chunk-photo-label">+ Add photos</label>
+        </div>
+        <input type="file" class="chunk-photo-input" accept="image/*" multiple hidden>
+        <div class="chunk-photos-empty empty-text">No photos selected</div>
+        <div class="chunk-photos-grid photos-grid"></div>
+
+        <div class="section-header chunk-voice-header">
+            <h3>Voice input (optional)</h3>
+        </div>
+        <button type="button" class="record-btn chunk-record-btn">
+            <span class="record-dot">●</span>
+            <span class="chunk-record-text">Tap to record</span>
+        </button>
+        <div class="chunk-recording-status status-text"></div>
+        <div class="chunk-timer timer">00:00</div>
+        <audio class="chunk-audio-playback audio-playback" controls></audio>
+
+        <label class="field-label">Heading</label>
+        <input type="text" class="chunk-heading-input text-input" placeholder="Generated from transcript">
+
+        <label class="field-label">Transcript</label>
+        <textarea class="chunk-transcript-input text-area" placeholder="Transcribed voice text appears here..."></textarea>
+    </section>
+</template>
 
 <script src="/static/js/photojournal.js?v={{.AssetVersion}}"></script>
 {{end}}

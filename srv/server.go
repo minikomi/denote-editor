@@ -2634,6 +2634,15 @@ func (s *Server) HandlePhotoJournalAdd(w http.ResponseWriter, r *http.Request) {
 		Heading    string   `json:"heading"`
 		Transcript string   `json:"transcript"`
 		Photos     []string `json:"photos"`
+		Audio      string   `json:"audio"`
+		Time       string   `json:"time"`
+		Chunks     []struct {
+			Heading    string   `json:"heading"`
+			Transcript string   `json:"transcript"`
+			Photos     []string `json:"photos"`
+			Audio      string   `json:"audio"`
+			Time       string   `json:"time"`
+		} `json:"chunks"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid request", 400)
@@ -2648,11 +2657,6 @@ func (s *Server) HandlePhotoJournalAdd(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Date is required", 400)
 		return
 	}
-	if req.Transcript == "" {
-		http.Error(w, "Transcript is required", 400)
-		return
-	}
-
 	entryDate, err := time.ParseInLocation("2006-01-02", req.Date, time.Local)
 	if err != nil {
 		http.Error(w, "Invalid date", 400)
@@ -2661,31 +2665,78 @@ func (s *Server) HandlePhotoJournalAdd(w http.ResponseWriter, r *http.Request) {
 	// Keep a stable daytime timestamp in frontmatter to avoid timezone edge behavior.
 	entryDate = time.Date(entryDate.Year(), entryDate.Month(), entryDate.Day(), 12, 0, 0, 0, time.Local)
 
-	if req.Heading == "" {
-		req.Heading = "Photo journal"
-	}
-
 	now := time.Now()
-	entryTime := "12:00"
-	if now.Format("2006-01-02") == entryDate.Format("2006-01-02") {
-		entryTime = now.Format("15:04")
+	chunks := req.Chunks
+	if len(chunks) == 0 {
+		chunks = append(chunks, struct {
+			Heading    string   `json:"heading"`
+			Transcript string   `json:"transcript"`
+			Photos     []string `json:"photos"`
+			Audio      string   `json:"audio"`
+			Time       string   `json:"time"`
+		}{
+			Heading:    req.Heading,
+			Transcript: req.Transcript,
+			Photos:     req.Photos,
+			Audio:      req.Audio,
+			Time:       req.Time,
+		})
 	}
 
-	photoPaths := make([]string, 0, len(req.Photos))
-	for _, p := range req.Photos {
-		p = strings.TrimSpace(p)
-		if strings.HasPrefix(p, "images/") {
-			photoPaths = append(photoPaths, p)
+	var chunkBlocks []string
+	for _, chunk := range chunks {
+		chunkHeading := strings.TrimSpace(chunk.Heading)
+		chunkTranscript := strings.TrimSpace(strings.ReplaceAll(chunk.Transcript, "\r\n", "\n"))
+		chunkTime := strings.TrimSpace(chunk.Time)
+
+		if chunkTranscript == "" {
+			continue
 		}
-	}
+		if chunkHeading == "" {
+			chunkHeading = "Photo journal"
+		}
+		if chunkTime != "" {
+			if _, err := time.Parse("15:04", chunkTime); err != nil {
+				http.Error(w, "Invalid time format", 400)
+				return
+			}
+		}
 
-	lines := []string{fmt.Sprintf("** %s %s", entryTime, req.Heading)}
-	for _, p := range photoPaths {
-		lines = append(lines, fmt.Sprintf("[[file:%s]]", p))
+		chunkPhotoPaths := make([]string, 0, len(chunk.Photos))
+		for _, p := range chunk.Photos {
+			p = strings.TrimSpace(p)
+			if strings.HasPrefix(p, "images/") {
+				chunkPhotoPaths = append(chunkPhotoPaths, p)
+			}
+		}
+
+		chunkAudioPath := strings.TrimSpace(chunk.Audio)
+		if chunkAudioPath != "" && !strings.HasPrefix(chunkAudioPath, "audio/") {
+			chunkAudioPath = ""
+		}
+
+		var headingLine string
+		if chunkTime != "" {
+			headingLine = fmt.Sprintf("** %s %s", chunkTime, chunkHeading)
+		} else {
+			headingLine = fmt.Sprintf("** %s", chunkHeading)
+		}
+		lines := []string{headingLine}
+		for _, p := range chunkPhotoPaths {
+			lines = append(lines, fmt.Sprintf("[[file:%s]]", p))
+		}
+		if chunkAudioPath != "" {
+			lines = append(lines, fmt.Sprintf("[[file:%s]]", chunkAudioPath))
+		}
+		lines = append(lines, "")
+		lines = append(lines, chunkTranscript)
+		chunkBlocks = append(chunkBlocks, strings.Join(lines, "\n"))
 	}
-	lines = append(lines, "")
-	lines = append(lines, req.Transcript)
-	entryContent := strings.Join(lines, "\n")
+	if len(chunkBlocks) == 0 {
+		http.Error(w, "Transcript is required", 400)
+		return
+	}
+	entryContent := strings.Join(chunkBlocks, "\n\n")
 
 	journal := s.findJournalForDate(entryDate)
 	created := false

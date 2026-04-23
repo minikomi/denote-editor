@@ -56,6 +56,12 @@
     box-sizing: border-box;
 }
 
+.chunks-container {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
 .card {
     background: #fff;
     border: 1px solid #e3dccf;
@@ -73,6 +79,37 @@
 .section-header h2 {
     margin: 0;
     font-size: 16px;
+}
+
+.section-header h3 {
+    margin: 0;
+    font-size: 15px;
+}
+
+.chunk-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+}
+
+.chunk-title {
+    margin: 0;
+    font-size: 16px;
+}
+
+.chunk-remove-btn {
+    border: 1px solid #d8cec0;
+    background: #fffaf4;
+    color: #7f332a;
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.chunk-remove-btn:hover {
+    background: #f8ede4;
 }
 
 .field-label {
@@ -96,6 +133,10 @@
     padding: 10px;
 }
 
+.time-input {
+    margin-bottom: 12px;
+}
+
 .text-area {
     min-height: 180px;
     resize: vertical;
@@ -112,6 +153,15 @@
     font-size: 13px;
     text-decoration: none;
     cursor: pointer;
+}
+
+.chunk-actions-card {
+    display: flex;
+    justify-content: center;
+}
+
+.chunk-voice-header {
+    margin-top: 12px;
 }
 
 .action-btn:disabled {

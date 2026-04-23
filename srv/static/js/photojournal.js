@@ -1,40 +1,24 @@
-let mediaRecorder = null;
-let audioChunks = [];
-let audioBlob = null;
-let timerInterval = null;
-let recordingStart = 0;
-let isTranscribing = false;
+let nextChunkId = 1;
 
 const state = {
-    photos: [],
-    transcript: "",
-    heading: "",
+    chunks: [],
+    saving: false,
 };
 
 const dateInput = document.getElementById("entry-date");
-const photoInput = document.getElementById("photo-input");
-const photosGrid = document.getElementById("photos-grid");
-const photosEmpty = document.getElementById("photos-empty");
-const recordBtn = document.getElementById("record-btn");
-const recordText = document.getElementById("record-text");
-const recordingStatus = document.getElementById("recording-status");
-const timerEl = document.getElementById("timer");
-const audioPlayback = document.getElementById("audio-playback");
-const headingInput = document.getElementById("heading-input");
-const transcriptInput = document.getElementById("transcript-input");
+const chunksContainer = document.getElementById("chunks-container");
+const chunkTemplate = document.getElementById("chunk-template");
+const addChunkBtn = document.getElementById("add-chunk-btn");
 const addBtn = document.getElementById("add-btn");
-const processingEl = document.getElementById("processing");
 
 init();
 
 function init() {
     dateInput.value = toLocalISODate(new Date());
     dateInput.addEventListener("change", updateUI);
-    photoInput.addEventListener("change", onPhotoSelect);
-    recordBtn.addEventListener("click", toggleRecording);
-    addBtn.addEventListener("click", addEntry);
-    headingInput.addEventListener("input", syncFromInputs);
-    transcriptInput.addEventListener("input", syncFromInputs);
+    addChunkBtn.addEventListener("click", addChunk);
+    addBtn.addEventListener("click", saveAllChunks);
+    addChunk();
     updateUI();
 }
 
@@ -43,131 +27,237 @@ function toLocalISODate(date) {
     return new Date(date.getTime() - tzOffset).toISOString().slice(0, 10);
 }
 
-function syncFromInputs() {
-    state.heading = headingInput.value.trim();
-    state.transcript = transcriptInput.value.trim();
+function createChunkState() {
+    return {
+        id: nextChunkId++,
+        photos: [],
+        audioBlob: null,
+        audioPath: "",
+        audioPreviewUrl: "",
+        transcript: "",
+        heading: "",
+        time: "",
+        mediaRecorder: null,
+        audioChunks: [],
+        timerInterval: null,
+        recordingStart: 0,
+        isTranscribing: false,
+    };
+}
+
+function getChunkById(id) {
+    return state.chunks.find((c) => c.id === id);
+}
+
+function updateChunkTitles() {
+    const cards = chunksContainer.querySelectorAll(".chunk-card");
+    cards.forEach((card, index) => {
+        const titleEl = card.querySelector(".chunk-title");
+        if (titleEl) titleEl.textContent = `Chunk ${index + 1}`;
+    });
+}
+
+function addChunk() {
+    const chunk = createChunkState();
+    state.chunks.push(chunk);
+
+    const fragment = chunkTemplate.content.cloneNode(true);
+    const card = fragment.querySelector(".chunk-card");
+    card.dataset.chunkId = String(chunk.id);
+
+    const removeBtn = fragment.querySelector(".chunk-remove-btn");
+    const timeInput = fragment.querySelector(".time-input");
+    const photoLabel = fragment.querySelector(".chunk-photo-label");
+    const photoInput = fragment.querySelector(".chunk-photo-input");
+    const photosEmpty = fragment.querySelector(".chunk-photos-empty");
+    const photosGrid = fragment.querySelector(".chunk-photos-grid");
+    const recordBtn = fragment.querySelector(".chunk-record-btn");
+    const recordText = fragment.querySelector(".chunk-record-text");
+    const recordingStatus = fragment.querySelector(".chunk-recording-status");
+    const timerEl = fragment.querySelector(".chunk-timer");
+    const audioPlayback = fragment.querySelector(".chunk-audio-playback");
+    const headingInput = fragment.querySelector(".chunk-heading-input");
+    const transcriptInput = fragment.querySelector(".chunk-transcript-input");
+
+    photoLabel.addEventListener("click", () => photoInput.click());
+
+    removeBtn.addEventListener("click", () => {
+        if (state.chunks.length === 1) {
+            alert("At least one chunk is required.");
+            return;
+        }
+        if (chunk.audioPreviewUrl) {
+            URL.revokeObjectURL(chunk.audioPreviewUrl);
+            chunk.audioPreviewUrl = "";
+        }
+        chunk.photos.forEach((p) => {
+            if (p.previewUrl) URL.revokeObjectURL(p.previewUrl);
+        });
+        state.chunks = state.chunks.filter((c) => c.id !== chunk.id);
+        card.remove();
+        updateChunkTitles();
+        updateUI();
+    });
+
+    timeInput.addEventListener("input", () => {
+        chunk.time = timeInput.value;
+        updateUI();
+    });
+
+    photoInput.addEventListener("change", (event) => {
+        const files = Array.from(event.target.files || []);
+        for (const file of files) {
+            if (!file.type.startsWith("image/")) continue;
+            chunk.photos.push({ file, previewUrl: URL.createObjectURL(file) });
+        }
+        photoInput.value = "";
+        renderChunkPhotos(chunk, photosEmpty, photosGrid);
+        updateUI();
+    });
+
+    recordBtn.addEventListener("click", async () => {
+        if (chunk.isTranscribing) return;
+        if (chunk.mediaRecorder && chunk.mediaRecorder.state === "recording") {
+            stopChunkRecording(chunk, recordBtn, recordText);
+            return;
+        }
+        await startChunkRecording(chunk, {
+            recordBtn,
+            recordText,
+            recordingStatus,
+            timerEl,
+            audioPlayback,
+            transcriptInput,
+            headingInput,
+        });
+    });
+
+    headingInput.addEventListener("input", () => {
+        chunk.heading = headingInput.value.trim();
+        updateUI();
+    });
+
+    transcriptInput.addEventListener("input", () => {
+        chunk.transcript = transcriptInput.value.trim();
+        updateUI();
+    });
+
+    chunksContainer.appendChild(fragment);
+    updateChunkTitles();
+    renderChunkPhotos(chunk, photosEmpty, photosGrid);
     updateUI();
 }
 
-function onPhotoSelect(event) {
-    const files = Array.from(event.target.files || []);
-    for (const file of files) {
-        if (!file.type.startsWith("image/")) continue;
-        const previewUrl = URL.createObjectURL(file);
-        state.photos.push({ file, previewUrl });
-    }
-    photoInput.value = "";
-    renderPhotos();
-}
-
-function renderPhotos() {
-    photosGrid.innerHTML = "";
-    if (state.photos.length === 0) {
-        photosEmpty.classList.remove("hidden");
+function renderChunkPhotos(chunk, emptyEl, gridEl) {
+    gridEl.innerHTML = "";
+    if (chunk.photos.length === 0) {
+        emptyEl.classList.remove("hidden");
         return;
     }
-    photosEmpty.classList.add("hidden");
+    emptyEl.classList.add("hidden");
 
-    state.photos.forEach((photo, index) => {
+    chunk.photos.forEach((photo, index) => {
         const item = document.createElement("div");
         item.className = "photo-item";
         item.innerHTML = `
             <img src="${photo.previewUrl}" alt="Selected photo ${index + 1}">
-            <button type="button" class="photo-remove" data-index="${index}" aria-label="Remove photo">×</button>
+            <button type="button" class="photo-remove" aria-label="Remove photo">×</button>
         `;
-        item.querySelector(".photo-remove")?.addEventListener("click", () => removePhoto(index));
-        photosGrid.appendChild(item);
+        item.querySelector(".photo-remove")?.addEventListener("click", () => {
+            const [removed] = chunk.photos.splice(index, 1);
+            if (removed?.previewUrl) URL.revokeObjectURL(removed.previewUrl);
+            renderChunkPhotos(chunk, emptyEl, gridEl);
+            updateUI();
+        });
+        gridEl.appendChild(item);
     });
 }
 
-function removePhoto(index) {
-    const [removed] = state.photos.splice(index, 1);
-    if (removed?.previewUrl) URL.revokeObjectURL(removed.previewUrl);
-    renderPhotos();
-}
-
-async function toggleRecording() {
-    if (isTranscribing) return;
-    if (mediaRecorder && mediaRecorder.state === "recording") {
-        stopRecording();
-        return;
-    }
-    await startRecording();
-}
-
-async function startRecording() {
+async function startChunkRecording(chunk, ui) {
     try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
             ? "audio/webm;codecs=opus"
             : (MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "audio/mp4");
 
-        mediaRecorder = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 24000 });
-        audioChunks = [];
+        chunk.mediaRecorder = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 24000 });
+        chunk.audioChunks = [];
 
-        mediaRecorder.ondataavailable = (event) => {
-            if (event.data.size > 0) audioChunks.push(event.data);
+        chunk.mediaRecorder.ondataavailable = (event) => {
+            if (event.data.size > 0) chunk.audioChunks.push(event.data);
         };
 
-        mediaRecorder.onstop = () => {
+        chunk.mediaRecorder.onstop = async () => {
             stream.getTracks().forEach((track) => track.stop());
-            audioBlob = new Blob(audioChunks, { type: mimeType });
-            const url = URL.createObjectURL(audioBlob);
-            audioPlayback.src = url;
-            audioPlayback.classList.add("show");
-            recordingStatus.textContent = "Transcribing...";
-            transcribeRecording();
+            chunk.audioBlob = new Blob(chunk.audioChunks, { type: mimeType });
+
+            if (chunk.audioPreviewUrl) {
+                URL.revokeObjectURL(chunk.audioPreviewUrl);
+            }
+            chunk.audioPreviewUrl = URL.createObjectURL(chunk.audioBlob);
+            ui.audioPlayback.src = chunk.audioPreviewUrl;
+            ui.audioPlayback.classList.add("show");
+
+            ui.recordingStatus.textContent = "Uploading + transcribing...";
+            await processChunkAudio(chunk, ui);
         };
 
-        mediaRecorder.start();
-        recordBtn.classList.add("recording");
-        recordText.textContent = "Tap to stop";
-        recordingStatus.textContent = "Recording...";
-        timerEl.textContent = "00:00";
-        if (audioPlayback.src) {
-            URL.revokeObjectURL(audioPlayback.src);
-            audioPlayback.src = "";
-        }
-        audioPlayback.classList.remove("show");
+        chunk.mediaRecorder.start();
+        ui.recordBtn.classList.add("recording");
+        ui.recordText.textContent = "Tap to stop";
+        ui.recordingStatus.textContent = "Recording...";
+        ui.timerEl.textContent = "00:00";
 
-        recordingStart = Date.now();
-        timerInterval = setInterval(updateTimer, 100);
-    } catch (err) {
-        recordingStatus.textContent = "Microphone permission is required.";
+        chunk.recordingStart = Date.now();
+        if (chunk.timerInterval) clearInterval(chunk.timerInterval);
+        chunk.timerInterval = setInterval(() => {
+            const seconds = Math.floor((Date.now() - chunk.recordingStart) / 1000);
+            const mm = String(Math.floor(seconds / 60)).padStart(2, "0");
+            const ss = String(seconds % 60).padStart(2, "0");
+            ui.timerEl.textContent = `${mm}:${ss}`;
+        }, 100);
+    } catch {
+        ui.recordingStatus.textContent = "Microphone permission is required.";
     }
 }
 
-function stopRecording() {
-    if (!mediaRecorder || mediaRecorder.state !== "recording") return;
-    mediaRecorder.stop();
-    clearInterval(timerInterval);
+function stopChunkRecording(chunk, recordBtn, recordText) {
+    if (!chunk.mediaRecorder || chunk.mediaRecorder.state !== "recording") return;
+    chunk.mediaRecorder.stop();
+    if (chunk.timerInterval) {
+        clearInterval(chunk.timerInterval);
+        chunk.timerInterval = null;
+    }
     recordBtn.classList.remove("recording");
     recordText.textContent = "Tap to record";
 }
 
-function updateTimer() {
-    const seconds = Math.floor((Date.now() - recordingStart) / 1000);
-    const mm = String(Math.floor(seconds / 60)).padStart(2, "0");
-    const ss = String(seconds % 60).padStart(2, "0");
-    timerEl.textContent = `${mm}:${ss}`;
-}
-
-async function transcribeRecording() {
-    if (!audioBlob || isTranscribing) {
-        return;
-    }
-    isTranscribing = true;
-    recordBtn.disabled = true;
-
-    setProcessing(true, "Transcribing audio...");
+async function processChunkAudio(chunk, ui) {
+    if (!chunk.audioBlob || chunk.isTranscribing) return;
+    chunk.isTranscribing = true;
+    ui.recordBtn.disabled = true;
+    updateUI();
 
     try {
-        const formData = new FormData();
-        formData.append("audio", audioBlob, "photojournal.webm");
+        const audioForm = new FormData();
+        const ext = chunk.audioBlob.type.includes("mp4") ? "m4a" : "webm";
+        audioForm.append("audio", chunk.audioBlob, `photojournal.${ext}`);
 
+        const uploadResp = await fetch("/api/upload-audio", {
+            method: "POST",
+            body: audioForm,
+        });
+        if (!uploadResp.ok) {
+            throw new Error(await uploadResp.text());
+        }
+        const uploadData = await uploadResp.json();
+        chunk.audioPath = uploadData.path || "";
+
+        const transcribeForm = new FormData();
+        transcribeForm.append("audio", chunk.audioBlob, `photojournal.${ext}`);
         const transcribeResp = await fetch("/api/transcribe", {
             method: "POST",
-            body: formData,
+            body: transcribeForm,
         });
         if (!transcribeResp.ok) {
             throw new Error(await transcribeResp.text());
@@ -175,28 +265,24 @@ async function transcribeRecording() {
 
         const transcribeData = await transcribeResp.json();
         const newChunk = (transcribeData.transcript || "").trim();
-        const existing = transcriptInput.value.trim();
-        state.transcript = [existing, newChunk].filter(Boolean).join("\n\n");
-        transcriptInput.value = state.transcript;
+        const existing = ui.transcriptInput.value.trim();
+        chunk.transcript = [existing, newChunk].filter(Boolean).join("\n\n");
+        ui.transcriptInput.value = chunk.transcript;
 
-        if (newChunk) {
-            setProcessing(true, "Generating heading...");
-            const heading = await suggestHeading(state.transcript);
-            if (!headingInput.value.trim()) {
-                state.heading = heading;
-                headingInput.value = heading;
-            }
+        if (newChunk && !ui.headingInput.value.trim()) {
+            const heading = await suggestHeading(chunk.transcript);
+            chunk.heading = heading;
+            ui.headingInput.value = heading;
         }
 
-        recordingStatus.textContent = "Transcription complete.";
+        ui.recordingStatus.textContent = "Transcription complete.";
     } catch (err) {
+        ui.recordingStatus.textContent = "Transcription failed.";
         alert("Transcription failed: " + err.message);
-        recordingStatus.textContent = "Transcription failed.";
     } finally {
-        isTranscribing = false;
-        recordBtn.disabled = false;
-        setProcessing(false);
-        syncFromInputs();
+        chunk.isTranscribing = false;
+        ui.recordBtn.disabled = false;
+        updateUI();
     }
 }
 
@@ -220,39 +306,49 @@ function fallbackHeading(text) {
     return firstSentence.slice(0, 80);
 }
 
-async function addEntry() {
-    syncFromInputs();
-
+async function saveAllChunks() {
+    if (state.saving) return;
     if (!dateInput.value) {
         alert("Choose a date.");
         return;
     }
-    if (!state.transcript) {
-        alert("Transcribe your recording first.");
+
+    const validChunks = state.chunks.filter((c) => c.transcript.trim());
+    if (validChunks.length === 0) {
+        alert("Add transcript text to at least one chunk.");
         return;
     }
 
+    state.saving = true;
     addBtn.disabled = true;
     addBtn.textContent = "Adding...";
-    setProcessing(true, "Uploading photos...");
 
     try {
-        const photoPaths = [];
-        for (const photo of state.photos) {
-            const compressed = await compressImage(photo.file);
-            const path = await uploadPhoto(compressed);
-            photoPaths.push(path);
+        const payloadChunks = [];
+
+        for (const chunk of validChunks) {
+            const photoPaths = [];
+            for (const photo of chunk.photos) {
+                const compressed = await compressImage(photo.file);
+                const path = await uploadPhoto(compressed);
+                photoPaths.push(path);
+            }
+
+            payloadChunks.push({
+                heading: chunk.heading || fallbackHeading(chunk.transcript),
+                transcript: chunk.transcript,
+                photos: photoPaths,
+                audio: chunk.audioPath,
+                time: chunk.time || "",
+            });
         }
 
-        setProcessing(true, "Saving entry...");
         const saveResp = await fetch("/api/photo-journal-add", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 date: dateInput.value,
-                heading: state.heading || fallbackHeading(state.transcript),
-                transcript: state.transcript,
-                photos: photoPaths,
+                chunks: payloadChunks,
             }),
         });
 
@@ -264,9 +360,9 @@ async function addEntry() {
         window.location.href = `/note/${data.id}/edit?focus=end`;
     } catch (err) {
         alert("Failed to add entry: " + err.message);
-        addBtn.disabled = false;
+        state.saving = false;
         addBtn.textContent = "Add";
-        setProcessing(false);
+        updateUI();
     }
 }
 
@@ -341,11 +437,10 @@ function compressImage(file, maxDimension = 2000, quality = 0.85) {
     });
 }
 
-function setProcessing(show, text) {
-    if (text) processingEl.textContent = text;
-    processingEl.classList.toggle("hidden", !show);
-}
-
 function updateUI() {
-    addBtn.disabled = !dateInput.value || !state.transcript;
+    const hasDate = Boolean(dateInput.value);
+    const hasTranscript = state.chunks.some((c) => c.transcript.trim());
+    const busy = state.saving || state.chunks.some((c) => c.isTranscribing);
+    addBtn.disabled = !hasDate || !hasTranscript || busy;
+    addBtn.textContent = state.saving ? "Adding..." : "Add";
 }
