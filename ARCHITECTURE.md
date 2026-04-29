@@ -1071,6 +1071,15 @@ Template files:
 | `publish` | Note is exported and listed in the index |
 | `prepublish` | Note is exported but NOT listed in the index |
 
+### RSS Feed
+
+The publisher generates an RSS 2.0 feed (`feed.xml`) containing all published notes sorted by date (newest first).
+
+Feed includes:
+- Channel title, link, description
+- Self-referencing Atom link (`rel="self"`)
+- Items with title, link, GUID, pubDate, and description (first ~200 chars)
+
 ### Link Filtering
 
 - `[[denote:ID]]` links to published/prepublish notes become working links

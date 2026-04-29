@@ -134,6 +134,11 @@ func run() error {
 		return fmt.Errorf("generate index: %w", err)
 	}
 
+	// Generate RSS feed
+	if err := generateRSS(published, *outputDir, *site); err != nil {
+		return fmt.Errorf("generate RSS: %w", err)
+	}
+
 	// Generate note pages (both published and prepublish)
 	allPublishable := append(published, prepublish...)
 	for _, note := range allPublishable {
@@ -366,6 +371,69 @@ func generateIndex(notes []*org.Note, outDir string) error {
 		"Site":      *site,
 		"IndexCSS":   indexCSS,
 	})
+}
+
+
+// generateRSS creates an RSS 2.0 feed from published notes
+func generateRSS(notes []*org.Note, outDir, site string) error {
+	// Sort notes by date (newest first)
+	sorted := make([]*org.Note, len(notes))
+	copy(sorted, notes)
+	for i := 0; i < len(sorted)-1; i++ {
+		for j := i + 1; j < len(sorted); j++ {
+			if sorted[j].Date.After(sorted[i].Date) {
+				sorted[i], sorted[j] = sorted[j], sorted[i]
+			}
+		}
+	}
+
+	f, err := os.Create(filepath.Join(outDir, "feed.xml"))
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+
+	// Build items
+	var items []string
+	for _, note := range sorted {
+		// Get filtered content for description
+		filteredContent := note.Content
+		description := extractDescription(filteredContent, 200)
+
+		items = append(items, fmt.Sprintf(`	<item>
+		<title>%s</title>
+		<link>%s/note/%s/</link>
+		<guid isPermaLink="false">%s</guid>
+		<pubDate>%s</pubDate>
+		<description><![CDATA[%s]]></description>
+	</item>`, escapeXML(note.Title), siteURL(site), note.Identifier, note.Identifier, note.Date.Format(time.RFC1123), description))
+	}
+
+	feed := fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+	<channel>
+		<title>%s</title>
+		<link>%s</link>
+		<description>Notes from %s</description>
+		<language>en-us</language>
+		<lastBuildDate>%s</lastBuildDate>
+		<atom:link href="%s/feed.xml" rel="self" type="application/rss+xml"/>
+%s
+	</channel>
+</rss>`, site, siteURL(site), site, time.Now().Format(time.RFC1123), siteURL(site), strings.Join(items, "\n"))
+
+	_, err = f.WriteString(feed)
+	return err
+}
+
+// escapeXML escapes special XML characters
+func escapeXML(s string) string {
+	s = strings.ReplaceAll(s, "&", "&amp;")
+	s = strings.ReplaceAll(s, "<", "&lt;")
+	s = strings.ReplaceAll(s, ">", "&gt;")
+	s = strings.ReplaceAll(s, "\"", "&quot;")
+	s = strings.ReplaceAll(s, "'" , "&apos;")
+	return s
 }
 
 func generateNotePage(note *org.Note, allNotes []*org.Note, publishableIDs map[string]bool, outDir, publishTag, prepublishTag string) error {
