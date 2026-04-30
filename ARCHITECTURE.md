@@ -1080,6 +1080,8 @@ Feed includes:
 - Self-referencing Atom link (`rel="self"`)
 - Items with title, link, GUID, pubDate, and description (first ~200 chars)
 
+**Feed discovery:** The index includes `<link rel="alternate" type="application/rss+xml">` for browser/reader discovery.
+
 ### Link Filtering
 
 - `[[denote:ID]]` links to published/prepublish notes become working links
