@@ -49,19 +49,55 @@
         return null;
     }
 
+    // Handle Google Maps URL: resolve short link, extract place name
+    async function handleMapsUrl(url) {
+        // Show preview immediately with placeholder
+        bookmarkPreview.style.display = 'flex';
+        bookmarkTitleInput.value = 'Resolving location...';
+        bookmarkSummaryTextarea.value = '';
+        bookmarkSummaryTextarea.placeholder = 'Add notes about this location...';
+        bookmarkTagsInput.value = 'location';
+
+        // Try local extraction first (works for full maps URLs)
+        const localName = extractMapsPlaceName(url);
+        if (localName) {
+            bookmarkTitleInput.value = localName;
+            return;
+        }
+
+        // For short URLs (maps.app.goo.gl), resolve via server
+        try {
+            const resp = await fetch('/api/maps-embed?url=' + encodeURIComponent(url));
+            if (!resp.ok) throw new Error('Failed to resolve');
+            const data = await resp.json();
+
+            // Extract place name from the resolved embed URL
+            // embedUrl format: https://www.google.com/maps?q=PLACE_NAME&output=embed
+            let resolvedName = null;
+            const embedUrl = data.embedUrl || '';
+            const qMatch = embedUrl.match(/[?&]q=([^&]+)/);
+            if (qMatch) {
+                resolvedName = decodeURIComponent(qMatch[1].replace(/\+/g, ' '));
+                // Trim to just the place name (before the first comma for address)
+                const namePart = resolvedName.split(',')[0].trim();
+                resolvedName = namePart || resolvedName;
+            } else {
+                resolvedName = extractMapsPlaceName(embedUrl);
+            }
+            bookmarkTitleInput.value = resolvedName || 'Location';
+        } catch (e) {
+            bookmarkTitleInput.value = 'Location';
+        }
+    }
+
     // If a URL was shared, switch to bookmark tab and handle appropriately
     if (sharedURL) {
         switchToTab('bookmark');
         bookmarkUrlInput.value = sharedURL;
         
         if (isGoogleMapsUrl(sharedURL)) {
-            // For Google Maps, show preview directly without summarizing
-            bookmarkPreview.style.display = 'flex';
-            const placeName = extractMapsPlaceName(sharedURL);
-            bookmarkTitleInput.value = placeName || 'Location';
-            bookmarkSummaryTextarea.value = '';
-            bookmarkSummaryTextarea.placeholder = 'Add notes about this location...';
-            bookmarkTagsInput.value = 'location';
+            // For Google Maps, resolve place name via maps-embed API
+            handleMapsUrl(sharedURL);
         } else {
             // Auto-run summarize after a brief delay for other URLs
             setTimeout(() => summarizeUrl(), 100);
@@ -94,7 +130,14 @@
     });
 
     // Summarize button
-    summarizeBtn.addEventListener('click', summarizeUrl);
+    summarizeBtn.addEventListener('click', () => {
+        const url = bookmarkUrlInput.value.trim();
+        if (isGoogleMapsUrl(url)) {
+            handleMapsUrl(url);
+        } else {
+            summarizeUrl();
+        }
+    });
 
     // Convert Kagi bullet points to org-mode format
     function formatKeyPoints(text) {
