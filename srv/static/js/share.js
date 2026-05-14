@@ -49,6 +49,51 @@
         return null;
     }
 
+    // Clean a raw Maps place name string into a usable title
+    function cleanMapsPlaceName(name) {
+        if (!name) return '';
+        // Decode URL encoding (e.g., %C5%8D -> ō, + -> space)
+        try { name = decodeURIComponent(name.replace(/\+/g, ' ')); } catch(e) {}
+        // Strip Japanese postal codes like 〒730-0029
+        name = name.replace(/〒\d{3}-\d{4}\s*/g, '').trim();
+        // Strip leading/trailing whitespace from parts
+        // If it looks like just an address (starts with digits or contains only
+        // address-like content), take first meaningful segment before a comma
+        // Otherwise return as-is (it's a real business name)
+        const parts = name.split(',').map(p => p.trim()).filter(Boolean);
+        if (parts.length === 0) return name;
+        const first = parts[0];
+        // If first part starts with a digit or postal/address pattern, it's an address
+        // Use the whole name but trimmed (it's probably a place with no clean name)
+        if (/^\d/.test(first) || /^〒/.test(first)) {
+            // No clean name available, return the first part as-is
+            return first;
+        }
+        return first;
+    }
+
+    // Suggest tags for a Maps location using the place name + address as context
+    async function suggestTagsForPlace(title, fullAddress) {
+        const context = [title, fullAddress].filter(Boolean).join(' — ');
+        if (!context) return;
+        try {
+            const resp = await fetch('/api/suggest-tags', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text: 'Location: ' + context })
+            });
+            if (!resp.ok) return;
+            const data = await resp.json();
+            if (data.tags && data.tags.length > 0) {
+                // Always keep 'location' as first tag
+                const tags = ['location', ...data.tags.filter(t => t !== 'location')];
+                bookmarkTagsInput.value = tags.join(', ');
+            }
+        } catch (e) {
+            // Non-critical, leave default
+        }
+    }
+
     // Handle Google Maps URL: resolve short link, extract place name
     async function handleMapsUrl(url) {
         // Show preview immediately with placeholder
@@ -57,6 +102,9 @@
         bookmarkSummaryTextarea.value = '';
         bookmarkSummaryTextarea.placeholder = 'Add notes about this location...';
         bookmarkTagsInput.value = 'location';
+        // Relabel summary field for locations
+        const summaryLabel = bookmarkSummaryTextarea.closest('.form-group')?.querySelector('.label');
+        if (summaryLabel) summaryLabel.childNodes[0].textContent = 'Description ';
 
         // Try local extraction first (works for full maps URLs)
         const localName = extractMapsPlaceName(url);
@@ -71,20 +119,19 @@
             if (!resp.ok) throw new Error('Failed to resolve');
             const data = await resp.json();
 
-            // Extract place name from the resolved embed URL
-            // embedUrl format: https://www.google.com/maps?q=PLACE_NAME&output=embed
-            let resolvedName = null;
-            const embedUrl = data.embedUrl || '';
-            const qMatch = embedUrl.match(/[?&]q=([^&]+)/);
-            if (qMatch) {
-                resolvedName = decodeURIComponent(qMatch[1].replace(/\+/g, ' '));
-                // Trim to just the place name (before the first comma for address)
-                const namePart = resolvedName.split(',')[0].trim();
-                resolvedName = namePart || resolvedName;
-            } else {
-                resolvedName = extractMapsPlaceName(embedUrl);
-            }
-            bookmarkTitleInput.value = resolvedName || 'Location';
+            // Use server-decoded placeName directly
+            const rawName = data.placeName || '';
+            const cleanTitle = cleanMapsPlaceName(rawName) || 'Location';
+            bookmarkTitleInput.value = cleanTitle;
+
+            // Auto-suggest tags from place name + address context
+            suggestTagsForPlace(cleanTitle, rawName);
+
+            // Show summary edit mode so user can type a description
+            bookmarkSummaryTextarea.style.display = 'block';
+            bookmarkSummaryPreview.style.display = 'none';
+            if (editSummaryBtn) editSummaryBtn.textContent = 'Preview';
+            bookmarkSummaryTextarea.focus();
         } catch (e) {
             bookmarkTitleInput.value = 'Location';
         }

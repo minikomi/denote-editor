@@ -2482,16 +2482,22 @@ func (s *Server) HandleMapsEmbed(w http.ResponseWriter, r *http.Request) {
 		if end == -1 {
 			end = len(finalURL) - start
 		}
-		placeName := finalURL[start : start+end]
+		rawPlaceName := finalURL[start : start+end]
 		// Use the maps embed URL format
-		embedURL = "https://www.google.com/maps?q=" + placeName + "&output=embed"
-	} else {
-		// Fallback: try to use coordinates or generic embed
-		embedURL = "https://www.google.com/maps?q=" + url.QueryEscape(finalURL) + "&output=embed"
+		embedURL = "https://www.google.com/maps?q=" + rawPlaceName + "&output=embed"
+		// Decode for human-readable place name in response
+		if decoded, decErr := url.PathUnescape(rawPlaceName); decErr == nil {
+			rawPlaceName = decoded
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]string{"embedUrl": embedURL, "placeName": rawPlaceName})
+		return
 	}
+	// Fallback: try to use coordinates or generic embed
+	embedURL = "https://www.google.com/maps?q=" + url.QueryEscape(finalURL) + "&output=embed"
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"embedUrl": embedURL})
+	json.NewEncoder(w).Encode(map[string]string{"embedUrl": embedURL, "placeName": ""})
 }
 
 // HandleKagiSummarize calls Kagi Universal Summarizer API
