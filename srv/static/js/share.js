@@ -107,10 +107,11 @@
         if (summaryLabel) summaryLabel.childNodes[0].textContent = 'Description ';
 
         // Try local extraction first (works for full maps URLs)
+        // But still fall through to server to get description + tags
         const localName = extractMapsPlaceName(url);
         if (localName) {
             bookmarkTitleInput.value = localName;
-            return;
+            // Still fetch enrichment for description/tags
         }
 
         // For short URLs (maps.app.goo.gl), resolve via server
@@ -119,19 +120,29 @@
             if (!resp.ok) throw new Error('Failed to resolve');
             const data = await resp.json();
 
-            // Use server-decoded placeName directly
-            const rawName = data.placeName || '';
-            const cleanTitle = cleanMapsPlaceName(rawName) || 'Location';
-            bookmarkTitleInput.value = cleanTitle;
+            // Use LLM-enriched data from server
+            bookmarkTitleInput.value = data.placeName || 'Location';
 
-            // Auto-suggest tags from place name + address context
-            suggestTagsForPlace(cleanTitle, rawName);
+            if (data.description) {
+                bookmarkSummaryTextarea.value = data.description;
+                renderSummaryPreview(data.description);
+                bookmarkSummaryPreview.style.display = 'block';
+                bookmarkSummaryTextarea.style.display = 'none';
+                if (editSummaryBtn) editSummaryBtn.textContent = 'Edit';
+            } else {
+                bookmarkSummaryTextarea.style.display = 'block';
+                bookmarkSummaryPreview.style.display = 'none';
+                if (editSummaryBtn) editSummaryBtn.textContent = 'Preview';
+                bookmarkSummaryTextarea.focus();
+            }
 
-            // Show summary edit mode so user can type a description
-            bookmarkSummaryTextarea.style.display = 'block';
-            bookmarkSummaryPreview.style.display = 'none';
-            if (editSummaryBtn) editSummaryBtn.textContent = 'Preview';
-            bookmarkSummaryTextarea.focus();
+            if (data.tags && data.tags.length > 0) {
+                const tags = ['location', ...data.tags.filter(t => t !== 'location')];
+                bookmarkTagsInput.value = tags.join(', ');
+            }
+
+            // Focus title for quick editing
+            bookmarkTitleInput.focus();
         } catch (e) {
             bookmarkTitleInput.value = 'Location';
         }

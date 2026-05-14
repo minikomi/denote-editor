@@ -424,3 +424,57 @@ func ProcessTodoText(text string) (string, error) {
 
 	return callOpenRouter(apiKey, req)
 }
+
+// EnrichMapsPlace uses an LLM to generate a clean title, short description, and tags
+// for a Google Maps place given its name and full address string.
+func EnrichMapsPlace(placeName, fullAddress string) (title, description string, tags []string, err error) {
+	apiKey := loadOpenRouterAPIKey()
+	if apiKey == "" {
+		return "", "", nil, fmt.Errorf("OPENROUTER_API_KEY not set")
+	}
+
+	prompt := `You are given a Google Maps place name and address. Return JSON with:
+- "title": clean, short place name (the business/location name only, no address)
+- "description": 1-2 sentence description of what this place likely is (type of cuisine, atmosphere, etc.) based on the name
+- "tags": 2-4 lowercase hyphenated tags (always include the city name and place type)
+
+JSON only, no markdown.
+
+Place name: ` + placeName + `
+Full address: ` + fullAddress
+
+	messages := []OpenRouterMessage{
+		{Role: "user", Content: prompt},
+	}
+
+	req := OpenRouterRequest{
+		Model:     "google/gemini-3-flash-preview",
+		Messages:  messages,
+		Reasoning: &ReasoningConfig{Effort: "none"},
+		MaxTokens: 150,
+	}
+
+	resp, err := callOpenRouter(apiKey, req)
+	if err != nil {
+		return "", "", nil, err
+	}
+
+	var result struct {
+		Title       string   `json:"title"`
+		Description string   `json:"description"`
+		Tags        []string `json:"tags"`
+	}
+
+	jsonStr := resp
+	if idx := strings.Index(resp, "{"); idx >= 0 {
+		if endIdx := strings.LastIndex(resp, "}"); endIdx > idx {
+			jsonStr = resp[idx : endIdx+1]
+		}
+	}
+
+	if err := json.Unmarshal([]byte(jsonStr), &result); err != nil {
+		return "", "", nil, fmt.Errorf("failed to parse response: %w", err)
+	}
+
+	return result.Title, result.Description, result.Tags, nil
+}

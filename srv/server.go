@@ -2471,7 +2471,7 @@ func (s *Server) HandleMapsEmbed(w http.ResponseWriter, r *http.Request) {
 
 	// Extract place name from URL for the embed query
 	// URL format: https://www.google.com/maps/place/PLACE_NAME/data=...
-	var embedURL string
+	var embedURL, fullAddress string
 	if strings.Contains(finalURL, "/maps/place/") {
 		// Extract place name between /place/ and next /
 		start := strings.Index(finalURL, "/maps/place/") + len("/maps/place/")
@@ -2483,21 +2483,37 @@ func (s *Server) HandleMapsEmbed(w http.ResponseWriter, r *http.Request) {
 			end = len(finalURL) - start
 		}
 		rawPlaceName := finalURL[start : start+end]
-		// Use the maps embed URL format
 		embedURL = "https://www.google.com/maps?q=" + rawPlaceName + "&output=embed"
-		// Decode for human-readable place name in response
 		if decoded, decErr := url.PathUnescape(rawPlaceName); decErr == nil {
 			rawPlaceName = decoded
 		}
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]string{"embedUrl": embedURL, "placeName": rawPlaceName})
-		return
+		fullAddress = rawPlaceName
+	} else {
+		embedURL = "https://www.google.com/maps?q=" + url.QueryEscape(finalURL) + "&output=embed"
 	}
-	// Fallback: try to use coordinates or generic embed
-	embedURL = "https://www.google.com/maps?q=" + url.QueryEscape(finalURL) + "&output=embed"
+
+	type mapsResult struct {
+		EmbedURL    string   `json:"embedUrl"`
+		PlaceName   string   `json:"placeName"`
+		Description string   `json:"description"`
+		Tags        []string `json:"tags"`
+	}
+
+	result := mapsResult{
+		EmbedURL:  embedURL,
+		PlaceName: fullAddress,
+	}
+
+	if fullAddress != "" {
+		if title, desc, tags, err := EnrichMapsPlace(fullAddress, fullAddress); err == nil {
+			result.PlaceName = title
+			result.Description = desc
+			result.Tags = tags
+		}
+	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"embedUrl": embedURL, "placeName": ""})
+	json.NewEncoder(w).Encode(result)
 }
 
 // HandleKagiSummarize calls Kagi Universal Summarizer API
