@@ -20329,6 +20329,7 @@ function createMobileGestureHandler({
   runCommand,
   onLongPressTodo,
   onLongPressImage,
+  onLongPressAudio,
   onLongPressProperties,
   onTapTable
 }) {
@@ -20444,8 +20445,9 @@ function createMobileGestureHandler({
     const isHeadingLine = swipeTarget.info.structure?.kind === "heading";
     const isTodoHeading = /^\*+\s+(TODO|DOING|WAITING|NEXT|STARTED)\s/.test(lineText);
     const isImageLine = /\[\[file:(images\/[^\]]+\.(?:jpg|jpeg|png|gif|webp))\]/i.test(lineText);
-    const isPropertiesHeading = isHeadingLine && !isTodoHeading && !isImageLine;
-    if (!isTodoHeading && !isImageLine && !isPropertiesHeading) return;
+    const isAudioLine = /\[\[file:(audio\/[^\]]+\.(?:webm|m4a|mp3|wav|ogg))\]/i.test(lineText);
+    const isPropertiesHeading = isHeadingLine && !isTodoHeading && !isImageLine && !isAudioLine;
+    if (!isTodoHeading && !isImageLine && !isAudioLine && !isPropertiesHeading) return;
     armContextMenuSuppression(LONG_PRESS_WINDOW + 1e3);
     armSelectionSuppression(LONG_PRESS_WINDOW + 1e3);
     const targetLine = swipeTarget.line;
@@ -20462,6 +20464,8 @@ function createMobileGestureHandler({
         onLongPressTodo(swipeTarget.info);
       } else if (isImageLine && typeof onLongPressImage === "function") {
         onLongPressImage(swipeTarget.info);
+      } else if (isAudioLine && typeof onLongPressAudio === "function") {
+        onLongPressAudio(swipeTarget.info);
       } else if (isPropertiesHeading && typeof onLongPressProperties === "function") {
         onLongPressProperties(swipeTarget.info);
       }
@@ -20613,6 +20617,13 @@ var captionModalClose = document.getElementById("caption-modal-close");
 var captionModalCancel = document.getElementById("caption-modal-cancel");
 var captionModalSave = document.getElementById("caption-modal-save");
 var captionModalRemove = document.getElementById("caption-modal-remove");
+var audioTranscribeModal = document.getElementById("audio-transcribe-modal");
+var audioTranscribeFilename = document.getElementById("audio-transcribe-filename");
+var audioTranscribeStatus = document.getElementById("audio-transcribe-status");
+var audioTranscribeConfirm = document.getElementById("audio-transcribe-confirm");
+var audioTranscribeCancel = document.getElementById("audio-transcribe-cancel");
+var audioTranscribeClose = document.getElementById("audio-transcribe-close");
+var audioTranscribeLineNumber = -1;
 var isTableToolbarActive = false;
 var voiceModal = null;
 var mediaRecorder = null;
@@ -20800,6 +20811,7 @@ createMobileGestureHandler({
   runCommand: (name2) => registry.run(name2, { view: editor.view }),
   onLongPressTodo: (lineInfo) => showDeadlineMenu(lineInfo?.line?.number ?? -1),
   onLongPressImage: (lineInfo) => showCaptionModal(lineInfo?.line?.number ?? -1),
+  onLongPressAudio: (lineInfo) => showAudioTranscribeModal(lineInfo?.line?.number ?? -1),
   onLongPressProperties: () => openPropertiesModal(),
   onTapTable: (lineInfo) => tableEditor?.open({ lineNumber: lineInfo?.line?.number })
 });
@@ -22259,5 +22271,62 @@ captionModalSave?.addEventListener("click", () => {
 captionModalRemove?.addEventListener("click", () => {
   applyCaptionChange("remove");
   closeCaptionModal();
+});
+function showAudioTranscribeModal(lineNumber) {
+  if (lineNumber < 1 || !audioTranscribeModal) return;
+  const view = editorRef?.view;
+  if (!view) return;
+  const doc2 = view.state.doc;
+  if (lineNumber > doc2.lines) return;
+  const line = doc2.line(lineNumber);
+  const audioMatch = line.text.match(/\[\[file:(audio\/[^\]]+\.(?:webm|m4a|mp3|wav|ogg))\]/i);
+  if (!audioMatch) return;
+  audioTranscribeLineNumber = lineNumber;
+  audioTranscribeModal.dataset.audioPath = audioMatch[1];
+  if (audioTranscribeFilename) audioTranscribeFilename.textContent = audioMatch[1].split("/").pop();
+  if (audioTranscribeStatus) audioTranscribeStatus.textContent = "";
+  if (audioTranscribeConfirm) audioTranscribeConfirm.disabled = false;
+  if (audioTranscribeCancel) audioTranscribeCancel.disabled = false;
+  audioTranscribeModal.classList.add("open");
+}
+function closeAudioTranscribeModal() {
+  audioTranscribeModal?.classList.remove("open");
+}
+audioTranscribeClose?.addEventListener("click", closeAudioTranscribeModal);
+audioTranscribeCancel?.addEventListener("click", closeAudioTranscribeModal);
+audioTranscribeModal?.addEventListener("click", (event) => {
+  if (event.target === audioTranscribeModal) closeAudioTranscribeModal();
+});
+audioTranscribeConfirm?.addEventListener("click", async () => {
+  const audioPath = audioTranscribeModal?.dataset.audioPath;
+  if (!audioPath) return;
+  if (audioTranscribeStatus) audioTranscribeStatus.textContent = "Transcribing\u2026";
+  if (audioTranscribeConfirm) audioTranscribeConfirm.disabled = true;
+  if (audioTranscribeCancel) audioTranscribeCancel.disabled = true;
+  try {
+    const audioResp = await fetch("/" + audioPath);
+    if (!audioResp.ok) throw new Error("Failed to fetch audio file");
+    const audioBlob2 = await audioResp.blob();
+    const formData = new FormData();
+    formData.append("audio", audioBlob2, audioPath.split("/").pop());
+    const transcribeResp = await fetch("/api/transcribe", { method: "POST", body: formData });
+    if (!transcribeResp.ok) throw new Error("Transcription failed");
+    const { transcript } = await transcribeResp.json();
+    const view = editorRef?.view;
+    if (view && audioTranscribeLineNumber >= 1) {
+      const doc2 = view.state.doc;
+      if (audioTranscribeLineNumber <= doc2.lines) {
+        const line = doc2.line(audioTranscribeLineNumber);
+        const insertPos = line.to;
+        const insertText = "\n\n" + transcript;
+        view.dispatch({ changes: { from: insertPos, to: insertPos, insert: insertText } });
+      }
+    }
+    closeAudioTranscribeModal();
+  } catch (err) {
+    if (audioTranscribeStatus) audioTranscribeStatus.textContent = "\u274C " + err.message;
+    if (audioTranscribeConfirm) audioTranscribeConfirm.disabled = false;
+    if (audioTranscribeCancel) audioTranscribeCancel.disabled = false;
+  }
 });
 //# sourceMappingURL=codemirror-edit.bundle.js.map

@@ -142,6 +142,25 @@
     </div>
 </div>
 
+<!-- Audio Transcribe Modal -->
+<div id="audio-transcribe-modal" class="modal-overlay">
+    <div class="modal-content">
+        <div class="modal-header">
+            <span class="modal-title">Re-transcribe Audio</span>
+            <button type="button" class="modal-close" id="audio-transcribe-close">✕</button>
+        </div>
+        <div class="modal-body">
+            <p class="audio-transcribe-file">🎙 <span id="audio-transcribe-filename"></span></p>
+            <p class="audio-transcribe-desc">This will transcribe the audio and insert the transcript below it in the note.</p>
+            <p id="audio-transcribe-status" class="audio-transcribe-status"></p>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="modal-btn modal-btn-secondary" id="audio-transcribe-cancel">Cancel</button>
+            <button type="button" class="modal-btn modal-btn-primary" id="audio-transcribe-confirm">Transcribe</button>
+        </div>
+    </div>
+</div>
+
 <!-- Date Modal -->
 <div id="date-modal" class="modal-overlay">
     <div class="modal-content">

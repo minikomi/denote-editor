@@ -60,6 +60,13 @@ const captionModalClose = document.getElementById("caption-modal-close");
 const captionModalCancel = document.getElementById("caption-modal-cancel");
 const captionModalSave = document.getElementById("caption-modal-save");
 const captionModalRemove = document.getElementById("caption-modal-remove");
+const audioTranscribeModal = document.getElementById("audio-transcribe-modal");
+const audioTranscribeFilename = document.getElementById("audio-transcribe-filename");
+const audioTranscribeStatus = document.getElementById("audio-transcribe-status");
+const audioTranscribeConfirm = document.getElementById("audio-transcribe-confirm");
+const audioTranscribeCancel = document.getElementById("audio-transcribe-cancel");
+const audioTranscribeClose = document.getElementById("audio-transcribe-close");
+let audioTranscribeLineNumber = -1;
 let isTableToolbarActive = false;
 let voiceModal = null;
 let mediaRecorder = null;
@@ -267,6 +274,7 @@ createMobileGestureHandler({
     runCommand: (name) => registry.run(name, {view: editor.view}),
     onLongPressTodo: (lineInfo) => showDeadlineMenu(lineInfo?.line?.number ?? -1),
     onLongPressImage: (lineInfo) => showCaptionModal(lineInfo?.line?.number ?? -1),
+    onLongPressAudio: (lineInfo) => showAudioTranscribeModal(lineInfo?.line?.number ?? -1),
     onLongPressProperties: () => openPropertiesModal(),
     onTapTable: (lineInfo) => tableEditor?.open({lineNumber: lineInfo?.line?.number}),
 });
@@ -1831,4 +1839,68 @@ captionModalSave?.addEventListener("click", () => {
 captionModalRemove?.addEventListener("click", () => {
     applyCaptionChange("remove");
     closeCaptionModal();
+});
+
+// ==================== AUDIO TRANSCRIBE MODAL ====================
+
+function showAudioTranscribeModal(lineNumber) {
+    if (lineNumber < 1 || !audioTranscribeModal) return;
+    const view = editorRef?.view;
+    if (!view) return;
+    const doc = view.state.doc;
+    if (lineNumber > doc.lines) return;
+    const line = doc.line(lineNumber);
+    const audioMatch = line.text.match(/\[\[file:(audio\/[^\]]+\.(?:webm|m4a|mp3|wav|ogg))\]/i);
+    if (!audioMatch) return;
+    audioTranscribeLineNumber = lineNumber;
+    audioTranscribeModal.dataset.audioPath = audioMatch[1];
+    if (audioTranscribeFilename) audioTranscribeFilename.textContent = audioMatch[1].split("/").pop();
+    if (audioTranscribeStatus) audioTranscribeStatus.textContent = "";
+    if (audioTranscribeConfirm) audioTranscribeConfirm.disabled = false;
+    if (audioTranscribeCancel) audioTranscribeCancel.disabled = false;
+    audioTranscribeModal.classList.add("open");
+}
+
+function closeAudioTranscribeModal() {
+    audioTranscribeModal?.classList.remove("open");
+}
+
+audioTranscribeClose?.addEventListener("click", closeAudioTranscribeModal);
+audioTranscribeCancel?.addEventListener("click", closeAudioTranscribeModal);
+audioTranscribeModal?.addEventListener("click", (event) => {
+    if (event.target === audioTranscribeModal) closeAudioTranscribeModal();
+});
+
+audioTranscribeConfirm?.addEventListener("click", async () => {
+    const audioPath = audioTranscribeModal?.dataset.audioPath;
+    if (!audioPath) return;
+    if (audioTranscribeStatus) audioTranscribeStatus.textContent = "Transcribing\u2026";
+    if (audioTranscribeConfirm) audioTranscribeConfirm.disabled = true;
+    if (audioTranscribeCancel) audioTranscribeCancel.disabled = true;
+    try {
+        const audioResp = await fetch("/" + audioPath);
+        if (!audioResp.ok) throw new Error("Failed to fetch audio file");
+        const audioBlob = await audioResp.blob();
+        const formData = new FormData();
+        formData.append("audio", audioBlob, audioPath.split("/").pop());
+        const transcribeResp = await fetch("/api/transcribe", {method: "POST", body: formData});
+        if (!transcribeResp.ok) throw new Error("Transcription failed");
+        const {transcript} = await transcribeResp.json();
+        // Insert transcript after the audio line
+        const view = editorRef?.view;
+        if (view && audioTranscribeLineNumber >= 1) {
+            const doc = view.state.doc;
+            if (audioTranscribeLineNumber <= doc.lines) {
+                const line = doc.line(audioTranscribeLineNumber);
+                const insertPos = line.to;
+                const insertText = "\n\n" + transcript;
+                view.dispatch({changes: {from: insertPos, to: insertPos, insert: insertText}});
+            }
+        }
+        closeAudioTranscribeModal();
+    } catch (err) {
+        if (audioTranscribeStatus) audioTranscribeStatus.textContent = "\u274c " + err.message;
+        if (audioTranscribeConfirm) audioTranscribeConfirm.disabled = false;
+        if (audioTranscribeCancel) audioTranscribeCancel.disabled = false;
+    }
 });

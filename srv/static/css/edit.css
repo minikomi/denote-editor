@@ -2170,3 +2170,77 @@ html, body {
         background: #2c2c2e;
     }
 }
+
+/* ==================== AUDIO LINE PREVIEW ==================== */
+
+.editor-overlay .audio-preview-container {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 2px;
+    padding: 5px 8px;
+    background: var(--surface, #f5f5f7);
+    border-radius: 8px;
+    border: 1px solid var(--border, #e0e0e0);
+    font-size: 0.78rem;
+    color: var(--text-secondary, #666);
+    pointer-events: none;
+    user-select: none;
+}
+
+.editor-overlay .audio-preview-icon {
+    font-size: 1rem;
+    flex-shrink: 0;
+}
+
+.editor-overlay .audio-preview-name {
+    font-family: monospace;
+    color: var(--text-primary, #333);
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.editor-overlay .audio-preview-hint {
+    font-size: 0.7rem;
+    color: var(--text-muted, #999);
+    flex-shrink: 0;
+}
+
+/* Audio transcribe modal */
+.audio-transcribe-file {
+    font-size: 0.9rem;
+    margin: 0 0 8px;
+    word-break: break-all;
+}
+
+.audio-transcribe-desc {
+    font-size: 0.85rem;
+    color: var(--text-secondary, #666);
+    margin: 0 0 8px;
+}
+
+.audio-transcribe-status {
+    font-size: 0.85rem;
+    min-height: 1.2em;
+    margin: 0;
+    color: var(--text-secondary, #666);
+}
+
+@media (prefers-color-scheme: dark) {
+    .editor-overlay .audio-preview-container {
+        background: #2c2c2e;
+        border-color: #48484a;
+    }
+    .editor-overlay .audio-preview-name {
+        color: #f5f5f7;
+    }
+    .editor-overlay .audio-preview-hint {
+        color: #8e8e93;
+    }
+    .audio-transcribe-desc,
+    .audio-transcribe-status {
+        color: #8e8e93;
+    }
+}

@@ -501,9 +501,13 @@
             
             // Image line detection - handles [[file:path]]
             const imageMatch = line.match(/\[\[file:(images\/[^\]]+\.(?:jpg|jpeg|png|gif|webp))\]/i);
+            const audioMatch = line.match(/\[\[file:(audio\/[^\]]+\.(?:webm|m4a|mp3|wav|ogg))\]/i);
             if (imageMatch) {
                 classes.push('image-line', 'has-image');
                 content = renderImageLine(line, imageMatch[1]);
+            } else if (audioMatch) {
+                classes.push('audio-line');
+                content = renderAudioLine(line, audioMatch[1]);
             } else {
                 // Apply inline formatting
                 content = renderInlineFormatting(content);
@@ -599,6 +603,16 @@
         html = renderInlineFormatting(html);
         html += `<div class="image-preview-container" data-image-path="/${imagePath}">
             <img class="image-preview" src="/${imagePath}" alt="Preview" tabindex="0">
+        </div>`;
+        return html;
+    }
+
+    function renderAudioLine(line, audioPath) {
+        let html = escapeHtml(line);
+        html = renderInlineFormatting(html);
+        const filename = audioPath.split('/').pop();
+        html += `<div class="audio-preview-container" data-audio-path="/${audioPath}">
+            <span class="audio-preview-icon">🎙</span><span class="audio-preview-name">${escapeHtml(filename)}</span><span class="audio-preview-hint">Hold to re-transcribe</span>
         </div>`;
         return html;
     }
@@ -2716,6 +2730,71 @@
     });
 
     
+    // ==================== AUDIO TRANSCRIBE MODAL ====================
+
+    const audioTranscribeModal = document.getElementById('audio-transcribe-modal');
+    let audioTranscribeLineIndex = -1;
+
+    async function showAudioTranscribeModal(lineIndex) {
+        const lines = textarea.value.split('\n');
+        const lineText = lines[lineIndex] || '';
+        const audioMatch = lineText.match(/\[\[file:(audio\/[^\]]+\.(?:webm|m4a|mp3|wav|ogg))\]/i);
+        if (!audioMatch) return;
+        audioTranscribeLineIndex = lineIndex;
+        const audioPath = audioMatch[1];
+        document.getElementById('audio-transcribe-filename').textContent = audioPath.split('/').pop();
+        document.getElementById('audio-transcribe-status').textContent = '';
+        document.getElementById('audio-transcribe-confirm').disabled = false;
+        document.getElementById('audio-transcribe-cancel').disabled = false;
+        audioTranscribeModal.dataset.audioPath = audioPath;
+        audioTranscribeModal.classList.add('open');
+    }
+
+    document.getElementById('audio-transcribe-close').addEventListener('click', () => audioTranscribeModal.classList.remove('open'));
+    document.getElementById('audio-transcribe-cancel').addEventListener('click', () => audioTranscribeModal.classList.remove('open'));
+
+    document.getElementById('audio-transcribe-confirm').addEventListener('click', async () => {
+        const audioPath = audioTranscribeModal.dataset.audioPath;
+        if (!audioPath) return;
+
+        const status = document.getElementById('audio-transcribe-status');
+        const confirmBtn = document.getElementById('audio-transcribe-confirm');
+        const cancelBtn = document.getElementById('audio-transcribe-cancel');
+        status.textContent = 'Transcribing\u2026';
+        confirmBtn.disabled = true;
+        cancelBtn.disabled = true;
+
+        try {
+            // Fetch the audio file
+            const audioResp = await fetch('/' + audioPath);
+            if (!audioResp.ok) throw new Error('Failed to fetch audio file');
+            const audioBlob = await audioResp.blob();
+
+            // Send to transcribe API
+            const formData = new FormData();
+            formData.append('audio', audioBlob, audioPath.split('/').pop());
+            const transcribeResp = await fetch('/api/transcribe', { method: 'POST', body: formData });
+            if (!transcribeResp.ok) throw new Error('Transcription failed');
+            const { transcript } = await transcribeResp.json();
+
+            // Insert transcript after the audio line
+            const lines = textarea.value.split('\n');
+            const insertAt = audioTranscribeLineIndex + 1;
+            // Remove any existing blank line + transcript immediately after (if re-transcribing)
+            // Just insert after the audio line, with a blank line separator
+            lines.splice(insertAt, 0, '', transcript);
+            textarea.value = lines.join('\n');
+            updateOverlay();
+            scheduleSave();
+
+            audioTranscribeModal.classList.remove('open');
+        } catch (err) {
+            status.textContent = '\u274c ' + err.message;
+            confirmBtn.disabled = false;
+            cancelBtn.disabled = false;
+        }
+    });
+
     // ==================== PROPERTIES MODAL ====================
     
     const propsModal = document.getElementById('props-modal');
@@ -3987,7 +4066,7 @@
             
             // Find the line at this y position
             let foundLine = null;
-            overlay.querySelectorAll('.line.header, .line.list, .line.image-line').forEach(line => {
+            overlay.querySelectorAll('.line.header, .line.list, .line.image-line, .line.audio-line').forEach(line => {
                 const lineRect = line.getBoundingClientRect();
                 if (touchY >= lineRect.top && touchY <= lineRect.bottom) {
                     foundLine = line;
@@ -4009,6 +4088,7 @@
                 const lineText = lines[lineIndex] || '';
                 const isTodo = /^\*+\s+(TODO|DOING|WAITING|NEXT|STARTED)\s/.test(lineText);
                 const isImage = /\[\[file:(images\/[^\]]+\.(?:jpg|jpeg|png|gif|webp))\]/i.test(lineText);
+                const isAudio = /\[\[file:(audio\/[^\]]+\.(?:webm|m4a|mp3|wav|ogg))\]/i.test(lineText);
                 
                 if (isTodo) {
                     longPressLineIndex = lineIndex;
@@ -4024,6 +4104,14 @@
                         if (longPressLineIndex === lineIndex) {
                             e.preventDefault();
                             showCaptionModal(lineIndex);
+                        }
+                    }, 500);
+                } else if (isAudio) {
+                    longPressLineIndex = lineIndex;
+                    longPressTimer = setTimeout(() => {
+                        if (longPressLineIndex === lineIndex) {
+                            e.preventDefault();
+                            showAudioTranscribeModal(lineIndex);
                         }
                     }, 500);
                 }

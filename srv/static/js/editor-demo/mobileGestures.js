@@ -12,6 +12,7 @@ export function createMobileGestureHandler({
     runCommand,
     onLongPressTodo,
     onLongPressImage,
+    onLongPressAudio,
     onLongPressProperties,
     onTapTable,
 }) {
@@ -143,8 +144,9 @@ export function createMobileGestureHandler({
         const isHeadingLine = swipeTarget.info.structure?.kind === "heading";
         const isTodoHeading = /^\*+\s+(TODO|DOING|WAITING|NEXT|STARTED)\s/.test(lineText);
         const isImageLine = /\[\[file:(images\/[^\]]+\.(?:jpg|jpeg|png|gif|webp))\]/i.test(lineText);
-        const isPropertiesHeading = isHeadingLine && !isTodoHeading && !isImageLine;
-        if (!isTodoHeading && !isImageLine && !isPropertiesHeading) return;
+        const isAudioLine = /\[\[file:(audio\/[^\]]+\.(?:webm|m4a|mp3|wav|ogg))\]/i.test(lineText);
+        const isPropertiesHeading = isHeadingLine && !isTodoHeading && !isImageLine && !isAudioLine;
+        if (!isTodoHeading && !isImageLine && !isAudioLine && !isPropertiesHeading) return;
 
         // Suppress Android long-press text/context menus while we wait for gesture resolution.
         armContextMenuSuppression(LONG_PRESS_WINDOW + 1000);
@@ -163,6 +165,8 @@ export function createMobileGestureHandler({
                 onLongPressTodo(swipeTarget.info);
             } else if (isImageLine && typeof onLongPressImage === "function") {
                 onLongPressImage(swipeTarget.info);
+            } else if (isAudioLine && typeof onLongPressAudio === "function") {
+                onLongPressAudio(swipeTarget.info);
             } else if (isPropertiesHeading && typeof onLongPressProperties === "function") {
                 onLongPressProperties(swipeTarget.info);
             }
