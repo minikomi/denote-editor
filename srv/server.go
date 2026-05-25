@@ -2280,7 +2280,7 @@ func (s *Server) renderTemplate(w http.ResponseWriter, name string, data any) er
 	return nil
 }
 
-// serveResizedImage serves images resized to max 600px width/height for faster loading
+// serveResizedImage serves images resized to max 1200px width/height for faster loading
 // imageCacheDir is where resized images are cached
 var imageCacheDir = filepath.Join(os.TempDir(), "denote-image-cache")
 
@@ -2332,8 +2332,8 @@ func serveResizedImage(w http.ResponseWriter, r *http.Request, baseDir, prefix s
 		return
 	}
 
-	// Determine max size: 1200 for full (modal view), 600 for thumbnails
-	maxSize := 600
+	// Determine max size. Body images and full modal images use the same cap.
+	maxSize := 1200
 	sizeKey := "thumb"
 	if r.URL.Query().Get("full") == "1" {
 		maxSize = 1200

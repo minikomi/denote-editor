@@ -111,7 +111,7 @@ See all notes that link to the current note at the bottom of the page.
 ** Image Display
 
 Images are automatically resized and cached for fast mobile loading.
-- Served at max 600px width
+- Served at max 1200px width
 - Original resolution preserved for desktop viewing
 
 ** Embedded Media

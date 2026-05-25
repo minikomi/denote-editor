@@ -115,7 +115,7 @@ toolbar.addEventListener('touchstart', (e) => {
 
 ### AD-5: Image Resizing Server-Side
 
-**Decision:** Resize images to max 600px on serving, 1200px on upload.
+**Decision:** Resize images to max 1200px on serving, 1200px on upload.
 
 **Rationale:**
 - Faster page loads on mobile
@@ -124,7 +124,7 @@ toolbar.addEventListener('touchstart', (e) => {
 
 **Implementation:**
 - Upload: Resize to max 1200px, convert to JPEG (85% quality)
-- Serve: Resize to max 600px, cache in `/tmp/denote-image-cache/`
+- Serve: Resize to max 1200px, cache in `/tmp/denote-image-cache/`
 - Cache key = hash(path + modtime)
 
 ### AD-6: Local Versioning
@@ -622,7 +622,7 @@ cmd := exec.Command("rg", "-l", pattern, s.NotesDir)
 
 ### Image Display
 
-- Served resized (max 600px) for fast mobile loading
+- Served resized (max 1200px) for fast mobile loading
 - Cached in `/tmp/denote-image-cache/`
 - Original preserved in notes directory
 
