@@ -2820,12 +2820,15 @@ func (s *Server) HandlePhotoJournalAdd(w http.ResponseWriter, r *http.Request) {
 
 	journal := s.findJournalForDate(entryDate)
 	created := false
+	var journalID string
+
 	if journal == nil {
-		identifier := entryDate.Format("20060102") + "T" + now.Format("150405")
+		// New journal for this date
+		journalID = entryDate.Format("20060102") + "T" + now.Format("150405")
 		title := journalTitleForDate(entryDate)
 		tags := []string{"journal"}
-		frontmatter := org.GenerateFrontmatter(title, entryDate, tags, identifier)
-		filename := org.GenerateFilename(identifier, title, tags)
+		frontmatter := org.GenerateFrontmatter(title, entryDate, tags, journalID)
+		filename := org.GenerateFilename(journalID, title, tags)
 		filePath := filepath.Join(s.NotesDir, filename)
 		content := frontmatter + "\n\n" + entryContent + "\n"
 
@@ -2834,16 +2837,11 @@ func (s *Server) HandlePhotoJournalAdd(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		created = true
-		s.reloadNotes()
-		journal = s.findJournalForDate(entryDate)
-	}
-
-	if journal == nil {
-		http.Error(w, "Failed to load journal after create", 500)
-		return
-	}
-
-	if !created {
+		// Reload notes in background (not needed for response)
+		go s.reloadNotes()
+	} else {
+		// Append to existing journal
+		journalID = journal.Identifier
 		existing, err := os.ReadFile(journal.Path)
 		if err != nil {
 			http.Error(w, "Cannot read journal", 500)
@@ -2854,12 +2852,13 @@ func (s *Server) HandlePhotoJournalAdd(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Cannot update journal", 500)
 			return
 		}
-		s.reloadNotes()
+		// Reload notes in background
+		go s.reloadNotes()
 	}
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]any{
-		"id":      journal.Identifier,
+		"id":      journalID,
 		"created": created,
 	})
 }
