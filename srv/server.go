@@ -75,6 +75,25 @@ func New(notesDir string, opts ...Option) (*Server, error) {
 	if err := srv.reloadNotes(); err != nil {
 		return nil, err
 	}
+
+	// Clean up old temp photos (older than 24 hours) on startup
+	go func() {
+		tmpDir := filepath.Join(notesDir, "tmp-photos")
+		entries, err := os.ReadDir(tmpDir)
+		if err != nil {
+			return
+		}
+		cutoff := time.Now().Add(-24 * time.Hour)
+		for _, e := range entries {
+			if info, err := e.Info(); err == nil {
+				if info.ModTime().Before(cutoff) {
+					os.Remove(filepath.Join(tmpDir, e.Name()))
+					slog.Info("cleaned up old temp photo", "name", e.Name())
+				}
+			}
+		}
+	}()
+
 	return srv, nil
 }
 
@@ -1817,10 +1836,10 @@ func (s *Server) HandleUploadImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Create images directory
-	imagesDir := filepath.Join(s.NotesDir, "images")
-	if err := os.MkdirAll(imagesDir, 0755); err != nil {
-		http.Error(w, "Failed to create images directory", 500)
+	// Create temp photos directory (images stay here until post is finalized)
+	tmpPhotosDir := filepath.Join(s.NotesDir, "tmp-photos")
+	if err := os.MkdirAll(tmpPhotosDir, 0755); err != nil {
+		http.Error(w, "Failed to create temp directory", 500)
 		return
 	}
 
@@ -1836,7 +1855,7 @@ func (s *Server) HandleUploadImage(w http.ResponseWriter, r *http.Request) {
 		hex.EncodeToString(randomBytes),
 		ext)
 
-	dstPath := filepath.Join(imagesDir, filename)
+	dstPath := filepath.Join(tmpPhotosDir, filename)
 
 	// Fast path for JPEG: check if we can save raw bytes without decode/re-encode.
 	// The client-side compressImage() already handles EXIF orientation via canvas,
@@ -1875,7 +1894,7 @@ func (s *Server) HandleUploadImage(w http.ResponseWriter, r *http.Request) {
 				}
 				slog.Info("uploaded image (fast path)", "filename", filename, "size", fmt.Sprintf("%dx%d", cfg.Width, cfg.Height))
 				w.Header().Set("Content-Type", "application/json")
-				json.NewEncoder(w).Encode(map[string]string{"path": "images/" + filename})
+				json.NewEncoder(w).Encode(map[string]string{"path": "tmp-photos/" + filename})
 				return
 			}
 		}
@@ -1949,7 +1968,7 @@ func (s *Server) HandleUploadImage(w http.ResponseWriter, r *http.Request) {
 	slog.Info("uploaded image (slow path)", "filename", filename)
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"path": "images/" + filename})
+	json.NewEncoder(w).Encode(map[string]string{"path": "tmp-photos/" + filename})
 }
 
 // resizeImage resizes an image to the specified dimensions using fast bilinear interpolation
@@ -2727,7 +2746,23 @@ func (s *Server) HandlePhotoJournalAdd(w http.ResponseWriter, r *http.Request) {
 		chunkPhotoPaths := make([]string, 0, len(chunk.Photos))
 		for _, p := range chunk.Photos {
 			p = strings.TrimSpace(p)
-			if strings.HasPrefix(p, "images/") {
+			if strings.HasPrefix(p, "tmp-photos/") {
+				// Move from temp to permanent images directory
+				filename := strings.TrimPrefix(p, "tmp-photos/")
+				srcPath := filepath.Join(s.NotesDir, p)
+				dstPath := filepath.Join(s.NotesDir, "images", filename)
+
+				// Create images dir if needed
+				if err := os.MkdirAll(filepath.Join(s.NotesDir, "images"), 0755); err == nil {
+					if err := os.Rename(srcPath, dstPath); err == nil {
+						p = "images/" + filename
+						slog.Info("moved temp image to images", "filename", filename)
+					} else {
+						slog.Warn("failed to move temp image, keeping in tmp", "src", srcPath, "err", err)
+					}
+				}
+			}
+			if strings.HasPrefix(p, "images/") || strings.HasPrefix(p, "tmp-photos/") {
 				chunkPhotoPaths = append(chunkPhotoPaths, p)
 			}
 		}
@@ -3227,6 +3262,11 @@ func (s *Server) Serve(addr string, publishedDir string) error {
 	imagesDir := filepath.Join(s.NotesDir, "images")
 	mux.HandleFunc("/images/", func(w http.ResponseWriter, r *http.Request) {
 		serveResizedImage(w, r, imagesDir, "/images/")
+	})
+	// Serve temp photos (uploaded but not yet posted)
+	tmpPhotosDir := filepath.Join(s.NotesDir, "tmp-photos")
+	mux.HandleFunc("/tmp-photos/", func(w http.ResponseWriter, r *http.Request) {
+		serveResizedImage(w, r, tmpPhotosDir, "/tmp-photos/")
 	})
 	// Serve audio files
 	audioDir := filepath.Join(s.NotesDir, "audio")

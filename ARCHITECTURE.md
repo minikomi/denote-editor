@@ -728,7 +728,7 @@ type TodoItem struct {
 | GET | `/api/note/{id}/versions` | HandleListVersions | List note versions |
 | GET | `/api/note/{id}/version/{ts}` | HandleGetVersion | Get version content |
 | POST | `/api/note/{id}/restore/{ts}` | HandleRestoreVersion | Restore version |
-| POST | `/api/upload-image` | HandleUploadImage | Upload image |
+| POST | `/api/upload-image` | HandleUploadImage | Upload image (to tmp-photos/, moved to images/ on post) |
 | POST | `/api/upload-audio` | HandleUploadAudio | Upload audio file |
 | POST | `/api/transcribe` | HandleTranscribe | Transcribe audio (OpenRouter) |
 | POST | `/api/summarize` | HandleSummarize | Summarize text (OpenRouter) |
