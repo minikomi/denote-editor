@@ -76,19 +76,27 @@ func New(notesDir string, opts ...Option) (*Server, error) {
 		return nil, err
 	}
 
-	// Clean up old temp photos (older than 24 hours) on startup
+	// Clean up old temp files (older than 24 hours) on startup
 	go func() {
-		tmpDir := filepath.Join(notesDir, "tmp-photos")
-		entries, err := os.ReadDir(tmpDir)
-		if err != nil {
-			return
-		}
-		cutoff := time.Now().Add(-24 * time.Hour)
-		for _, e := range entries {
-			if info, err := e.Info(); err == nil {
-				if info.ModTime().Before(cutoff) {
-					os.Remove(filepath.Join(tmpDir, e.Name()))
+		// Clean up temp photos
+		tmpPhotosDir := filepath.Join(notesDir, "tmp-photos")
+		if entries, err := os.ReadDir(tmpPhotosDir); err == nil {
+			cutoff := time.Now().Add(-24 * time.Hour)
+			for _, e := range entries {
+				if info, err := e.Info(); err == nil && info.ModTime().Before(cutoff) {
+					os.Remove(filepath.Join(tmpPhotosDir, e.Name()))
 					slog.Info("cleaned up old temp photo", "name", e.Name())
+				}
+			}
+		}
+		// Clean up temp audio
+		tmpAudioDir := filepath.Join(notesDir, "tmp-audio")
+		if entries, err := os.ReadDir(tmpAudioDir); err == nil {
+			cutoff := time.Now().Add(-24 * time.Hour)
+			for _, e := range entries {
+				if info, err := e.Info(); err == nil && info.ModTime().Before(cutoff) {
+					os.Remove(filepath.Join(tmpAudioDir, e.Name()))
+					slog.Info("cleaned up old temp audio", "name", e.Name())
 				}
 			}
 		}
@@ -2768,7 +2776,22 @@ func (s *Server) HandlePhotoJournalAdd(w http.ResponseWriter, r *http.Request) {
 		}
 
 		chunkAudioPath := strings.TrimSpace(chunk.Audio)
-		if chunkAudioPath != "" && !strings.HasPrefix(chunkAudioPath, "audio/") {
+		if strings.HasPrefix(chunkAudioPath, "tmp-audio/") {
+			// Move from temp to permanent audio directory
+			audioFilename := strings.TrimPrefix(chunkAudioPath, "tmp-audio/")
+			srcPath := filepath.Join(s.NotesDir, chunkAudioPath)
+			dstPath := filepath.Join(s.NotesDir, "audio", audioFilename)
+
+			if err := os.MkdirAll(filepath.Join(s.NotesDir, "audio"), 0755); err == nil {
+				if err := os.Rename(srcPath, dstPath); err == nil {
+					chunkAudioPath = "audio/" + audioFilename
+					slog.Info("moved temp audio to audio", "filename", audioFilename)
+				} else {
+					slog.Warn("failed to move temp audio, keeping in tmp", "src", srcPath, "err", err)
+				}
+			}
+		}
+		if chunkAudioPath != "" && !strings.HasPrefix(chunkAudioPath, "audio/") && !strings.HasPrefix(chunkAudioPath, "tmp-audio/") {
 			chunkAudioPath = ""
 		}
 
@@ -2871,10 +2894,10 @@ func (s *Server) HandleUploadAudio(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Create audio directory if needed
-	audioDir := filepath.Join(s.NotesDir, "audio")
-	if err := os.MkdirAll(audioDir, 0755); err != nil {
-		http.Error(w, "Failed to create audio directory", 500)
+	// Create temp audio directory (audio stays here until post is finalized)
+	tmpAudioDir := filepath.Join(s.NotesDir, "tmp-audio")
+	if err := os.MkdirAll(tmpAudioDir, 0755); err != nil {
+		http.Error(w, "Failed to create temp audio directory", 500)
 		return
 	}
 
@@ -2883,7 +2906,7 @@ func (s *Server) HandleUploadAudio(w http.ResponseWriter, r *http.Request) {
 	randBytes := make([]byte, 4)
 	rand.Read(randBytes)
 	filename := fmt.Sprintf("%s-%x%s", timestamp, randBytes, ext)
-	filePath := filepath.Join(audioDir, filename)
+	filePath := filepath.Join(tmpAudioDir, filename)
 
 	// Save file
 	dst, err := os.Create(filePath)
@@ -2902,7 +2925,7 @@ func (s *Server) HandleUploadAudio(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]string{
-		"path": "audio/" + filename,
+		"path": "tmp-audio/" + filename,
 	})
 }
 
@@ -3271,6 +3294,9 @@ func (s *Server) Serve(addr string, publishedDir string) error {
 	// Serve audio files
 	audioDir := filepath.Join(s.NotesDir, "audio")
 	mux.Handle("/audio/", http.StripPrefix("/audio/", http.FileServer(http.Dir(audioDir))))
+	// Serve temp audio (uploaded but not yet posted)
+	tmpAudioDir := filepath.Join(s.NotesDir, "tmp-audio")
+	mux.Handle("/tmp-audio/", http.StripPrefix("/tmp-audio/", http.FileServer(http.Dir(tmpAudioDir))))
 	// .attach is typically in the parent of notes dir (org/.attach not org/notes/.attach)
 	attachDir := filepath.Join(filepath.Dir(s.NotesDir), ".attach")
 	mux.HandleFunc("/.attach/", func(w http.ResponseWriter, r *http.Request) {
