@@ -1811,6 +1811,7 @@ func (s *Server) HandleDebugLog(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) HandleUploadImage(w http.ResponseWriter, r *http.Request) {
+	start := time.Now()
 	// Limit upload size to 10MB
 	r.Body = http.MaxBytesReader(w, r.Body, 10<<20)
 
@@ -1903,6 +1904,7 @@ func (s *Server) HandleUploadImage(w http.ResponseWriter, r *http.Request) {
 				slog.Info("uploaded image (fast path)", "filename", filename, "size", fmt.Sprintf("%dx%d", cfg.Width, cfg.Height))
 				w.Header().Set("Content-Type", "application/json")
 				json.NewEncoder(w).Encode(map[string]string{"path": "tmp-photos/" + filename})
+				slog.Info("upload image timing", "total_ms", time.Since(start).Milliseconds())
 				return
 			}
 		}
@@ -2678,6 +2680,7 @@ func (s *Server) HandleProcessTodo(w http.ResponseWriter, r *http.Request) {
 
 // HandlePhotoJournalAdd creates/appends a photo journal entry for a selected date.
 func (s *Server) HandlePhotoJournalAdd(w http.ResponseWriter, r *http.Request) {
+	start := time.Now()
 	var req struct {
 		Date       string   `json:"date"`
 		Heading    string   `json:"heading"`
@@ -2818,7 +2821,9 @@ func (s *Server) HandlePhotoJournalAdd(w http.ResponseWriter, r *http.Request) {
 	}
 	entryContent := strings.Join(chunkBlocks, "\n\n")
 
+	journalStart := time.Now()
 	journal := s.findJournalForDate(entryDate)
+	slog.Info("findJournalForDate timing", "ms", time.Since(journalStart).Milliseconds())
 	created := false
 	var journalID string
 
@@ -2855,6 +2860,7 @@ func (s *Server) HandlePhotoJournalAdd(w http.ResponseWriter, r *http.Request) {
 		// Reload notes in background
 		go s.reloadNotes()
 	}
+	slog.Info("photojournal add timing", "total_ms", time.Since(start).Milliseconds())
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]any{
