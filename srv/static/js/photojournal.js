@@ -202,7 +202,8 @@ async function startChunkRecording(chunk, ui) {
             await processChunkAudio(chunk, ui);
         };
 
-        chunk.mediaRecorder.start();
+        // Start with 100ms timeslice to ensure data is collected regularly
+        chunk.mediaRecorder.start(100);
         ui.recordBtn.classList.add("recording");
         ui.recordText.textContent = "Tap to stop";
         ui.recordingStatus.textContent = "Recording...";
@@ -223,6 +224,8 @@ async function startChunkRecording(chunk, ui) {
 
 function stopChunkRecording(chunk, recordBtn, recordText) {
     if (!chunk.mediaRecorder || chunk.mediaRecorder.state !== "recording") return;
+    // Request final data to ensure nothing is missed
+    chunk.mediaRecorder.requestData();
     chunk.mediaRecorder.stop();
     if (chunk.timerInterval) {
         clearInterval(chunk.timerInterval);
