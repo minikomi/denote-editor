@@ -307,6 +307,7 @@ function fallbackHeading(text) {
 }
 
 async function saveAllChunks() {
+    const startTime = performance.now();
     if (state.saving) return;
     if (!dateInput.value) {
         alert("Choose a date.");
@@ -324,24 +325,41 @@ async function saveAllChunks() {
     addBtn.textContent = "Adding...";
 
     try {
-        const payloadChunks = [];
-
+        // Upload all photos in parallel
+        addBtn.textContent = "Uploading photos...";
+        
+        const uploadPhotoPromises = [];
         for (const chunk of validChunks) {
-            const photoPaths = [];
             for (const photo of chunk.photos) {
-                const compressed = await compressImage(photo.file);
-                const path = await uploadPhoto(compressed);
-                photoPaths.push(path);
+                uploadPhotoPromises.push((async () => {
+                    const compressed = await compressImage(photo.file);
+                    const path = await uploadPhoto(compressed);
+                    return { chunkId: chunk.id, path };
+                })());
             }
-
-            payloadChunks.push({
-                heading: chunk.heading || fallbackHeading(chunk.transcript),
-                transcript: chunk.transcript,
-                photos: photoPaths,
-                audio: chunk.audioPath,
-                time: chunk.time || "",
-            });
         }
+        
+        const uploadedPhotos = await Promise.all(uploadPhotoPromises);
+        
+        // Group photos by chunk
+        const photosByChunk = new Map();
+        for (const result of uploadedPhotos) {
+            if (!photosByChunk.has(result.chunkId)) {
+                photosByChunk.set(result.chunkId, []);
+            }
+            photosByChunk.get(result.chunkId).push(result.path);
+        }
+
+        // Build payload and save
+        addBtn.textContent = "Saving entry...";
+        
+        const payloadChunks = validChunks.map(chunk => ({
+            heading: chunk.heading || fallbackHeading(chunk.transcript),
+            transcript: chunk.transcript,
+            photos: photosByChunk.get(chunk.id) || [],
+            audio: chunk.audioPath,
+            time: chunk.time || "",
+        }));
 
         const saveResp = await fetch("/api/photo-journal-add", {
             method: "POST",
@@ -357,6 +375,10 @@ async function saveAllChunks() {
         }
 
         const data = await saveResp.json();
+        
+        const elapsed = (performance.now() - startTime).toFixed(0);
+        addBtn.textContent = `Saved in ${elapsed}ms`;
+        
         window.location.href = `/note/${data.id}/edit?focus=end`;
     } catch (err) {
         alert("Failed to add entry: " + err.message);

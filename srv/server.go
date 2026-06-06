@@ -50,6 +50,7 @@ type Server struct {
 	PublishTag    string     // Tag marking notes as published (default: "publish")
 	PrepublishTag string     // Tag marking notes as draft published (default: "prepublish")
 	notes         []*org.Note
+	journalIndex  map[string]*org.Note // date prefix -> journal note
 
 	// Build note jobs (polling-based)
 }
@@ -200,7 +201,20 @@ func (s *Server) reloadNotes() error {
 		return err
 	}
 	s.notes = notes
-	slog.Info("loaded notes", "count", len(notes))
+	
+	// Build journal index for fast lookups
+	s.journalIndex = make(map[string]*org.Note)
+	for _, n := range notes {
+		for _, t := range n.Tags {
+			if t == "journal" {
+				// Index by date prefix (e.g., "20240605")
+				datePrefix := n.Identifier[:8]
+				s.journalIndex[datePrefix] = n
+				break
+			}
+		}
+	}
+	slog.Info("loaded notes", "count", len(notes), "journals", len(s.journalIndex))
 	return nil
 }
 
@@ -973,6 +987,12 @@ func (s *Server) doJournalEntry(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) findJournalForDate(date time.Time) *org.Note {
+	// Fast path: use index
+	if s.journalIndex != nil {
+		datePrefix := date.Format("20060102")
+		return s.journalIndex[datePrefix]
+	}
+	// Fallback: scan notes (shouldn't happen in practice)
 	datePrefix := date.Format("20060102")
 	for _, n := range s.notes {
 		if !strings.HasPrefix(n.Identifier, datePrefix) {
@@ -2842,8 +2862,7 @@ func (s *Server) HandlePhotoJournalAdd(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		created = true
-		// Reload notes in background (not needed for response)
-		go s.reloadNotes()
+		// Skip reloadNotes - edit page will reload when opened
 	} else {
 		// Append to existing journal
 		journalID = journal.Identifier
@@ -2857,8 +2876,6 @@ func (s *Server) HandlePhotoJournalAdd(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Cannot update journal", 500)
 			return
 		}
-		// Reload notes in background
-		go s.reloadNotes()
 	}
 	slog.Info("photojournal add timing", "total_ms", time.Since(start).Milliseconds())
 
