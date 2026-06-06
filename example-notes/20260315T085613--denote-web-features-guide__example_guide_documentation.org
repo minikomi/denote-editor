@@ -11,6 +11,24 @@ Welcome to Denote Web! This note demonstrates all the features available in the 
 
 Denote Web is a mobile-friendly web interface for viewing and editing Denote-formatted org-mode notes. It's designed for quick note-taking on the go while maintaining full compatibility with Emacs and desktop Denote workflows.
 
+** Quick Access Routes
+
+| Route | Description |
+|-------|-------------|
+| / | Note list (index) |
+| /new | Create new note |
+| /quick-capture | Quick capture page |
+| /quick-todo | Quick TODO entry |
+| /capture | Full capture page |
+| /todos | All TODOs view |
+| /agenda | Agenda view |
+| /journal | Journal view |
+| /voice | Voice recording |
+| /research | Chat with your notes |
+| /publish | Publishing dashboard |
+| /note/{id} | View note |
+| /note/{id}/edit | Edit note |
+
 * Core Features
 
 ** Org-Mode Syntax Support
@@ -21,21 +39,22 @@ The parser supports a wide range of org-mode syntax:
 - *Bold*, /italic/, _underline_, +strikethrough+, ~code~, and =verbatim=
 - Unordered and ordered lists
 - Checkboxes for task tracking
-- Tables with automatic alignment
+- Tables
 - Properties drawers
-- Code blocks with syntax highlighting
+- Code blocks
 - Links to other notes and external URLs
 
 ** TODO Tracking
 
 Supported TODO states:
-- *TODO* [#A] High priority task
-- *DOING* [#B] Medium priority task
-- *DONE* Completed task
-- *WAITING* Blocked/waiting
-- *NEXT* Next action
-- *STARTED* In progress
-- *CANCELLED* Cancelled task
+- *TODO* - Open task
+- *NEXT* - Next action
+- *STARTED* - In progress
+- *WAITING* - Blocked/waiting
+- *DONE* - Completed
+- *CANCELLED* - Cancelled
+
+Priority support: *TODO* [#A], *TODO* [#B], *TODO* [#C]
 
 Checkbox lists for subtasks:
 - [ ] Unchecked item
@@ -43,8 +62,7 @@ Checkbox lists for subtasks:
 
 ** Mobile-First Design
 
-- Touch-friendly toolbar for easy thumb access
-- Swipe gestures for navigation (right edge to go back)
+- Touch-friendly interface
 - Responsive layout adapts to any screen size
 - PWA support for installing on your home screen
 
@@ -52,124 +70,103 @@ Checkbox lists for subtasks:
 
 ** Bottom Toolbar
 
-The editor toolbar is fixed at the bottom for mobile convenience:
+The editor toolbar is fixed at the bottom for mobile convenience.
 
-| Button | Action |
-|--------|--------|
-| H | Convert line to heading |
-| • | Convert line to list item |
-| 🔗 | Insert link |
-| 🖼 | Upload and insert image |
-| ←/→ | Dedent/indent line |
-| ↩ | Undo |
-| ▼ | Cycle fold state |
-| ⋯ | Overflow menu |
+** Keyboard Shortcuts (mobile)
 
-** Overflow Menu
-
-More options including:
-- ☐ TODO - Cycle TODO/DONE states
-- ↪ Redo
-- ⊞ Table - Insert table
-- ▲/▼ Move - Move blocks up/down
-- ⚙ Properties - Edit metadata
-- 🕒 History - View version history
-
-** Keyboard Shortcuts
-
-- =,h= - Insert header
+- =,h= - Insert heading
 - =,l= - Insert list item
-- =,t= - Insert table
 - =,d= - Insert link
-- =,s= - Insert source block
+- =,i= - Insert image
+- =,t= - Insert TODO
 - =Tab= - Indent line
 - =Shift+Tab= - Dedent line
-
-** Visual Table Editor
-
-Tables use a special modal editor for easy editing:
-- Grid of input cells
-- Add/remove rows and columns
-- Move rows/columns with arrow buttons
-- Keyboard navigation (Tab moves between cells)
 
 ** Smart Auto-Save
 
 Changes are auto-saved after 1 second of inactivity.
-Status indicator shows: 🟢 saved, 🟡 saving
+Status indicator shows: saved / saving
+
+** Version History
+
+Every save creates a version backup:
+- Stored in =.stversions/= directory
+- View and restore previous versions from the editor
+- Compatible with Syncthing versioning
 
 * View Mode Features
 
 ** Heading Folding
 
-All headings are collapsible using native `<details>` elements. Tap the heading to expand/collapse.
-
-** Backlinks
-
-See all notes that link to the current note at the bottom of the page.
+All headings are collapsible using native HTML elements. Tap the heading to expand/collapse.
 
 ** Image Display
 
 Images are automatically resized and cached for fast mobile loading.
 - Served at max 1200px width
-- Original resolution preserved for desktop viewing
-
-** Embedded Media
-
-- Audio files with player controls
-- Video files with player controls
-- Maps integration for Google Maps short links
+- Original preserved for desktop viewing
 
 * Voice Notes
 
-Record voice memos that are automatically transcribed and summarized:
+Record voice memos that are automatically transcribed:
 
-1. Tap record and speak
-2. Tap stop when done
-3. Audio is transcribed via AI
-4. Content is summarized into a note
-5. Optionally embed the original audio
+1. Visit /voice
+2. Tap record and speak
+3. Tap stop when done
+4. Audio is transcribed via AI
+5. Content is saved as a note
 
 ** Supported Formats
 
-WebM/Opus or MP4/AAC recordings are automatically converted to MP3 for transcription.
+WebM/Opus recordings are supported.
 
-* Research & Build Note
+* Research Features
 
-** Web Research
-
-The /build-note page lets you research topics using Kagi FastGPT:
-- Enter a topic to explore
-- Get AI-compiled answers with citations
-- Ask follow-up questions
-- Compile everything into a Denote note
-
-** Note Research
+** Chat with Your Notes
 
 The /research page lets you chat with your notes:
 - Ask questions about your knowledge base
 - AI searches through all your notes
 - Get relevant excerpts and citations
 
+** Web Research
+
+Use /research with Kagi FastGPT for web research:
+- Enter a topic to explore
+- Get AI-compiled answers with citations
+- Ask follow-up questions
+- Compile everything into a Denote note
+
 * Publishing
 
 ** Static Site Export
 
-Notes tagged with ~publish~ are exported as a static HTML site:
+Notes tagged with =publish= are exported as a static HTML site:
 - Clean, readable output
 - Working internal links
 - Images and attachments included
 
-** Draft Mode
+** Publish Interface
 
-Notes tagged with ~prepublish~ are exported but not listed on the index.
+Visit /publish to manage exports.
 
-** Multi-Site Support
+* Quick Capture
 
-Configure multiple publishing sites in denote-web.toml:
-- Different themes per site
-- Site-specific tags
-- Separate output directories
+** Quick Journal
+
+Post to =/quick-journal= for quick journal entries.
+
+** Track Capture
+
+Track location and save to notes with photos via /track-capture.
+
+** Photo Journal
+
+Add photos to journal entries via /photojournal.
+
+** Web Share Target
+
+Configure Denote Web as a share target to save links from other apps.
 
 * File Conventions
 
@@ -185,26 +182,29 @@ Example: =20260315T085613--denote-web-features-guide__example_guide_documentatio
 |---------|----------|
 | Notes | =~/org/notes/*.org= |
 | Images | =~/org/notes/images/= |
-| Attachments | =~/org/.attach/XX/UUID/= |
+| Attachments | =~/.attach/XX/UUID/= |
 | Versions | =~/org/.stversions/notes/= |
-
-* Version History
-
-Every save automatically creates a version backup:
-- Stored in =.stversions/= directory
-- View and restore previous versions from the editor
-- Compatible with Syncthing versioning
 
 * API Endpoints
 
 ** Search & Data
 
-- =/api/search= - Search notes
+- =/api/search?q=...= - Search notes
 - =/api/tags= - Get all tags
 - =/api/todos= - Get all TODO items
+- =/api/notes= - List all notes
+- =/api/note/{id}= - Get single note
 - =/api/note/{id}/versions= - List versions
+- =/api/note/{id}/version/{timestamp}= - Get specific version
 
-** AI Features
+** Actions
+
+- =/api/note/{id}/toggle-todo= - Toggle checkbox
+- =/api/note/{id}/restore/{timestamp}= - Restore version
+- =/api/publish= - Trigger publish
+- =/reload= - Reload notes cache
+
+** AI Features (optional)
 
 - =/api/transcribe= - Transcribe audio
 - =/api/summarize= - Summarize text
@@ -219,24 +219,23 @@ Every save automatically creates a version backup:
 
 Create =~/denote-web.toml=:
 
-=toml
+:toml
 [server]
 listen = ":8000"
 notes_dir = "~/org/notes"
 
 [publish]
 publish_tag = "publish"
-prepublish_tag = "prepublish"
-=
+:
 
 ** API Keys (Optional)
 
 Place in =~/.config/shelley/secrets.env=:
 
-=bash
+:bash
 KAGI_API_KEY=your-kagi-api-key
 OPENROUTER_API_KEY=sk-or-...
-=
+:
 
 * Getting Started
 
