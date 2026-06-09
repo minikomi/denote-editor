@@ -197,6 +197,78 @@
         overlay.style.height = newHeight + 'px';
     }
     
+    // ==================== CLIPBOARD IMAGE PASTE ====================
+    // Handle pasting images from clipboard (desktop and some mobile browsers)
+    textarea.addEventListener('paste', async (e) => {
+        const items = Array.from(e.clipboardData?.items || []);
+        const imageItems = items.filter(item => item.type.startsWith('image/'));
+        
+        if (imageItems.length === 0) return; // Let default paste behavior handle text
+        
+        e.preventDefault(); // Prevent default text paste
+        
+        // Process all pasted images
+        const files = imageItems
+            .map(item => item.getAsFile())
+            .filter(Boolean);
+        
+        if (files.length > 0) {
+            // Reuse the existing image upload logic via the hidden file input
+            // We'll manually trigger the upload process
+            const placeholders = files.map((file, i) => {
+                const id = Date.now() + '-' + i;
+                return { file, id, text: `[[uploading:${id}:${file.name}]]` };
+            });
+            
+            // Insert all placeholders at cursor
+            const allPlaceholders = placeholders.map(p => p.text).join('\n');
+            insertAtCursor(allPlaceholders + '\n');
+            
+            // Upload all images in parallel
+            placeholders.forEach(({ file, id, text: placeholder }) => {
+                activeUploads++;
+                uploadProgressData[id] = { loaded: 0, total: file.size };
+                updateUploadProgress();
+                
+                compressImage(file)
+                    .then(compressed => {
+                        uploadProgressData[id] = { loaded: 0, total: compressed.size };
+                        updateUploadProgress();
+                        return uploadImage(compressed, placeholder, id);
+                    })
+                    .then(data => {
+                        const cursorPos = textarea.selectionStart;
+                        const replacement = `[[file:${data.path}]]`;
+                        const placeholderIdx = textarea.value.indexOf(placeholder);
+                        textarea.value = textarea.value.replace(placeholder, replacement);
+                        if (placeholderIdx !== -1 && cursorPos > placeholderIdx) {
+                            const delta = replacement.length - placeholder.length;
+                            textarea.selectionStart = textarea.selectionEnd = cursorPos + delta;
+                        } else {
+                            textarea.selectionStart = textarea.selectionEnd = cursorPos;
+                        }
+                        updateOverlay();
+                        if (saveTimeout) clearTimeout(saveTimeout);
+                        isDirty = true;
+                        save();
+                    })
+                    .catch(err => {
+                        console.error('Upload error:', err);
+                        const cursorPos = textarea.selectionStart;
+                        textarea.value = textarea.value.replace(placeholder, `[[upload failed:${err.message}]]`);
+                        textarea.selectionStart = textarea.selectionEnd = cursorPos;
+                        updateOverlay();
+                    })
+                    .finally(() => {
+                        activeUploads--;
+                        delete uploadProgressData[id];
+                        updateUploadProgress();
+                    });
+            });
+        }
+    });
+
+    // ==================== INPUT HANDLER ====================
     textarea.addEventListener('input', (e) => {
         // Check for comma shortcuts via input event (for mobile keyboards)
         const pos = textarea.selectionStart;
