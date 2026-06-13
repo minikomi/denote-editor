@@ -2862,7 +2862,9 @@ func (s *Server) HandlePhotoJournalAdd(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		created = true
-		// Skip reloadNotes - edit page will reload when opened
+		if err := s.reloadNotes(); err != nil {
+			slog.Warn("failed to reload notes after journal create", "error", err)
+		}
 	} else {
 		// Append to existing journal
 		journalID = journal.Identifier
