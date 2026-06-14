@@ -399,9 +399,141 @@ html, body {
 .editor-wrapper {
     display: flex;
     width: 100%;
-    max-width: 100%;
+    max-width: 680px;
     margin: 0 auto;
     padding: 0 20px;
+}
+
+/* Side Menu */
+.editor-side-menu {
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 220px;
+    background: #fffef8;
+    border-right: 1px solid #e6e6e0;
+    padding: 20px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    z-index: 90;
+    overflow-y: auto;
+    transform: translateX(0);
+    transition: transform 0.25s ease;
+}
+
+.editor-side-menu-toggle {
+    position: fixed;
+    left: 16px;
+    top: 16px;
+    width: 36px;
+    height: 36px;
+    border: 1px solid #d9d2c4;
+    border-radius: 8px;
+    background: #fffef8;
+    color: #6b5a42;
+    font-size: 18px;
+    cursor: pointer;
+    z-index: 101;
+    display: none;
+    align-items: center;
+    justify-content: center;
+}
+
+.editor-side-menu-toggle:hover {
+    background: #f2eee2;
+}
+
+.editor-side-menu-toggle.shifted {
+    left: 240px;
+}
+
+.side-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    color: #3f352d;
+    font-size: 14px;
+    text-decoration: none;
+    cursor: pointer;
+    background: transparent;
+    border: none;
+    width: 100%;
+    text-align: left;
+}
+
+.side-menu-item:hover {
+    background: #ede8dc;
+}
+
+.side-menu-item svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+}
+
+.side-menu-divider {
+    height: 1px;
+    background: #e6e6e0;
+    margin: 8px 0;
+}
+
+/* Menu open state */
+.editor-container.menu-open .editor-side-menu {
+    transform: translateX(-220px);
+}
+
+.editor-container.menu-open .editor-side-menu-toggle {
+    left: 16px;
+}
+
+/* Adjust editor content area when menu is present */
+.editor-main {
+    flex: 1;
+    min-width: 0;
+    margin-left: 220px;
+    transition: margin-left 0.25s ease;
+}
+
+.editor-container.menu-open .editor-main {
+    margin-left: 0;
+}
+
+@media screen and (max-width: 768px) {
+    .editor-side-menu {
+        transform: translateX(-220px);
+    }
+    
+    .editor-side-menu.visible {
+        transform: translateX(0);
+    }
+    
+    .editor-side-menu-toggle {
+        display: none;
+    }
+    
+    .editor-main {
+        margin-left: 0;
+    }
+    
+    .editor-container.menu-open .editor-main {
+        margin-left: 0;
+    }
+    
+    .editor-container.menu-open .editor-side-menu {
+        transform: translateX(0);
+    }
+    
+    .editor-container.menu-open .editor-side-menu-toggle {
+        left: 16px;
+    }
+    
+    .editor-wrapper {
+        max-width: 100%;
+    }
 }
 
 .editor-gutter {
