@@ -49,10 +49,75 @@ type Server struct {
 	Sites         []SiteInfo // Published sites configuration
 	PublishTag    string     // Tag marking notes as published (default: "publish")
 	PrepublishTag string     // Tag marking notes as draft published (default: "prepublish")
-	notes         []*org.Note
-	journalIndex  map[string]*org.Note // date prefix -> journal note
 
 	// Build note jobs (polling-based)
+}
+
+// loadAllNotes loads all notes from the filesystem
+func (s *Server) loadAllNotes() ([]*org.Note, error) {
+	return org.LoadNotesDir(s.NotesDir)
+}
+
+// loadNoteByID loads a single note by its identifier from the filesystem
+func (s *Server) loadNoteByID(id string) (*org.Note, error) {
+	entries, err := os.ReadDir(s.NotesDir)
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".org") {
+			continue
+		}
+		name := e.Name()
+		parts := strings.SplitN(name, "--", 2)
+		if len(parts) < 2 {
+			continue
+		}
+		identifier := parts[0]
+		if identifier == id {
+			path := filepath.Join(s.NotesDir, e.Name())
+			note, err := org.ParseFile(path)
+			if err != nil {
+				return nil, err
+			}
+			return note, nil
+		}
+	}
+	return nil, nil
+}
+
+// findJournalByDate finds a journal note for the given date by scanning notes
+func (s *Server) findJournalByDate(date time.Time) (*org.Note, error) {
+	datePrefix := date.Format("20060102")
+	entries, err := os.ReadDir(s.NotesDir)
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".org") {
+			continue
+		}
+		name := e.Name()
+		parts := strings.SplitN(name, "--", 2)
+		if len(parts) < 2 {
+			continue
+		}
+		identifier := parts[0]
+		if !strings.HasPrefix(identifier, datePrefix) {
+			continue
+		}
+		path := filepath.Join(s.NotesDir, e.Name())
+		note, err := org.ParseFile(path)
+		if err != nil {
+			continue
+		}
+		for _, tag := range note.Tags {
+			if tag == "journal" {
+				return note, nil
+			}
+		}
+	}
+	return nil, nil
 }
 
 func New(notesDir string, opts ...Option) (*Server, error) {
@@ -195,26 +260,10 @@ func loadKagiAPIKey() string {
 	return ""
 }
 
+// reloadNotes is deprecated - notes are now loaded directly from filesystem.
+// Kept for API compatibility but does nothing.
 func (s *Server) reloadNotes() error {
-	notes, err := org.LoadNotesDir(s.NotesDir)
-	if err != nil {
-		return err
-	}
-	s.notes = notes
-	
-	// Build journal index for fast lookups
-	s.journalIndex = make(map[string]*org.Note)
-	for _, n := range notes {
-		for _, t := range n.Tags {
-			if t == "journal" {
-				// Index by date prefix (e.g., "20240605")
-				datePrefix := n.Identifier[:8]
-				s.journalIndex[datePrefix] = n
-				break
-			}
-		}
-	}
-	slog.Info("loaded notes", "count", len(notes), "journals", len(s.journalIndex))
+	slog.Debug("reloadNotes called (deprecated - filesystem is source of truth)")
 	return nil
 }
 
@@ -242,16 +291,15 @@ type noteData struct {
 }
 
 func (s *Server) HandleList(w http.ResponseWriter, r *http.Request) {
-	// Always reload notes from disk
-	if err := s.reloadNotes(); err != nil {
+	// Load all notes from filesystem
+	notes, err := s.loadAllNotes()
+	if err != nil {
 		http.Error(w, "Failed to load notes", http.StatusInternalServerError)
 		return
 	}
 
 	query := r.URL.Query().Get("q")
 	tag := r.URL.Query().Get("tag")
-
-	notes := s.notes
 
 	// Filter by tag if specified
 	if tag != "" {
@@ -273,14 +321,14 @@ func (s *Server) HandleList(w http.ResponseWriter, r *http.Request) {
 	}
 
 	notesJSON, _ := json.Marshal(notes)
-	tagCountsJSON, _ := json.Marshal(org.GetTagCounts(s.notes))
+	tagCountsJSON, _ := json.Marshal(org.GetTagCounts(notes))
 	data := listData{
 		Notes:           notes,
 		NotesJSON:       template.JS(notesJSON),
 		Query:           query,
 		Tag:             tag,
-		Tags:            org.GetAllTags(s.notes),
-		TagCounts:       org.GetTagCounts(s.notes),
+		Tags:            org.GetAllTags(notes),
+		TagCounts:       org.GetTagCounts(notes),
 		Count:           len(notes),
 		Publish:         false,
 		HasPublishSites: len(s.Sites) > 0,
@@ -312,11 +360,16 @@ func (s *Server) findBacklinks(targetID string) []*org.Note {
 		return nil
 	}
 
-	// Map filenames to notes
+	// Load all notes and map filenames to notes
+	allNotes, err := s.loadAllNotes()
+	if err != nil {
+		slog.Warn("load notes for backlinks", "error", err)
+		return nil
+	}
 	var backlinks []*org.Note
 	for _, file := range files {
 		basename := filepath.Base(file)
-		for _, note := range s.notes {
+		for _, note := range allNotes {
 			if note.Filename == basename && note.Identifier != targetID {
 				backlinks = append(backlinks, note)
 				break
@@ -333,28 +386,12 @@ func (s *Server) findBacklinks(targetID string) []*org.Note {
 func (s *Server) HandleView(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 
-	// Find note path from cache
-	var notePath string
-	for _, n := range s.notes {
-		if n.Identifier == id {
-			notePath = n.Path
-			break
-		}
-	}
-
-	if notePath == "" {
+	// Find note from filesystem
+	note, err := s.loadNoteByID(id)
+	if err != nil || note == nil {
 		http.NotFound(w, r)
 		return
 	}
-
-	// Re-parse file to get fresh content
-	note, err := org.ParseFile(notePath)
-	if err != nil {
-		slog.Warn("parse file", "path", notePath, "error", err)
-		http.Error(w, "Error reading note", 500)
-		return
-	}
-
 	data := noteData{
 		Note:         note,
 		Content:      note.Content,
@@ -415,17 +452,17 @@ func (s *Server) HandleCodeMirrorDemo(w http.ResponseWriter, r *http.Request) {
 func (s *Server) HandleEdit(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 
-	var note *org.Note
-	for _, n := range s.notes {
-		if n.Identifier == id {
-			note = n
-			break
-		}
-	}
-
-	if note == nil {
+	note, err := s.loadNoteByID(id)
+	if err != nil || note == nil {
 		http.NotFound(w, r)
 		return
+	}
+
+	// Load all notes for tags
+	allNotes, err := s.loadAllNotes()
+	if err != nil {
+		slog.Warn("load notes for edit page", "error", err)
+		allNotes = []*org.Note{}
 	}
 
 	data := struct {
@@ -439,7 +476,7 @@ func (s *Server) HandleEdit(w http.ResponseWriter, r *http.Request) {
 		Note:         note,
 		TagsStr:      strings.Join(note.Tags, ", "),
 		OrgContent:   note.BodyOnly,
-		AllTags:      org.GetAllTags(s.notes),
+		AllTags:      org.GetAllTags(allNotes),
 		AssetVersion: s.AssetVersion,
 		HeroImage:    note.HeroImage,
 	}
@@ -454,15 +491,8 @@ func (s *Server) HandleEdit(w http.ResponseWriter, r *http.Request) {
 func (s *Server) HandleSave(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 
-	var note *org.Note
-	for _, n := range s.notes {
-		if n.Identifier == id {
-			note = n
-			break
-		}
-	}
-
-	if note == nil {
+	note, err := s.loadNoteByID(id)
+	if err != nil || note == nil {
 		http.NotFound(w, r)
 		return
 	}
@@ -688,11 +718,17 @@ func (s *Server) HandlePublish(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) HandleNew(w http.ResponseWriter, r *http.Request) {
+	notes, err := s.loadAllNotes()
+	if err != nil {
+		slog.Warn("load notes for new page", "error", err)
+		notes = []*org.Note{}
+	}
+
 	data := struct {
 		Tags         []string
 		AssetVersion string
 	}{
-		Tags:         org.GetAllTags(s.notes),
+		Tags:         org.GetAllTags(notes),
 		AssetVersion: s.AssetVersion,
 	}
 
@@ -773,24 +809,9 @@ func (s *Server) HandleCreateNote(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) HandleQuickJournal(w http.ResponseWriter, r *http.Request) {
 	now := time.Now()
-	todayPrefix := now.Format("20060102") // YYYYMMDD
 
-	// Check if a journal for today already exists
-	var existingJournal *org.Note
-	for _, n := range s.notes {
-		// Check if identifier starts with today's date and has journal tag
-		if strings.HasPrefix(n.Identifier, todayPrefix) {
-			for _, t := range n.Tags {
-				if t == "journal" {
-					existingJournal = n
-					break
-				}
-			}
-		}
-		if existingJournal != nil {
-			break
-		}
-	}
+	// Check if a journal for today already exists using findJournalForDate
+	existingJournal := s.findJournalForDate(now)
 
 	// Generate timestamp like "** 23:45 "
 	timestamp := now.Format("** 15:04 ")
@@ -899,23 +920,9 @@ func (s *Server) HandleJournal(w http.ResponseWriter, r *http.Request) {
 // doJournalEntry creates/opens today's journal and redirects to edit
 func (s *Server) doJournalEntry(w http.ResponseWriter, r *http.Request) {
 	now := time.Now()
-	todayPrefix := now.Format("20060102") // YYYYMMDD
 
-	// Check if a journal for today already exists
-	var existingJournal *org.Note
-	for _, n := range s.notes {
-		if strings.HasPrefix(n.Identifier, todayPrefix) {
-			for _, t := range n.Tags {
-				if t == "journal" {
-					existingJournal = n
-					break
-				}
-			}
-		}
-		if existingJournal != nil {
-			break
-		}
-	}
+	// Check if a journal for today already exists using findJournalForDate
+	existingJournal := s.findJournalForDate(now)
 
 	// Generate timestamp like "** 23:45 "
 	timestamp := now.Format("** 15:04 ")
@@ -982,29 +989,15 @@ func (s *Server) doJournalEntry(w http.ResponseWriter, r *http.Request) {
 	}
 
 	slog.Info("created journal", "id", identifier, "title", title)
-	s.reloadNotes()
 	http.Redirect(w, r, "/note/"+identifier+"/edit?focus=end", http.StatusSeeOther)
 }
 
 func (s *Server) findJournalForDate(date time.Time) *org.Note {
-	// Fast path: use index
-	if s.journalIndex != nil {
-		datePrefix := date.Format("20060102")
-		return s.journalIndex[datePrefix]
+	journal, err := s.findJournalByDate(date)
+	if err != nil {
+		slog.Warn("find journal by date", "error", err)
 	}
-	// Fallback: scan notes (shouldn't happen in practice)
-	datePrefix := date.Format("20060102")
-	for _, n := range s.notes {
-		if !strings.HasPrefix(n.Identifier, datePrefix) {
-			continue
-		}
-		for _, t := range n.Tags {
-			if t == "journal" {
-				return n
-			}
-		}
-	}
-	return nil
+	return journal
 }
 
 func journalTitleForDate(date time.Time) string {
@@ -1029,11 +1022,17 @@ func journalTitleForDate(date time.Time) string {
 
 // HandleCapturePage shows a simple capture form
 func (s *Server) HandleCapturePage(w http.ResponseWriter, r *http.Request) {
+	notes, err := s.loadAllNotes()
+	if err != nil {
+		slog.Warn("load notes for capture page", "error", err)
+		notes = []*org.Note{}
+	}
+
 	data := struct {
 		Tags         []string
 		AssetVersion string
 	}{
-		Tags:         org.GetAllTags(s.notes),
+		Tags:         org.GetAllTags(notes),
 		AssetVersion: s.AssetVersion,
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -1117,7 +1116,11 @@ func (s *Server) HandleAPISearch(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query().Get("q")
 	tag := r.URL.Query().Get("tag")
 
-	notes := s.notes
+	notes, err := s.loadAllNotes()
+	if err != nil {
+		slog.Warn("load notes for API search", "error", err)
+		notes = []*org.Note{}
+	}
 
 	if tag != "" {
 		var filtered []*org.Note
@@ -1141,7 +1144,12 @@ func (s *Server) HandleAPISearch(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) HandleAPITags(w http.ResponseWriter, r *http.Request) {
-	tags := org.GetAllTags(s.notes)
+	notes, err := s.loadAllNotes()
+	if err != nil {
+		slog.Warn("load notes for API tags", "error", err)
+		notes = []*org.Note{}
+	}
+	tags := org.GetAllTags(notes)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(tags)
 }
@@ -1153,8 +1161,13 @@ func (s *Server) HandleAPINotes(w http.ResponseWriter, r *http.Request) {
 		Title string   `json:"title"`
 		Tags  []string `json:"tags"`
 	}
-	notes := make([]noteInfo, 0, len(s.notes))
-	for _, n := range s.notes {
+	allNotes, err := s.loadAllNotes()
+	if err != nil {
+		slog.Warn("load notes for API notes", "error", err)
+		allNotes = []*org.Note{}
+	}
+	notes := make([]noteInfo, 0, len(allNotes))
+	for _, n := range allNotes {
 		notes = append(notes, noteInfo{
 			ID:    n.Identifier,
 			Title: n.Title,
@@ -1168,14 +1181,8 @@ func (s *Server) HandleAPINotes(w http.ResponseWriter, r *http.Request) {
 // HandleAPIGetNote returns a single note's content
 func (s *Server) HandleAPIGetNote(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	var note *org.Note
-	for _, n := range s.notes {
-		if n.Identifier == id {
-			note = n
-			break
-		}
-	}
-	if note == nil {
+	note, err := s.loadNoteByID(id)
+	if err != nil || note == nil {
 		http.Error(w, "Note not found", http.StatusNotFound)
 		return
 	}
@@ -1209,9 +1216,15 @@ func (s *Server) HandlePublishPage(w http.ResponseWriter, r *http.Request) {
 		PrepublishCount int
 	}
 
+	// Load all notes for counting
+	allNotes, err := s.loadAllNotes()
+	if err != nil {
+		slog.Warn("load notes for publish page", "error", err)
+	}
+
 	for _, site := range s.Sites {
 		var publishedCount, prepublishCount int
-		for _, note := range s.notes {
+		for _, note := range allNotes {
 			hasPublish := false
 			hasPrepublish := false
 			for _, noteTag := range note.Tags {
@@ -1290,14 +1303,15 @@ func (s *Server) HandlePublishPage(w http.ResponseWriter, r *http.Request) {
 
 // HandleTodos displays the aggregated TODO list view
 func (s *Server) HandleTodos(w http.ResponseWriter, r *http.Request) {
-	// Always reload to get fresh data
-	if err := s.reloadNotes(); err != nil {
+	// Load all notes from filesystem
+	notes, err := s.loadAllNotes()
+	if err != nil {
 		http.Error(w, "Failed to load notes", http.StatusInternalServerError)
 		return
 	}
 
 	showCompleted := r.URL.Query().Get("completed") == "1"
-	todos := org.GetAllTodos(s.notes, showCompleted)
+	todos := org.GetAllTodos(notes, showCompleted)
 
 	// Group todos by note
 	groupMap := make(map[string]*TodoGroup)
@@ -1333,7 +1347,7 @@ func (s *Server) HandleTodos(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Count open vs done
-	allTodos := org.GetAllTodos(s.notes, true)
+	allTodos := org.GetAllTodos(notes, true)
 	for _, t := range allTodos {
 		if t.State == "DONE" || t.State == "CANCELLED" || t.IsChecked {
 			data.TotalDone++
@@ -1351,8 +1365,13 @@ func (s *Server) HandleTodos(w http.ResponseWriter, r *http.Request) {
 
 // HandleAPITodos returns todos as JSON
 func (s *Server) HandleAPITodos(w http.ResponseWriter, r *http.Request) {
+	notes, err := s.loadAllNotes()
+	if err != nil {
+		slog.Warn("load notes for API todos", "error", err)
+		notes = []*org.Note{}
+	}
 	showCompleted := r.URL.Query().Get("completed") == "1"
-	todos := org.GetAllTodos(s.notes, showCompleted)
+	todos := org.GetAllTodos(notes, showCompleted)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(todos)
 }
@@ -1377,8 +1396,9 @@ type AgendaDay struct {
 
 // HandleAgenda displays the agenda view with scheduled/deadline items
 func (s *Server) HandleAgenda(w http.ResponseWriter, r *http.Request) {
-	// Always reload to get fresh data
-	if err := s.reloadNotes(); err != nil {
+	// Load all notes from filesystem
+	notes, err := s.loadAllNotes()
+	if err != nil {
 		http.Error(w, "Failed to load notes", http.StatusInternalServerError)
 		return
 	}
@@ -1406,7 +1426,7 @@ func (s *Server) HandleAgenda(w http.ResponseWriter, r *http.Request) {
 	var allItems []AgendaItem
 	var overdue []AgendaItem
 
-	for _, note := range s.notes {
+	for _, note := range notes {
 		todos := org.ExtractTodos(note)
 		for _, todo := range todos {
 			// Skip completed items
@@ -1521,14 +1541,8 @@ func (s *Server) HandleToggleTodo(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Find the note
-	var note *org.Note
-	for _, n := range s.notes {
-		if n.Identifier == id {
-			note = n
-			break
-		}
-	}
-	if note == nil {
+	note, err := s.loadNoteByID(id)
+	if err != nil || note == nil {
 		http.NotFound(w, r)
 		return
 	}
@@ -2125,14 +2139,8 @@ func (s *Server) HandleListVersions(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 
 	// Find the note to get its filename
-	var note *org.Note
-	for _, n := range s.notes {
-		if n.Identifier == id {
-			note = n
-			break
-		}
-	}
-	if note == nil {
+	note, err := s.loadNoteByID(id)
+	if err != nil || note == nil {
 		http.NotFound(w, r)
 		return
 	}
@@ -2196,14 +2204,8 @@ func (s *Server) HandleGetVersion(w http.ResponseWriter, r *http.Request) {
 	ts := r.PathValue("timestamp")
 
 	// Find the note
-	var note *org.Note
-	for _, n := range s.notes {
-		if n.Identifier == id {
-			note = n
-			break
-		}
-	}
-	if note == nil {
+	note, err := s.loadNoteByID(id)
+	if err != nil || note == nil {
 		http.NotFound(w, r)
 		return
 	}
@@ -2255,14 +2257,8 @@ func (s *Server) HandleRestoreVersion(w http.ResponseWriter, r *http.Request) {
 	ts := r.PathValue("timestamp")
 
 	// Find the note
-	var note *org.Note
-	for _, n := range s.notes {
-		if n.Identifier == id {
-			note = n
-			break
-		}
-	}
-	if note == nil {
+	note, err := s.loadNoteByID(id)
+	if err != nil || note == nil {
 		http.NotFound(w, r)
 		return
 	}
@@ -2629,11 +2625,17 @@ func (s *Server) HandleKagiSummarize(w http.ResponseWriter, r *http.Request) {
 
 // HandleVoicePage renders the voice recording page
 func (s *Server) HandleVoicePage(w http.ResponseWriter, r *http.Request) {
+	notes, err := s.loadAllNotes()
+	if err != nil {
+		slog.Warn("load notes for voice page", "error", err)
+		notes = []*org.Note{}
+	}
+
 	data := struct {
 		Tags         []string
 		AssetVersion string
 	}{
-		Tags:         org.GetAllTags(s.notes),
+		Tags:         org.GetAllTags(notes),
 		AssetVersion: s.AssetVersion,
 	}
 	s.renderTemplate(w, "voice.html", data)
@@ -3369,15 +3371,8 @@ func (s *Server) Serve(addr string, publishedDir string) error {
 func (s *Server) HandleAppendNote(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 
-	var note *org.Note
-	for _, n := range s.notes {
-		if n.Identifier == id {
-			note = n
-			break
-		}
-	}
-
-	if note == nil {
+	note, err := s.loadNoteByID(id)
+	if err != nil || note == nil {
 		http.NotFound(w, r)
 		return
 	}

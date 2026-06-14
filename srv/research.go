@@ -260,8 +260,11 @@ func (a *ResearchAgent) executeTool(name, argsJSON string) string {
 }
 
 func (a *ResearchAgent) toolListNotes() string {
-	notes := a.server.notes
-	
+	notes, err := a.server.loadAllNotes()
+	if err != nil {
+		return fmt.Sprintf("Failed to load notes: %v", err)
+	}
+
 	// Sort by date descending
 	sort.Slice(notes, func(i, j int) bool {
 		return notes[i].Identifier > notes[j].Identifier
@@ -322,21 +325,19 @@ func (a *ResearchAgent) toolReadNote(noteID string) string {
 		return "Error: note_id is required"
 	}
 
-	notes := a.server.notes
-	for _, note := range notes {
-		if note.Identifier == noteID {
-			content := fmt.Sprintf("Title: %s\nTags: %s\nDate: %s\n\n---\n\n%s",
-				note.Title,
-				strings.Join(note.Tags, ", "),
-				note.Date.Format("2006-01-02 15:04"),
-				note.BodyOnly,
-			)
-			if len(content) > 12000 {
-				content = content[:12000] + "\n... (truncated)"
-			}
-			return content
-		}
+	note, err := a.server.loadNoteByID(noteID)
+	if err != nil || note == nil {
+		return fmt.Sprintf("Note not found: %s", noteID)
 	}
-	
-	return fmt.Sprintf("Note not found: %s", noteID)
+
+	content := fmt.Sprintf("Title: %s\nTags: %s\nDate: %s\n\n---\n\n%s",
+		note.Title,
+		strings.Join(note.Tags, ", "),
+		note.Date.Format("2006-01-02 15:04"),
+		note.BodyOnly,
+	)
+	if len(content) > 12000 {
+		content = content[:12000] + "\n... (truncated)"
+	}
+	return content
 }
