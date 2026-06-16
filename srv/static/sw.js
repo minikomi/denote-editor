@@ -1,5 +1,5 @@
 // Service Worker for Denote PWA
-const CACHE_NAME = 'denote-v4';
+// Avoids caching authenticated pages — serves as PWA install trigger only
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -10,11 +10,14 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') {
-    event.respondWith(fetch(event.request));
-    return;
-  }
+  // Only intercept GET requests
+  if (event.request.method !== 'GET') return;
+  
+  // Network first; never call respondWith with undefined
   event.respondWith(
-    fetch(event.request).catch(() => caches.match(event.request))
+    fetch(event.request).catch(() => {
+      // Return something minimal on fetch failure rather than undefined
+      return new Response('Offline', { status: 503, statusText: 'Service Unavailable' });
+    })
   );
 });
