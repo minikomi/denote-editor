@@ -1,29 +1,9 @@
 // Service Worker for Denote PWA
-const CACHE = 'denote-v5';
-
-const PRECACHE = [
-  '/manifest.json',
-  '/static/style.css',
-  '/static/icons/icon-192.png',
-  '/static/icons/icon-512.png'
-];
-
-// Fallback for offline
-const FALLBACK = new Response('Offline', { status: 503 });
+// Minimal SW for PWA install qualification.
+// Pre-caching disabled because the auth proxy requires cookies
+// that aren't available in SW install/activate context.
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(
-    caches.open(CACHE).then(c => {
-      // AddAll can fail if one item fails; catch per-item errors
-      return Promise.allSettled(
-        PRECACHE.map(url =>
-          fetch(url).then(r => {
-            if (r.ok) c.put(url, r);
-          }).catch(() => {})
-        )
-      );
-    })
-  );
   self.skipWaiting();
 });
 
@@ -32,17 +12,12 @@ self.addEventListener('activate', (e) => {
 });
 
 self.addEventListener('fetch', (e) => {
+  // Only intercept GET requests
   if (e.request.method !== 'GET') return;
+  // Network-first with offline fallback
   e.respondWith(
-    fetch(e.request).then(r => {
-      // Cache successful responses for common asset types
-      const ct = r.headers.get('Content-Type') || '';
-      if (r.ok && (ct.startsWith('image/') || ct.startsWith('text/css'))) {
-        caches.open(CACHE).then(c => c.put(e.request, r.clone()));
-      }
-      return r;
-    }).catch(() =>
-      caches.match(e.request).then(cached => cached || FALLBACK)
+    fetch(e.request).catch(() =>
+      new Response('Offline', { status: 503 })
     )
   );
 });

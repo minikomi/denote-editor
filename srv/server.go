@@ -3317,13 +3317,12 @@ func (s *Server) Serve(addr string, publishedDir string) error {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		http.ServeFile(w, r, filepath.Join(s.StaticDir, "sw.js"))
 	})
-	// Manifest with proper MIME type (no nosniff — Firefox compatibility)
+	// Manifest served as application/json for Firefox compatibility
+	// Firefox Android does not consistently recognize application/manifest+json
 	mux.HandleFunc("GET /manifest.json", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/manifest+json")
+		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-cache, max-age=0")
 		// Note: no X-Content-Type-Options: nosniff here!
-		// Firefox doesn't universally recognize application/manifest+json,
-		// and nosniff would cause Firefox to reject the manifest
 		http.ServeFile(w, r, filepath.Join(s.StaticDir, "manifest.json"))
 	})
 	// Serve images with resizing
