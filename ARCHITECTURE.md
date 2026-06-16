@@ -870,7 +870,7 @@ Firefox is stricter than Chrome about PWA requirements. Key considerations:
 | Resource | Content-Type | Cache-Control | X-Content-Type-Options |
 |----------|-------------|---------------|------------------------|
 | `/sw.js` | `text/javascript` | `no-cache, max-age=0` | `nosniff` |
-| `/manifest.json` | `application/manifest+json` | `no-cache, max-age=0` | `nosniff` |
+| `/manifest.json` | `application/json` | `no-cache, max-age=0` | (none — Firefox compat) |
 | Icons (`/static/icons/*`) | `image/png` | `max-age=86400` | `nosniff` |
 
 ### Service Worker
