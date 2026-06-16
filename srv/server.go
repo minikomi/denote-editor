@@ -3246,6 +3246,16 @@ func noCacheHandler(h http.Handler) http.Handler {
 	})
 }
 
+// cacheIconsHandler serves PWA icons with cache-friendly headers
+// Without caching, Firefox may refuse to install the PWA
+func cacheIconsHandler(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "max-age=86400")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		h.ServeHTTP(w, r)
+	})
+}
+
 func (s *Server) Serve(addr string, publishedDir string) error {
 	// Main app mux
 	mux := http.NewServeMux()
@@ -3296,15 +3306,22 @@ func (s *Server) Serve(addr string, publishedDir string) error {
 	mux.HandleFunc("POST /api/research", s.HandleResearchAPI)
 	mux.HandleFunc("GET /voice", s.HandleVoicePage)
 	mux.HandleFunc("POST /api/debug-log", s.HandleDebugLog)
+	// Static assets - use no-cache for development (CSS/JS hot reload)
 	mux.Handle("/static/", http.StripPrefix("/static/", noCacheHandler(http.FileServer(http.Dir(s.StaticDir)))))
+	// Icons directory - cacheable for PWA (no-store breaks installability)
+	mux.Handle("GET /static/icons/", http.StripPrefix("/static/icons/", cacheIconsHandler(http.FileServer(http.Dir(filepath.Join(s.StaticDir, "icons"))))))
 	// Service worker must be served from root for proper scope
 	mux.HandleFunc("GET /sw.js", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/javascript")
+		w.Header().Set("Content-Type", "text/javascript")
+		w.Header().Set("Cache-Control", "no-cache, max-age=0")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
 		http.ServeFile(w, r, filepath.Join(s.StaticDir, "sw.js"))
 	})
-	// Manifest with proper MIME type
+	// Manifest with proper MIME type and cache control
 	mux.HandleFunc("GET /manifest.json", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/manifest+json")
+		w.Header().Set("Cache-Control", "no-cache, max-age=0")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
 		http.ServeFile(w, r, filepath.Join(s.StaticDir, "manifest.json"))
 	})
 	// Serve images with resizing

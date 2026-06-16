@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Denote">
     <link rel="apple-touch-icon" href="/static/icons/icon-192.png?v={{.AssetVersion}}">
-    <link rel="manifest" href="/manifest.json?v={{.AssetVersion}}">
+    <link rel="manifest" href="/manifest.json">
     <title>{{block "title" .}}denote{{end}}</title>
     <link rel="stylesheet" href="/static/style.css?v={{.AssetVersion}}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -27,7 +27,18 @@
                 regs.forEach(reg => reg.unregister());
             });
         } else {
-            navigator.serviceWorker.register('/sw.js?v={{.AssetVersion}}').catch(err => console.log('SW registration failed:', err));
+            // Use SW register with allow-list for fresh SW registration
+            // Firefox needs the SW URL to be deterministic - no query param
+            navigator.serviceWorker.register('/sw.js').then(reg => {
+                reg.addEventListener('updatefound', () => {
+                    const newWorker = reg.installing;
+                    newWorker.addEventListener('statechange', () => {
+                        if (newWorker.state === 'activated') {
+                            console.log('SW activated');
+                        }
+                    });
+                });
+            }).catch(err => console.log('SW registration failed:', err));
         }
     }
     </script>
@@ -68,7 +79,7 @@
                     const manifestLink = document.querySelector('link[rel=manifest]');
                     info += '\nManifest Link: ' + (manifestLink?.href || 'MISSING') + '\n';
                     try {
-                        const resp = await fetch('/manifest.json?v={{.AssetVersion}}');
+                        const resp = await fetch('/manifest.json');
                         info += 'Manifest Status: ' + resp.status + '\n';
                         info += 'Manifest Type: ' + resp.headers.get('content-type') + '\n';
                         const m = await resp.json();
