@@ -830,33 +830,59 @@ YYYYMMDDTHHMMSS--slug-title__tag1_tag2.org
 
 ```json
 {
-  "name": "Denote Web",
+  "name": "Denote",
   "short_name": "Denote",
   "start_url": "/",
   "display": "standalone",
+  "id": "/",
+  "scope": "/",
+  "background_color": "#f5f3e8",
+  "theme_color": "#2563eb",
+  "icons": [
+    { "src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/static/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
   "share_target": {
     "action": "/share",
-    "method": "POST",
-    "enctype": "multipart/form-data",
+    "method": "GET",
     "params": {
       "title": "title",
       "text": "text",
-      "url": "url",
-      "files": [{ "name": "images", "accept": ["image/*"] }]
+      "url": "url"
     }
   }
 }
 ```
+
+### Firefox Compatibility
+
+Firefox is stricter than Chrome about PWA requirements. Key considerations:
+
+1. **SW URL must be deterministic** — no cache-busting query params (`?v=...`) on the SW registration URL
+2. **SW Content-Type** — must be `text/javascript` (Firefox is strict about MIME type checking)
+3. **Cache headers** — SW and manifest should have `Cache-Control: no-cache, max-age=0`; icons need caching (`max-age=86400`), not `no-store` which blocks install
+4. **X-Content-Type-Options: nosniff** — required on SW and manifest responses
+5. **beforeinstallprompt** — Chrome-only event; Firefox uses its own menu-based install (Add to Home Screen)
+
+### Service Worker Response Headers
+
+| Resource | Content-Type | Cache-Control | X-Content-Type-Options |
+|----------|-------------|---------------|------------------------|
+| `/sw.js` | `text/javascript` | `no-cache, max-age=0` | `nosniff` |
+| `/manifest.json` | `application/manifest+json` | `no-cache, max-age=0` | `nosniff` |
+| Icons (`/static/icons/*`) | `image/png` | `max-age=86400` | `nosniff` |
+
+### Service Worker
+
+Minimal service worker for PWA install prompt. Does not cache (relies on server).
+On localhost/dev hosts, the SW is unregistered to avoid conflicts.
 
 ### Web Share Target
 
 The app can receive shared content from other apps:
 - Text/URLs → Pre-filled capture form
 - Images → Uploaded and attached to new note
-
-### Service Worker
-
-Minimal service worker for PWA install prompt. Does not cache (relies on server).
 
 ---
 
