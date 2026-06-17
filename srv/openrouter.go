@@ -110,7 +110,7 @@ func Transcribe(audioData []byte, format string) (string, error) {
 
 	// GPT Audio only supports wav and mp3, convert if needed
 	if format != "wav" && format != "mp3" {
-		converted, err := convertToMp3(audioData)
+		converted, err := convertToMp3(audioData, format)
 		if err != nil {
 			return "", fmt.Errorf("failed to convert audio: %w", err)
 		}
@@ -148,9 +148,9 @@ func Transcribe(audioData []byte, format string) (string, error) {
 }
 
 // convertToMp3 converts audio data to mp3 using ffmpeg
-func convertToMp3(audioData []byte) ([]byte, error) {
-	// Write input to temp file
-	inFile, err := os.CreateTemp("", "audio-in-*")
+func convertToMp3(audioData []byte, srcFormat string) ([]byte, error) {
+	// Write input to temp file (ffmpeg needs file extension to detect format)
+	inFile, err := os.CreateTemp("", "audio-in-*."+srcFormat)
 	if err != nil {
 		return nil, err
 	}
