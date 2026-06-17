@@ -224,8 +224,7 @@ async function startChunkRecording(chunk, ui) {
 
 function stopChunkRecording(chunk, recordBtn, recordText) {
     if (!chunk.mediaRecorder || chunk.mediaRecorder.state !== "recording") return;
-    // Request final data to ensure nothing is missed
-    chunk.mediaRecorder.requestData();
+    // stop() fires ondataavailable with the full recording
     chunk.mediaRecorder.stop();
     if (chunk.timerInterval) {
         clearInterval(chunk.timerInterval);
