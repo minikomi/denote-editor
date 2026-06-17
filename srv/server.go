@@ -18,6 +18,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"sort"
 	"strings"
@@ -538,6 +539,31 @@ func (s *Server) HandleSave(w http.ResponseWriter, r *http.Request) {
 
 	// Normalize body - preserve internal newlines for paragraph breaks
 	body := strings.ReplaceAll(req.Body, "\r\n", "\n")
+
+	// Migrate tmp-audio references to permanent audio directory
+	tmpAudioRegex := regexp.MustCompile(`\[\[file:tmp-audio/([^\]]+)\]\]`)
+	body = tmpAudioRegex.ReplaceAllStringFunc(body, func(match string) string {
+		parts := tmpAudioRegex.FindStringSubmatch(match)
+		if len(parts) < 2 {
+			return match
+		}
+		filename := parts[1]
+		srcPath := filepath.Join(s.NotesDir, "tmp-audio", filename)
+		dstPath := filepath.Join(s.NotesDir, "audio", filename)
+
+		if err := os.MkdirAll(filepath.Join(s.NotesDir, "audio"), 0755); err == nil {
+			if _, err := os.Stat(srcPath); err == nil {
+				if err := os.Rename(srcPath, dstPath); err == nil {
+					slog.Info("moved temp audio to audio", "filename", filename)
+					return "[[file:audio/" + filename + "]]"
+				} else {
+					slog.Warn("failed to move temp audio, keeping in tmp", "src", srcPath, "err", err)
+				}
+			}
+		}
+		return match
+	})
+
 	frontmatter := org.GenerateFrontmatter(req.Title, noteDate, tags, note.Identifier, req.HeroImage)
 	var content string
 	if body != "" {

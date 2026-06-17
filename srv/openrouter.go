@@ -120,7 +120,7 @@ func Transcribe(audioData []byte, format string) (string, error) {
 
 	// Build prompt with transcription hints
 	hints := loadTranscriptionHints()
-	prompt := "Transcribe this audio. Return only the transcription, no commentary." + hints
+	prompt := "Transcribe the spoken words in this audio exactly as spoken. Do not add any greeting, explanation, preamble, or commentary. Output ONLY the raw transcription text, nothing else." + hints
 
 	// Build multimodal message with audio
 	messages := []OpenRouterMessage{
