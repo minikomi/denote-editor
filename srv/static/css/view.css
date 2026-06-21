@@ -700,10 +700,10 @@ html, body {
 /* Single images (not in grid, not in wrapper) - uncaptioned */
 .zen-view-body p > img.org-image:only-child,
 .zen-view-body > img.org-image {
-    max-width: 100%;
+    max-width: min(85%, 600px);
     height: auto;
     border-radius: 6px;
-    margin: 16px 0;
+    margin: 16px auto;
     display: block;
     box-shadow: 0 0 1px rgba(0,0,0,0.35), 0 4px 12px rgba(0,0,0,0.15);
     cursor: pointer;
@@ -718,7 +718,9 @@ html, body {
 
 /* Captioned single image wrapper */
 .zen-view-body p > .org-image-wrapper:only-child {
-    margin: 0;
+    margin: 0 auto;
+    display: block;
+    max-width: min(85%, 600px);
 }
 
 .zen-view-body p:not(:empty) {
@@ -1191,8 +1193,10 @@ html.modal-open body {
     
     /* Single images smaller on mobile (not in grid or wrapper) */
     .zen-view-body p > img.org-image:only-child,
-    .zen-view-body > img.org-image {
-        max-width: 60%;
+    .zen-view-body > img.org-image,
+    .zen-view-body p > .org-image-wrapper:only-child {
+        max-width: min(90%, 500px);
+        margin: 12px auto;
     }
     
     /* Grid wrappers: flex to fill row on mobile */
