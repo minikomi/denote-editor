@@ -3,12 +3,10 @@
   "short_name": "Denote",
   "description": "Quick note capture",
   "start_url": "/",
-  "id": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#f5f3e8",
   "theme_color": "#2563eb",
-  "prefer_related_applications": false,
   "icons": [
     {
       "src": "/static/icons/icon-192.png",

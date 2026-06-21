@@ -2587,6 +2587,62 @@ func (s *Server) HandleMapsEmbed(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(result)
 }
 
+// generateBasicTags extracts basic tags from a URL and title as fallback
+func generateBasicTags(targetURL, title string) []string {
+	tags := make(map[string]bool)
+
+	// Extract domain as a tag
+	if u, err := url.Parse(targetURL); err == nil {
+		domain := u.Hostname()
+		domain = strings.TrimPrefix(domain, "www.")
+		// Use first part of domain as tag
+		parts := strings.Split(domain, ".")
+		if len(parts) >= 2 {
+			tag := strings.ToLower(parts[0])
+			if tag != "" {
+				tags[tag] = true
+			}
+		}
+		// Add common site suffixes as tags
+		if strings.Contains(domain, "github") {
+			tags["code"] = true
+		} else if strings.Contains(domain, "youtube") || strings.Contains(domain, "youtu.be") || strings.Contains(domain, "vimeo") {
+			tags["video"] = true
+		} else if strings.Contains(domain, "news") || strings.Contains(domain, "nytimes") || strings.Contains(domain, "reuters") || strings.Contains(domain, "bloomberg") || strings.Contains(domain, "bbc") || strings.Contains(domain, "cnn") {
+			tags["news"] = true
+		} else if strings.Contains(domain, "wikipedia") || strings.Contains(domain, "wiki") {
+			tags["reference"] = true
+		} else if strings.Contains(domain, "blog") || strings.Contains(domain, "medium") || strings.Contains(domain, "substack") {
+			tags["blog"] = true
+		} else if strings.Contains(domain, "docs") || strings.Contains(domain, "documentation") {
+			tags["docs"] = true
+		} else if strings.Contains(domain, "reddit") {
+			tags["discussion"] = true
+		}
+	}
+
+	// Extract keywords from title
+	if title != "" {
+		keywords := []string{"guide", "tutorial", "review", "how-to", "overview", "analysis", "introduction", "comparison", "best", "tips"}
+		titleLower := strings.ToLower(title)
+		for _, kw := range keywords {
+			if strings.Contains(titleLower, kw) {
+				tags[kw] = true
+			}
+		}
+	}
+
+	// Always include bookmark tag
+	tags["bookmark"] = true
+
+	var result []string
+	for t := range tags {
+		result = append(result, t)
+	}
+	sort.Strings(result)
+	return result
+}
+
 // HandleKagiSummarize calls Kagi Universal Summarizer API
 func (s *Server) HandleKagiSummarize(w http.ResponseWriter, r *http.Request) {
 	if s.KagiAPIKey == "" {
@@ -2642,10 +2698,29 @@ func (s *Server) HandleKagiSummarize(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Generate tags from the title and summary content
+	title := kagiResp.Data.Title
+	summary := kagiResp.Data.Output
+	var tags []string
+
+	// Try OpenRouter for smart tag generation from summary+title
+	tagText := title
+	if summary != "" {
+		tagText += "\n\n" + summary
+	}
+	suggestedTags, err := SuggestTagsOnly(tagText)
+	if err == nil && len(suggestedTags) > 0 {
+		tags = suggestedTags
+	} else {
+		// Fallback: generate basic tags from URL/title
+		tags = generateBasicTags(targetURL, title)
+	}
+
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{
-		"summary": kagiResp.Data.Output,
-		"title":   kagiResp.Data.Title,
+	json.NewEncoder(w).Encode(map[string]any{
+		"summary": summary,
+		"title":   title,
+		"tags":    tags,
 	})
 }
 

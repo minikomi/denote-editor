@@ -58,6 +58,7 @@ var (
 	rawUrlRe      = regexp.MustCompile(`(https?://[^\s<>"]+)`)
 	attachmentRe  = regexp.MustCompile(`attachment:([^\s]+)`)
 	headingTagsRe = regexp.MustCompile(`\s+:(\w+:)+$`)
+	youtubeUrlRe  = regexp.MustCompile(`^https://(?:www\.|m\.)?(?:youtube\.com/watch\?v=|youtu\.be/|youtube\.com/embed/)([A-Za-z0-9_-]{11})(?:[?&].*)?$`)
 	mapsUrlRe     = regexp.MustCompile(`^https://maps\.app\.goo\.gl/[A-Za-z0-9]+(?:\?.*)?$`)
 
 	// DEADLINE and SCHEDULED patterns
@@ -1448,6 +1449,30 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 			continue
 		}
 
+		// Handle standalone YouTube links - embed video
+		if youtubeUrlRe.MatchString(trimmed) {
+			// Clear pending caption (not an image)
+			pendingCaption = ""
+			matches := youtubeUrlRe.FindStringSubmatch(trimmed)
+			videoID := matches[1]
+			embedURL := "https://www.youtube.com/embed/" + videoID
+			sb.WriteString(`<div class="youtube-embed">`)
+			sb.WriteString(`<div class="youtube-iframe-container">`)
+			sb.WriteString(`<iframe src="` + embedURL + `"`)
+			sb.WriteString(` loading="lazy"`)
+			sb.WriteString(` allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"`)
+			sb.WriteString(` allowfullscreen`)
+			sb.WriteString(`></iframe>`)
+			sb.WriteString(`</div>`)
+			sb.WriteString(`<a href="` + html.EscapeString(trimmed) + `" class="youtube-link" target="_blank" rel="noopener">`)
+			sb.WriteString(`<svg class="youtube-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>`)
+			sb.WriteString(`<span class="youtube-text">Watch on YouTube</span>`)
+			sb.WriteString(`<svg class="youtube-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17L17 7M17 7H7M17 7v10"/></svg>`)
+			sb.WriteString(`</a>`)
+			sb.WriteString("</div>\n")
+			continue
+		}
+
 		// Regular paragraph - collect consecutive non-blank lines
 		// Single newlines become <br>, blank lines create new paragraphs
 		var paragraphLines []string
@@ -1485,6 +1510,10 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 			}
 			// Stop at attachments
 			if strings.HasPrefix(nextTrimmed, "attachment:") {
+				break
+			}
+			// Stop at YouTube links
+			if youtubeUrlRe.MatchString(nextTrimmed) {
 				break
 			}
 			// Stop at maps links

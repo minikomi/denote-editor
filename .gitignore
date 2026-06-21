@@ -36,3 +36,6 @@ testnotes/
 
 # Local dev workspace
 tmp/
+denote-web
+publish
+*.txt

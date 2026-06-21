@@ -301,23 +301,9 @@
             bookmarkSummaryTextarea.value = formattedSummary;
             renderSummaryPreview(formattedSummary);
 
-            // Suggest tags based on summary (non-blocking, ignore errors)
-            if (data.summary) {
-                try {
-                    const tagsResp = await fetch('/api/suggest-tags', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ text: data.summary })
-                    });
-                    if (tagsResp.ok) {
-                        const tagsData = await tagsResp.json();
-                        if (tagsData.tags && tagsData.tags.length > 0) {
-                            bookmarkTagsInput.value = tagsData.tags.join(', ');
-                        }
-                    }
-                } catch (tagsErr) {
-                    // Ignore tag errors, not critical
-                }
+            // Use tags from server response (generated alongside summary)
+            if (data.tags && data.tags.length > 0) {
+                bookmarkTagsInput.value = data.tags.join(', ');
             }
 
             bookmarkTitleInput.focus();

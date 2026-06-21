@@ -76,11 +76,11 @@ cd /home/exedev/denote-web
 
 # Publish jitensha.coffee
 ./publish-notes -out ./jitensha-published -site jitensha.coffee
-rsync -av --delete ./jitensha-published/ ~/jitensha-published/
+rsync -av ./jitensha-published/ ~/jitensha-published/
 
 # Publish poyo.co
 ./publish-notes -out ./published -site poyo.co
-rsync -av --delete ./published/ ~/published/
+rsync -av ./published/ ~/published/
 ```
 
 ### Both Sites
