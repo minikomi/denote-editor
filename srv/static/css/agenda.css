@@ -1,8 +1,7 @@
 * { box-sizing: border-box; }
 
 html, body {
-    margin: 0;
-    padding: 0;
+    margin: 0; padding: 0;
     min-height: 100%;
     background: #f5f3e8;
     font-family: 'Iosevka SS14 Web', 'Fira Code', 'SF Mono', Consolas, monospace;
@@ -10,26 +9,19 @@ html, body {
     color: #222;
 }
 
-.agenda-page {
-    max-width: 720px;
-    margin: 0 auto;
-    padding: 0 12px;
-}
+.agenda-page { max-width: 600px; margin: 0 auto; padding: 0 10px; }
 
 .agenda-header {
-    position: sticky;
-    top: 0;
-    display: flex;
-    align-items: center;
-    padding: 12px 0;
+    position: sticky; top: 0;
+    display: flex; align-items: center;
+    padding: 10px 0;
     background: #f5f3e8;
     border-bottom: 1px solid #ddd;
-    z-index: 100;
-    gap: 10px;
+    z-index: 100; gap: 8px;
 }
 
 .agenda-back {
-    width: 36px; height: 36px;
+    width: 34px; height: 34px;
     display: flex; align-items: center; justify-content: center;
     color: #888; text-decoration: none;
 }
@@ -37,87 +29,61 @@ html, body {
 
 .agenda-title {
     font-family: 'Iosevka SS14 Web', Georgia, serif;
-    font-size: 20px; font-weight: 500;
+    font-size: 18px; font-weight: 500;
     margin: 0; flex: 1;
 }
 
-.agenda-nav { display: flex; gap: 6px; }
 .agenda-nav-link {
-    font-size: 16px; padding: 6px;
+    font-size: 15px; padding: 5px;
     color: #666; text-decoration: none;
 }
 .agenda-nav-link:hover { background: #eceadf; border-radius: 4px; }
 
 .agenda-filters {
-    display: flex; gap: 6px;
-    padding: 10px 0;
+    display: flex; gap: 4px;
+    padding: 8px 0;
 }
 .agenda-filter {
-    font-size: 11px; padding: 4px 10px;
-    text-decoration: none;
-    color: #666; background: transparent;
+    font-size: 11px; padding: 3px 8px;
+    text-decoration: none; color: #666;
 }
 .agenda-filter:hover { color: #333; }
 .agenda-filter.active { color: #8b7355; font-weight: 700; }
 
-/* ================================================================
-   TEXT-ONLY AGENDA
-   ================================================================ */
+/* ==================== AGENDA BODY ==================== */
 
-.agenda-table-wrap {
-    padding: 8px 0 100px;
-}
+.agenda-wrap { padding: 8px 0 100px; }
+.agenda-empty { padding: 60px 0; color: #888; font-size: 13px; }
 
-.agenda-empty {
-    padding: 60px 20px;
-    color: #888;
-    font-size: 13px;
-}
-
-/* ---- section ---- */
-.agenda-section {
-    margin-bottom: 20px;
-}
+.agenda-section { margin-bottom: 18px; }
 
 .agenda-section-header {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-    padding: 2px 0 2px;
+    padding: 2px 0;
     border-bottom: 1px solid #ccc;
-    margin-bottom: 2px;
+    margin-bottom: 4px;
 }
-
-.agenda-section-title {
+.agenda-header-date {
     font-weight: 700;
-    font-size: 12px;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
+    font-size: 13px;
 }
-
-.agenda-section-subtitle {
-    font-size: 11px;
-    color: #888;
-}
-
 .agenda-section-count {
     font-size: 10px;
     color: #aaa;
-    margin-left: auto;
+    margin-left: 8px;
 }
 
-.agenda-section-overdue .agenda-section-title { color: #b91c1c; }
+.agenda-section-overdue .agenda-header-date { color: #b91c1c; }
 
-/* ---- row ---- */
-.agenda-row {
+/* ---- item rows ---- */
+.agenda-item {
     display: flex;
     align-items: baseline;
     gap: 6px;
-    padding: 1px 0;
+    padding: 1px 0 1px 20px;
     line-height: 1.6;
 }
 
-.agenda-cell-time {
+.agenda-item-time {
     font-size: 12px;
     color: #888;
     min-width: 5ch;
@@ -125,41 +91,15 @@ html, body {
     flex-shrink: 0;
 }
 
-.agenda-cell-state {
-    min-width: 4.5ch;
+.agenda-item-state {
+    min-width: 4ch;
     flex-shrink: 0;
     text-align: center;
 }
 
-.agenda-cell-text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agenda-item-text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.agenda-cell-note {
-    font-size: 11px;
-    color: #aaa;
-    overflow: hidden; text-overflow: ellipsis;
-    white-space: nowrap; max-width: 100px;
-    flex-shrink: 0;
-}
-
-.agenda-cell-icon {
-    font-size: 11px;
-    flex-shrink: 0; width: 16px; text-align: center;
-}
-
-.agenda-cell-when {
-    font-size: 11px;
-    color: #888;
-    white-space: nowrap;
-    flex-shrink: 0;
-    min-width: 8ch;
-    text-align: right;
-}
-
-.agenda-pri {
-    font-size: 10px;
-    font-weight: 700;
-    margin-right: 2px;
-}
+.agenda-pri { font-size: 10px; font-weight: 700; margin-right: 2px; }
 .agenda-pri-a { color: #dc2626; }
 .agenda-pri-b { color: #ca8a04; }
 .agenda-pri-c { color: #16a34a; }
@@ -168,18 +108,15 @@ html, body {
 .agenda-label:hover { text-decoration: underline; }
 .agenda-label-done { text-decoration: line-through; color: #bbb !important; }
 
-/* ===== Toggle buttons ===== */
+/* ---- toggles ---- */
 .agenda-toggle {
     border: none; background: none;
     cursor: pointer; padding: 1px 3px;
     border-radius: 2px;
     -webkit-tap-highlight-color: transparent;
-    line-height: 1;
-    font-family: inherit;
-    font-size: 11px;
+    line-height: 1; font-family: inherit; font-size: 11px;
 }
 .agenda-toggle:hover { background: #eceadf; }
-.agenda-toggle:active { opacity: 0.6; }
 .agenda-toggle-loading { opacity: 0.3; pointer-events: none; }
 
 .agenda-toggle-checkbox { font-size: 12px; color: #8b7355; }
@@ -193,38 +130,21 @@ html, body {
 .agenda-state-next, .agenda-state-started { color: #0891b2; }
 .agenda-state-cancelled { color: #888; }
 
-/* ===== Now bar ===== */
-.agenda-row-now {
-    display: flex;
-    align-items: center;
-    padding: 1px 0;
-    user-select: none;
-}
-
-.agenda-cell-now-bar {
+/* ---- now bar ---- */
+.agenda-now {
     display: flex;
     align-items: center;
     gap: 6px;
-    width: 100%;
+    padding: 1px 0 1px 20px;
+    user-select: none;
 }
-
-.agenda-now-line {
-    flex: 1;
-    border-top: 1px dashed #b91c1c;
-}
-
+.agenda-now-line { flex: 1; border-top: 1px dashed #b91c1c; }
 .agenda-now-label {
-    font-size: 11px;
-    font-weight: 600;
-    color: #b91c1c;
-    white-space: nowrap;
-    flex-shrink: 0;
+    font-size: 11px; font-weight: 600;
+    color: #b91c1c; white-space: nowrap; flex-shrink: 0;
 }
 
-@media (max-width: 540px) {
-    .agenda-cell-note { display: none; }
-}
 @media (max-width: 480px) {
-    .agenda-page { padding: 0 8px; }
-    .agenda-title { font-size: 18px; }
+    .agenda-page { padding: 0 6px; }
+    .agenda-title { font-size: 16px; }
 }

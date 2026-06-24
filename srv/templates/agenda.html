@@ -24,43 +24,37 @@
         <a href="/agenda?range=all" class="agenda-filter{{if eq .Range "all"}} active{{end}}">All</a>
     </div>
 
-    <div class="agenda-table-wrap">
+    <div class="agenda-wrap">
         {{if eq (len .Sections) 0}}
         <div class="agenda-empty">No scheduled items or deadlines found.</div>
         {{else}}
         {{range .Sections}}
         <div class="agenda-section agenda-section-{{.Key}}">
             <div class="agenda-section-header">
-                <span class="agenda-section-title">{{.Title}}</span>
-                <span class="agenda-section-subtitle">{{.Subtitle}}</span>
+                <span class="agenda-header-date">{{.Subtitle}}</span>
                 <span class="agenda-section-count">{{.Count}}</span>
             </div>
             {{range .Items}}
             {{if .IsNowMarker}}
-            <div class="agenda-row-now">
-                <div class="agenda-cell-now-bar">
-                    <span class="agenda-now-line"></span>
-                    <span class="agenda-now-label">now {{.Distance}}</span>
-                    <span class="agenda-now-line"></span>
-                </div>
+            <div class="agenda-now">
+                <span class="agenda-now-line"></span>
+                <span class="agenda-now-label">now {{.Distance}}</span>
+                <span class="agenda-now-line"></span>
             </div>
             {{else}}
-            <div class="agenda-row" data-note="{{.NoteID}}" data-line="{{.LineNumber}}" data-checkbox="{{.IsCheckbox}}">
-                <div class="agenda-cell-time">{{.TimeStr}}</div>
-                <div class="agenda-cell-state">
+            <div class="agenda-item" data-note="{{.NoteID}}" data-line="{{.LineNumber}}" data-checkbox="{{.IsCheckbox}}">
+                <span class="agenda-item-time">{{.TimeStr}}</span>
+                <span class="agenda-item-state">
                     {{if .IsCheckbox}}
-                    <button type="button" class="agenda-toggle agenda-toggle-checkbox{{if .IsChecked}} agenda-checked{{end}}" title="Toggle">{{if .IsChecked}}☑{{else}}☐{{end}}</button>
+                    <button type="button" class="agenda-toggle agenda-toggle-checkbox{{if .IsChecked}} agenda-checked{{end}}">{{if .IsChecked}}☑{{else}}☐{{end}}</button>
                     {{else if .State}}
-                    <button type="button" class="agenda-toggle agenda-toggle-state agenda-state-{{.State | lower}}" title="Toggle">{{.State}}</button>
+                    <button type="button" class="agenda-toggle agenda-toggle-state agenda-state-{{.State | lower}}">{{.State}}</button>
                     {{end}}
-                </div>
-                <div class="agenda-cell-text">
+                </span>
+                <span class="agenda-item-text">
                     {{if .Priority}}<span class="agenda-pri agenda-pri-{{.Priority | lower}}">#{{.Priority}}</span>{{end}}
                     <a href="/note/{{.NoteID}}/edit" class="agenda-label{{if or (eq .State "DONE") (eq .State "CANCELLED") .IsChecked}} agenda-label-done{{end}}">{{.Text}}</a>
-                </div>
-                <div class="agenda-cell-note">{{.NoteTitle}}</div>
-                <div class="agenda-cell-icon">{{if .IsDeadline}}⏰{{else}}📅{{end}}</div>
-                <div class="agenda-cell-when">{{.Distance}}</div>
+                </span>
             </div>
             {{end}}
             {{end}}
@@ -71,7 +65,7 @@
 </div>
 <script>
 (function() {
-    const wrap = document.querySelector('.agenda-table-wrap');
+    const wrap = document.querySelector('.agenda-wrap');
     if (!wrap) return;
 
     wrap.addEventListener('click', async (e) => {
@@ -79,11 +73,11 @@
         if (!toggle) return;
         e.preventDefault();
 
-        const row = toggle.closest('.agenda-row');
-        if (!row) return;
-        const noteId = row.dataset.note;
-        const line = parseInt(row.dataset.line, 10);
-        const isCheckbox = row.dataset.checkbox === 'true';
+        const item = toggle.closest('[data-note]');
+        if (!item) return;
+        const noteId = item.dataset.note;
+        const line = parseInt(item.dataset.line, 10);
+        const isCheckbox = item.dataset.checkbox === 'true';
 
         toggle.classList.add('agenda-toggle-loading');
 
@@ -96,7 +90,7 @@
             if (!resp.ok) throw new Error('Toggle failed');
             const result = await resp.json();
 
-            const label = row.querySelector('.agenda-label');
+            const label = item.querySelector('.agenda-label');
             if (isCheckbox) {
                 toggle.textContent = result.state === 'checked' ? '☑' : '☐';
                 toggle.classList.toggle('agenda-checked', result.state === 'checked');

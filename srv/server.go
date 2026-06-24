@@ -1661,14 +1661,14 @@ func (s *Server) HandleAgenda(w http.ResponseWriter, r *http.Request) {
 	endDateStr := endDt.Format("Mon Jan 2")
 	monthEnd := nextMonthStart.AddDate(0, 0, -1)
 
-	addSection("Today", today.Format("Mon Jan 2"), "today", todayItems)
-	addSection("Tomorrow", tomorrow.Format("Mon Jan 2"), "tomorrow", tomorrowItems)
-	addSection("This Week", thisWeekMonday.Format("Mon Jan 2")+" — "+thisWeekSunday.Format("Mon Jan 2"), "this-week", thisWeekItems)
-	addSection("Next Week", nextWeekMonday.Format("Mon Jan 2")+" — "+nextWeekSunday.Format("Mon Jan 2"), "next-week", nextWeekItems)
-	addSection("This Month", thisMonthStart.Format("Jan 2006")+" — "+monthEnd.Format("Jan 2"), "this-month", thisMonthItems)
-	addSection("Future", endDateStr+"+", "future", futureItems)
-	addSection("Unscheduled", "TODOs without dates", "unscheduled", unscheduledItems)
-	addSection("Overdue", "Past deadlines", "overdue", overdueItems)
+	addSection("", today.Format("Mon Jan 2"), "today", todayItems)
+	addSection("", tomorrow.Format("Mon Jan 2"), "tomorrow", tomorrowItems)
+	addSection("", thisWeekMonday.Format("Mon Jan 2")+" — "+thisWeekSunday.Format("Mon Jan 2"), "this-week", thisWeekItems)
+	addSection("", nextWeekMonday.Format("Mon Jan 2")+" — "+nextWeekSunday.Format("Mon Jan 2"), "next-week", nextWeekItems)
+	addSection("", thisMonthStart.Format("Jan 2006")+" — "+monthEnd.Format("Jan 2"), "this-month", thisMonthItems)
+	addSection("", endDateStr+"+", "future", futureItems)
+	addSection("", "No date", "unscheduled", unscheduledItems)
+	addSection("", "Overdue", "overdue", overdueItems)
 
 	data := struct {
 		Sections     []AgendaSection
