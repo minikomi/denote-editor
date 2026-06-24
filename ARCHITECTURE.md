@@ -688,6 +688,86 @@ type TodoItem struct {
 
 ---
 
+## Agenda Page (`/agenda`)
+
+Org-super-agenda style proximity-based section view. URL: `GET /agenda?range=week|month|all`
+
+### Section Buckets
+
+Items are grouped into ordered sections by their date proximity to today:
+
+| Section | Bucket | Style | Shows completed?
+|---------|--------|-------|-----------------
+| Overdue | Past deadlines & past scheduled (same week) | Red header | No (clutter)
+| Today | Scheduled/Deadline matches today | Yellow header | Yes
+| Tomorrow | Scheduled/Deadline matches tomorrow | Yellow header | Yes
+| This Week | Mon-Sun of current week | Green header | Yes
+| Next Week | Mon-Sun of next week | Green header | Yes
+| This Month | Rest of current month | Blue header | Yes
+| Future | Beyond this month (up to range limit) | Purple header | Yes
+| Unscheduled | TODOs without SCHEDULED or DEADLINE | Gray header | No (clutter)
+
+**Range parameter** controls how far Future extends:
+- `week` (default): 7 days
+- `month`: 30 days
+- `all`: 10 years out
+
+### Now Bar
+
+In the **Today** section, a pulsing "Now — HH:MM" marker is inserted among time-ordered items:
+- Items without time (all-day) appear first
+- Timed items sorted ascending by time
+- The now bar is placed before the first item with time >= current time
+- If all items are in the past, it appears at the bottom
+- Red dot + gradient line styling, with a CSS pulsing animation
+
+### Completed Item Filtering
+
+**Hidden from** Overdue and Unscheduled sections (past clutter).
+**Visible in** Today, Tomorrow, This Week, Next Week, This Month, Future (future planning context).
+
+Completed items are displayed with strikethrough (`.agenda-label-done` class).
+
+### Data Structures
+
+```go
+type AgendaItem struct {
+    org.TodoItem
+    IsDeadline  bool   // true = deadline, false = scheduled
+    DateStr     string // formatted date string e.g. "Jun 25"
+    TimeStr     string // time if present e.g. "14:00"
+    Distance    string // relative label e.g. "3 days away", "Due today"
+    IsNowMarker bool   // true = this is the "now" indicator row
+}
+
+type AgendaSection struct {
+    Title    string       // e.g. "Overdue", "Today", "This Week"
+    Subtitle string       // date range subtitle e.g. "Mon Jun 22 — Sun Jun 28"
+    Key      string       // section key for CSS styling
+    Count    int          // number of items
+    Items    []AgendaItem // items in this section
+}
+```
+
+### Inline Toggle
+
+Each item row has a toggle button (cycling TODO→DONE or checkbox ☐→☑).
+The toggle calls `POST /api/note/{id}/toggle-todo` with `{line, checkbox}` JSON.
+On success, the button state and strikethrough update in-place.
+A loading class prevents double-taps.
+
+### Row Layout (CSS Grid)
+
+| Cell | Column | Note
+|------|--------|------
+| `.agenda-cell-state` | 52px | Toggle button
+| `.agenda-cell-text` | 1fr | Title + priority badge + edit link
+| `.agenda-cell-note` | auto | Source note title (hidden < 540px)
+| `.agenda-cell-icon` | 26px | 📅 (scheduled) / ⏰ (deadline)
+| `.agenda-cell-when` | auto | Distance label with colored background
+
+---
+
 ## API Endpoints
 
 ### Page Routes

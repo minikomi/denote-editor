@@ -231,6 +231,50 @@ html, body {
 .agenda-state-next, .agenda-state-started { background: #17a2b8; color: #fff; }
 .agenda-state-cancelled { background: #6c757d; color: #fff; }
 
+/* ===== Now bar marker ===== */
+.agenda-row-now {
+    display: flex !important;
+    align-items: center;
+    padding: 4px 12px;
+    background: #f5f3e8;
+    border-bottom: 1px solid #e6e6e0;
+}
+
+.agenda-cell-now-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    user-select: none;
+}
+
+.agenda-now-dot {
+    color: #dc2626;
+    font-size: 10px;
+    line-height: 1;
+    animation: agenda-now-pulse 2s ease-in-out infinite;
+}
+
+@keyframes agenda-now-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+}
+
+.agenda-now-label {
+    font-family: 'Iosevka SS14 Web', monospace;
+    font-size: 11px;
+    font-weight: 600;
+    color: #dc2626;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.agenda-now-line {
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(to right, #dc2626, transparent);
+}
+
 /* Narrow: hide note column */
 @media (max-width: 540px) {
     .agenda-row { grid-template-columns: 44px 1fr 24px auto; gap: 5px; }

@@ -36,6 +36,15 @@
                 <span class="agenda-group-count">{{.Count}}</span>
             </div>
             {{range .Items}}
+            {{if .IsNowMarker}}
+            <div class="agenda-row agenda-row-now">
+                <div class="agenda-cell-now-bar" colspan="5">
+                    <span class="agenda-now-dot">●</span>
+                    <span class="agenda-now-label">Now — {{.Distance}}</span>
+                    <span class="agenda-now-line"></span>
+                </div>
+            </div>
+            {{else}}
             <div class="agenda-row" data-note="{{.NoteID}}" data-line="{{.LineNumber}}" data-checkbox="{{.IsCheckbox}}">
                 <div class="agenda-cell-state">
                     {{if .IsCheckbox}}
@@ -52,6 +61,7 @@
                 <div class="agenda-cell-icon">{{if .IsDeadline}}⏰{{else}}📅{{end}}</div>
                 <div class="agenda-cell-when">{{.Distance}}{{if .TimeStr}} {{.TimeStr}}{{end}}</div>
             </div>
+            {{end}}
             {{end}}
         </div>
         {{end}}

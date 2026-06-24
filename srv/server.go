@@ -1394,10 +1394,11 @@ func (s *Server) HandleAPITodos(w http.ResponseWriter, r *http.Request) {
 // AgendaItem represents a scheduled or deadline item for the agenda view
 type AgendaItem struct {
 	org.TodoItem
-	IsDeadline bool   // true = deadline, false = scheduled
-	DateStr    string // formatted date string
-	TimeStr    string // time if present (e.g., "14:00")
-	Distance   string // relative distance like "3 days away", "overdue 2 days"
+	IsDeadline  bool   // true = deadline, false = scheduled
+	DateStr     string // formatted date string
+	TimeStr     string // time if present (e.g., "14:00")
+	Distance    string // relative distance like "3 days away", "overdue 2 days"
+	IsNowMarker bool   // true = this is the "now" indicator row
 }
 
 // AgendaSection groups items into a proximity-based section
@@ -1459,7 +1460,8 @@ func (s *Server) HandleAgenda(w http.ResponseWriter, r *http.Request) {
 	for _, note := range notes {
 		todos := org.ExtractTodos(note)
 		for _, todo := range todos {
-			// Include all items (completed too) so users can see history and tap to toggle
+			// Keep completed items in Today/Tomorrow/Week sections for reference.
+			// Hide completed items in Overdue and Unscheduled to reduce clutter.
 
 			// Has deadline?
 			if todo.Deadline != nil {
@@ -1476,6 +1478,10 @@ func (s *Server) HandleAgenda(w http.ResponseWriter, r *http.Request) {
 				daysDiff := int(d.Sub(today).Hours() / 24)
 
 				if d.Before(today) {
+					// Skip completed items in overdue — clutter
+					if isCompleted(todo) {
+						continue
+					}
 					if daysDiff == -1 {
 						item.Distance = "Yesterday"
 					} else {
@@ -1522,6 +1528,10 @@ func (s *Server) HandleAgenda(w http.ResponseWriter, r *http.Request) {
 				daysDiff := int(d.Sub(today).Hours() / 24)
 
 				if d.Before(today) {
+					// Skip completed items in overdue
+					if isCompleted(todo) {
+						continue
+					}
 					if daysDiff == -1 {
 						item.Distance = "Yesterday"
 					} else {
@@ -1553,15 +1563,60 @@ func (s *Server) HandleAgenda(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 
-			// Unscheduled TODO
+			// Unscheduled TODO: skip completed items
+		if !isCompleted(todo) {
 			unscheduledItems = append(unscheduledItems, AgendaItem{
 				TodoItem: todo,
 				Distance: "No date",
 			})
 		}
+		}
 	}
 
+	// Insert the org-agenda "now" bar marker in today items
+	// Sort: items without time first (all-day), then time-ordered items
+	sort.SliceStable(todayItems, func(i, j int) bool {
+		ti, tj := todayItems[i], todayItems[j]
+		hasTimeI := ti.TimeStr != ""
+		hasTimeJ := tj.TimeStr != ""
+		if hasTimeI != hasTimeJ {
+			return !hasTimeI // no-time items first
+		}
+		if hasTimeI && hasTimeJ {
+			return ti.TimeStr < tj.TimeStr
+		}
+		// Both no-time: deadlines before scheduled
+		if ti.IsDeadline != tj.IsDeadline {
+			return ti.IsDeadline
+		}
+		return priorityRank(ti.Priority) < priorityRank(tj.Priority)
+	})
+
+	// Find where to insert the now marker: after all no-time items,
+	// before the first timed item that is >= current time.
+	nowTimeStr := now.Format("15:04")
+	nowIdx := len(todayItems)
+	for i, item := range todayItems {
+		if item.TimeStr != "" && item.TimeStr >= nowTimeStr {
+			nowIdx = i
+			break
+		}
+	}
+	// If all timed items are in the past, put marker after them (at end).
+	// If all are in the future, it'll be before the first timed item.
+
+	// Build new slice with now marker inserted
+	todayWithNow := make([]AgendaItem, 0, len(todayItems)+1)
+	todayWithNow = append(todayWithNow, todayItems[:nowIdx]...)
+	todayWithNow = append(todayWithNow, AgendaItem{
+		IsNowMarker: true,
+		Distance:    now.Format("15:04"),
+	})
+	todayWithNow = append(todayWithNow, todayItems[nowIdx:]...)
+	todayItems = todayWithNow
+
 	// Sort each section by deadline-first, then priority, then title
+	// NOTE: todayItems is not re-sorted here — it keeps time-order with the now marker
 	sortFn := func(items []AgendaItem) {
 		sort.Slice(items, func(i, j int) bool {
 			// Deadlines before scheduled
@@ -1579,7 +1634,7 @@ func (s *Server) HandleAgenda(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	sortFn(overdueItems)
-	sortFn(todayItems)
+	// NOTE: todayItems not sorted here — it keeps time-order with the now marker
 	sortFn(tomorrowItems)
 	sortFn(thisWeekItems)
 	sortFn(nextWeekItems)
@@ -1656,6 +1711,11 @@ func priorityRank(p string) int {
 	default:
 		return 3
 	}
+}
+
+// isCompleted returns true if the todo is in a done/cancelled state
+func isCompleted(todo org.TodoItem) bool {
+	return todo.State == "DONE" || todo.State == "CANCELLED" || todo.IsChecked
 }
 
 
