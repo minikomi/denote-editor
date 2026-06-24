@@ -1,6 +1,4 @@
-* {
-    box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 html, body {
     margin: 0;
@@ -13,7 +11,7 @@ html, body {
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     color: #222;
     min-height: 100vh;
-    max-width: 680px;
+    max-width: 860px;
     margin: 0 auto;
     padding: 0 16px;
 }
@@ -31,77 +29,50 @@ html, body {
 }
 
 .agenda-back {
-    width: 40px;
-    height: 40px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: #888;
-    text-decoration: none;
+    width: 40px; height: 40px;
+    display: flex; align-items: center; justify-content: center;
+    color: #888; text-decoration: none;
     border-radius: 6px;
     transition: background 0.15s, color 0.15s;
 }
-
-.agenda-back:hover {
-    background: #eceadf;
-    color: #555;
-}
+.agenda-back:hover { background: #eceadf; color: #555; }
 
 .agenda-title {
     font-family: 'Iosevka SS14 Web', Georgia, serif;
-    font-size: 24px;
-    font-weight: 500;
-    margin: 0;
-    flex: 1;
+    font-size: 24px; font-weight: 500;
+    margin: 0; flex: 1;
 }
 
-.agenda-nav {
-    display: flex;
-    gap: 8px;
-}
-
+.agenda-nav { display: flex; gap: 8px; }
 .agenda-nav-link {
-    font-size: 18px;
-    padding: 8px;
-    color: #666;
-    text-decoration: none;
-    border-radius: 6px;
-    transition: background 0.15s;
+    font-size: 18px; padding: 8px;
+    color: #666; text-decoration: none;
+    border-radius: 6px; transition: background 0.15s;
 }
-
-.agenda-nav-link:hover {
-    background: #eceadf;
-}
+.agenda-nav-link:hover { background: #eceadf; }
 
 .agenda-filters {
-    display: flex;
-    gap: 8px;
+    display: flex; gap: 8px;
     padding: 16px 0;
     border-bottom: 1px solid #e6e6e0;
 }
-
 .agenda-filter {
     font-family: 'Iosevka SS14 Web', monospace;
-    font-size: 13px;
-    padding: 6px 14px;
-    border-radius: 16px;
-    text-decoration: none;
-    color: #666;
-    background: #eceadf;
+    font-size: 13px; padding: 6px 14px;
+    border-radius: 16px; text-decoration: none;
+    color: #666; background: #eceadf;
     transition: background 0.15s, color 0.15s;
 }
+.agenda-filter:hover { background: #e0ddd2; }
+.agenda-filter.active { background: #8b7355; color: #fff; }
 
-.agenda-filter:hover {
-    background: #e0ddd2;
-}
+/* ================================================================
+   TABLE-LIKE AGENDA
+   ================================================================ */
 
-.agenda-filter.active {
-    background: #8b7355;
-    color: #fff;
-}
-
-.agenda-list {
-    padding: 16px 0 100px;
+.agenda-table-wrap {
+    padding: 8px 0 100px;
+    overflow-x: auto;
 }
 
 .agenda-empty {
@@ -111,246 +82,168 @@ html, body {
     font-size: 16px;
 }
 
-/* Day grouping */
-.agenda-day {
-    margin-bottom: 20px;
-    background: #fff;
+/* ---- group (section + its rows) ---- */
+.agenda-group {
+    margin-bottom: 6px;
     border-radius: 8px;
-    border: 1px solid #e6e6e0;
     overflow: hidden;
+    background: #fff;
+    border: 1px solid #e6e6e0;
 }
 
-.agenda-day-today {
-    border-color: #8b7355;
-    box-shadow: 0 2px 8px rgba(139, 115, 85, 0.15);
-}
-
-.agenda-day-past {
-    opacity: 0.7;
-}
-
-.agenda-day-header {
-    display: flex;
+/* group header */
+.agenda-group-header {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
     align-items: center;
-    gap: 10px;
-    padding: 12px 16px;
-    background: #f8f6f0;
-    border-bottom: 1px solid #e6e6e0;
-}
-
-.agenda-day-today .agenda-day-header {
-    background: #f0ebe0;
-}
-
-.agenda-day-name {
-    font-family: 'Iosevka SS14 Web', Georgia, serif;
-    font-size: 14px;
-    font-weight: 600;
-    color: #4a4035;
-}
-
-.agenda-day-date {
+    gap: 8px;
+    padding: 7px 12px;
     font-family: 'Iosevka SS14 Web', monospace;
-    font-size: 12px;
-    color: #888;
-}
-
-.agenda-today-badge {
-    font-family: 'Iosevka SS14 Web', monospace;
-    font-size: 10px;
-    font-weight: 600;
-    padding: 2px 8px;
-    border-radius: 10px;
-    background: #8b7355;
-    color: #fff;
-    margin-left: auto;
-}
-
-.agenda-day-items {
-    padding: 8px 0;
-}
-
-/* Agenda items */
-.agenda-item {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    padding: 10px 16px;
-    text-decoration: none;
-    color: inherit;
-    transition: background 0.15s;
-}
-
-.agenda-item:hover {
-    background: #faf8f4;
-}
-
-.agenda-item-done {
-    opacity: 0.5;
-}
-
-.agenda-item-done .agenda-item-text {
-    text-decoration: line-through;
-}
-
-.agenda-item-overdue {
-    background: #fff5f5;
-}
-
-.agenda-item-overdue:hover {
-    background: #ffeded;
-}
-
-.agenda-item-type {
-    font-size: 16px;
-    width: 24px;
-    text-align: center;
-    flex-shrink: 0;
-    padding-top: 2px;
-}
-
-.agenda-deadline {
-    color: #dc3545;
-}
-
-.agenda-scheduled {
-    color: #28a745;
-}
-
-.agenda-item-content {
-    flex: 1;
-    min-width: 0;
-}
-
-.agenda-item-top {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
-}
-
-.agenda-item-text {
-    font-size: 14px;
-    line-height: 1.5;
-    color: #333;
-}
-
-.agenda-item-meta {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-top: 4px;
-    font-size: 12px;
-    color: #888;
-}
-
-.agenda-item-note {
-    font-family: 'Iosevka SS14 Web', Georgia, serif;
-}
-
-.agenda-item-time {
-    font-family: 'Iosevka SS14 Web', monospace;
-}
-
-.agenda-overdue-date {
-    font-family: 'Iosevka SS14 Web', monospace;
-    color: #dc3545;
-}
-
-/* State badges */
-.agenda-state {
-    display: inline-block;
-    font-family: 'Iosevka SS14 Web', monospace;
-    font-size: 10px;
-    font-weight: 600;
-    padding: 2px 6px;
-    border-radius: 3px;
-    text-transform: uppercase;
-    flex-shrink: 0;
-}
-
-.agenda-state-todo {
-    background: #dc3545;
-    color: #fff;
-}
-
-.agenda-state-doing {
-    background: #fd7e14;
-    color: #fff;
-}
-
-.agenda-state-done {
-    background: #28a745;
-    color: #fff;
-}
-
-.agenda-state-waiting {
-    background: #ffc107;
-    color: #333;
-}
-
-.agenda-state-next,
-.agenda-state-started {
-    background: #17a2b8;
-    color: #fff;
-}
-
-.agenda-state-cancelled {
-    background: #6c757d;
-    color: #fff;
-}
-
-.agenda-priority {
-    display: inline-block;
-    font-family: 'Iosevka SS14 Web', monospace;
-    font-size: 10px;
-    font-weight: 700;
-    padding: 2px 5px;
-    border-radius: 3px;
-    flex-shrink: 0;
-}
-
-.agenda-priority-a {
-    background: #ff6b6b;
-    color: #fff;
-}
-
-.agenda-priority-b {
-    background: #ffd93d;
-    color: #333;
-}
-
-.agenda-priority-c {
-    background: #6bcb77;
-    color: #fff;
-}
-
-/* Sections like "Overdue" */
-.agenda-section {
-    margin-bottom: 20px;
-}
-
-.agenda-section-header {
-    font-family: 'Iosevka SS14 Web', monospace;
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: #dc3545;
-    padding: 12px 0 8px;
-    border-bottom: 1px solid #ffcccc;
+    border-bottom: 1px solid rgba(0,0,0,0.06);
 }
 
+.agenda-group-header .agenda-group-title { font-weight: 700; }
+.agenda-group-header .agenda-group-subtitle {
+    font-weight: 400; font-size: 10px;
+    letter-spacing: 0; text-transform: none;
+    opacity: 0.7;
+}
+.agenda-group-count {
+    font-size: 10px; font-weight: 600;
+    padding: 1px 7px; border-radius: 8px;
+    background: rgba(0,0,0,0.06);
+    color: inherit;
+}
+
+/* group themes */
+.agenda-group-overdue .agenda-group-header { background: #fef2f2; color: #b91c1c; }
+.agenda-group-today .agenda-group-header { background: #fefce8; color: #a16207; }
+.agenda-group-tomorrow .agenda-group-header { background: #fffbeb; color: #a16207; }
+.agenda-group-this-week .agenda-group-header { background: #f0fdf4; color: #166534; }
+.agenda-group-next-week .agenda-group-header { background: #f0fdf4; color: #166534; }
+.agenda-group-this-month .agenda-group-header { background: #eff6ff; color: #1e40af; }
+.agenda-group-future .agenda-group-header { background: #faf5ff; color: #6b21a8; }
+.agenda-group-unscheduled .agenda-group-header { background: #f8f6f0; color: #57534e; }
+
+/* ---- data row ---- */
+.agenda-row {
+    display: grid;
+    grid-template-columns: 52px 1fr auto 26px auto;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border-bottom: 1px solid #f0ede5;
+    transition: background 0.1s;
+    font-size: 13px;
+    line-height: 1.4;
+}
+.agenda-row:last-child { border-bottom: none; }
+.agenda-row:hover { background: #faf8f4; }
+
+/* cells */
+.agenda-cell-state { text-align: center; }
+.agenda-cell-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.agenda-cell-note {
+    font-size: 11px; color: #aaa;
+    overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap; max-width: 120px;
+}
+.agenda-cell-icon { text-align: center; font-size: 12px; }
+.agenda-cell-when {
+    text-align: right;
+    font-family: 'Iosevka SS14 Web', monospace;
+    font-size: 11px;
+    font-weight: 500;
+    white-space: nowrap;
+    padding: 1px 7px;
+    border-radius: 4px;
+}
+
+/* Distance colors by group */
+.agenda-group-overdue .agenda-cell-when { background: #fef2f2; color: #dc2626; }
+.agenda-group-today .agenda-cell-when { background: #fef9c3; color: #a16207; }
+.agenda-group-tomorrow .agenda-cell-when { background: #fef9c3; color: #a16207; opacity: 0.85; }
+.agenda-group-this-week .agenda-cell-when { background: #dcfce7; color: #15803d; }
+.agenda-group-next-week .agenda-cell-when { background: #dcfce7; color: #16a34a; opacity: 0.8; }
+.agenda-group-this-month .agenda-cell-when { background: #dbeafe; color: #1d4ed8; }
+.agenda-group-future .agenda-cell-when { background: #f3e8ff; color: #7c3aed; }
+.agenda-group-unscheduled .agenda-cell-when { background: #e8e4d8; color: #888; }
+
+/* Priority inline badge */
+.agenda-pri {
+    display: inline-block;
+    font-family: 'Iosevka SS14 Web', monospace;
+    font-size: 9px; font-weight: 700;
+    padding: 1px 4px; border-radius: 3px;
+    vertical-align: middle; margin-right: 3px;
+}
+.agenda-pri-a { background: #ff6b6b; color: #fff; }
+.agenda-pri-b { background: #ffd93d; color: #333; }
+.agenda-pri-c { background: #6bcb77; color: #fff; }
+
+/* Label link */
+.agenda-label {
+    color: #333;
+    text-decoration: none;
+    vertical-align: middle;
+}
+.agenda-label:hover { color: #8b7355; }
+.agenda-label-done {
+    text-decoration: line-through;
+    color: #bbb !important;
+}
+
+/* ===== Toggle buttons ===== */
+.agenda-toggle {
+    border: none; background: none;
+    cursor: pointer; padding: 3px 4px;
+    border-radius: 3px;
+    transition: background 0.15s, transform 0.1s;
+    -webkit-tap-highlight-color: transparent;
+    line-height: 1;
+}
+.agenda-toggle:hover { background: rgba(139,115,85,0.1); }
+.agenda-toggle:active { transform: scale(0.92); }
+.agenda-toggle-loading { opacity: 0.4; pointer-events: none; }
+
+.agenda-toggle-checkbox { font-size: 16px; color: #8b7355; }
+.agenda-toggle-checkbox.agenda-checked { color: #28a745; }
+
+.agenda-toggle-state {
+    font-family: 'Iosevka SS14 Web', monospace;
+    font-size: 9px; font-weight: 600;
+    padding: 2px 5px; border-radius: 3px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+.agenda-state-todo { background: #dc3545; color: #fff; }
+.agenda-state-doing { background: #fd7e14; color: #fff; }
+.agenda-state-done { background: #28a745; color: #fff; }
+.agenda-state-waiting { background: #ffc107; color: #333; }
+.agenda-state-next, .agenda-state-started { background: #17a2b8; color: #fff; }
+.agenda-state-cancelled { background: #6c757d; color: #fff; }
+
+/* Narrow: hide note column */
+@media (max-width: 540px) {
+    .agenda-row { grid-template-columns: 44px 1fr 24px auto; gap: 5px; }
+    .agenda-cell-note { display: none; }
+}
 @media (max-width: 480px) {
-    .agenda-page {
-        padding: 0 12px;
+    .agenda-page { padding: 0 10px; }
+    .agenda-header { padding: 12px 0; }
+    .agenda-title { font-size: 20px; }
+    .agenda-row {
+        grid-template-columns: 38px 1fr 22px auto;
+        padding: 5px 8px; font-size: 12px; gap: 4px;
     }
-    
-    .agenda-header {
-        padding: 12px 0;
-    }
-    
-    .agenda-title {
-        font-size: 20px;
-    }
+    .agenda-cell-note { display: none; }
+    .agenda-toggle-state { font-size: 8px; padding: 1px 4px; }
 }

@@ -24,69 +24,82 @@
         <a href="/agenda?range=all" class="agenda-filter{{if eq .Range "all"}} active{{end}}">All</a>
     </div>
 
-    <div class="agenda-list">
-        {{if eq (len .Days) 0}}
-        <div class="agenda-empty">
-            No scheduled items or deadlines found.
-        </div>
+    <div class="agenda-table-wrap">
+        {{if eq (len .Sections) 0}}
+        <div class="agenda-empty">No scheduled items or deadlines found.</div>
         {{else}}
-        {{range .Days}}
-        <div class="agenda-day{{if .IsToday}} agenda-day-today{{end}}{{if .IsPast}} agenda-day-past{{end}}">
-            <div class="agenda-day-header">
-                <span class="agenda-day-name">{{.DayName}}</span>
-                <span class="agenda-day-date">{{.DateStr}}</span>
-                {{if .IsToday}}<span class="agenda-today-badge">Today</span>{{end}}
+        {{range .Sections}}
+        <div class="agenda-group agenda-group-{{.Key}}">
+            <div class="agenda-group-header">
+                <span class="agenda-group-title">{{.Title}}</span>
+                <span class="agenda-group-subtitle">{{.Subtitle}}</span>
+                <span class="agenda-group-count">{{.Count}}</span>
             </div>
-            <div class="agenda-day-items">
-                {{range .Items}}
-                <a href="/note/{{.NoteID}}/edit" class="agenda-item{{if or (eq .State "DONE") (eq .State "CANCELLED")}} agenda-item-done{{end}}">
-                    <div class="agenda-item-type{{if .IsDeadline}} agenda-deadline{{else}} agenda-scheduled{{end}}">
-                        {{if .IsDeadline}}⏰{{else}}📅{{end}}
-                    </div>
-                    <div class="agenda-item-content">
-                        <div class="agenda-item-top">
-                            {{if .State}}
-                            <span class="agenda-state agenda-state-{{.State | lower}}">{{.State}}</span>
-                            {{end}}
-                            {{if .Priority}}
-                            <span class="agenda-priority agenda-priority-{{.Priority | lower}}">[#{{.Priority}}]</span>
-                            {{end}}
-                            <span class="agenda-item-text">{{.Text}}</span>
-                        </div>
-                        <div class="agenda-item-meta">
-                            <span class="agenda-item-note">{{.NoteTitle}}</span>
-                            {{if .TimeStr}}<span class="agenda-item-time">{{.TimeStr}}</span>{{end}}
-                        </div>
-                    </div>
-                </a>
-                {{end}}
-            </div>
-        </div>
-        {{end}}
-        {{end}}
-
-        {{if .Overdue}}
-        <div class="agenda-section">
-            <div class="agenda-section-header">Overdue</div>
-            {{range .Overdue}}
-            <a href="/note/{{.NoteID}}/edit" class="agenda-item agenda-item-overdue">
-                <div class="agenda-item-type agenda-deadline">⏰</div>
-                <div class="agenda-item-content">
-                    <div class="agenda-item-top">
-                        {{if .State}}
-                        <span class="agenda-state agenda-state-{{.State | lower}}">{{.State}}</span>
-                        {{end}}
-                        <span class="agenda-item-text">{{.Text}}</span>
-                    </div>
-                    <div class="agenda-item-meta">
-                        <span class="agenda-item-note">{{.NoteTitle}}</span>
-                        <span class="agenda-overdue-date">{{.DateStr}}</span>
-                    </div>
+            {{range .Items}}
+            <div class="agenda-row" data-note="{{.NoteID}}" data-line="{{.LineNumber}}" data-checkbox="{{.IsCheckbox}}">
+                <div class="agenda-cell-state">
+                    {{if .IsCheckbox}}
+                    <button type="button" class="agenda-toggle agenda-toggle-checkbox{{if .IsChecked}} agenda-checked{{end}}" title="Toggle">{{if .IsChecked}}☑{{else}}☐{{end}}</button>
+                    {{else if .State}}
+                    <button type="button" class="agenda-toggle agenda-toggle-state agenda-state-{{.State | lower}}" title="Toggle">{{.State}}</button>
+                    {{end}}
                 </div>
-            </a>
+                <div class="agenda-cell-text">
+                    {{if .Priority}}<span class="agenda-pri agenda-pri-{{.Priority | lower}}">#{{.Priority}}</span>{{end}}
+                    <a href="/note/{{.NoteID}}/edit" class="agenda-label{{if or (eq .State "DONE") (eq .State "CANCELLED") .IsChecked}} agenda-label-done{{end}}">{{.Text}}</a>
+                </div>
+                <div class="agenda-cell-note">{{.NoteTitle}}</div>
+                <div class="agenda-cell-icon">{{if .IsDeadline}}⏰{{else}}📅{{end}}</div>
+                <div class="agenda-cell-when">{{.Distance}}{{if .TimeStr}} {{.TimeStr}}{{end}}</div>
+            </div>
             {{end}}
         </div>
         {{end}}
+        {{end}}
     </div>
 </div>
+<script>
+(function() {
+    const wrap = document.querySelector('.agenda-table-wrap');
+    if (!wrap) return;
+
+    wrap.addEventListener('click', async (e) => {
+        const toggle = e.target.closest('.agenda-toggle');
+        if (!toggle) return;
+        e.preventDefault();
+
+        const row = toggle.closest('.agenda-row');
+        const noteId = row.dataset.note;
+        const line = parseInt(row.dataset.line, 10);
+        const isCheckbox = row.dataset.checkbox === 'true';
+
+        toggle.classList.add('agenda-toggle-loading');
+
+        try {
+            const resp = await fetch(`/api/note/${noteId}/toggle-todo`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({line, checkbox: isCheckbox})
+            });
+            if (!resp.ok) throw new Error('Toggle failed');
+            const result = await resp.json();
+
+            const label = row.querySelector('.agenda-label');
+            if (isCheckbox) {
+                toggle.textContent = result.state === 'checked' ? '☑' : '☐';
+                toggle.classList.toggle('agenda-checked', result.state === 'checked');
+                if (label) label.classList.toggle('agenda-label-done', result.state === 'checked');
+            } else {
+                toggle.textContent = result.state;
+                toggle.className = 'agenda-toggle agenda-toggle-state agenda-state-' + result.state.toLowerCase();
+                if (label) label.classList.toggle('agenda-label-done', result.state === 'DONE');
+            }
+        } catch (err) {
+            console.error('Toggle error:', err);
+        } finally {
+            toggle.classList.remove('agenda-toggle-loading');
+        }
+    });
+})();
+</script>
 {{end}}
