@@ -8,7 +8,7 @@
 <div class="agenda-page" id="agenda-page">
     <header class="agenda-header">
         <a href="/" class="agenda-back" title="Back to notes">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M19 12H5M12 19l-7-7 7-7"/>
             </svg>
         </a>
@@ -29,23 +29,24 @@
         <div class="agenda-empty">No scheduled items or deadlines found.</div>
         {{else}}
         {{range .Sections}}
-        <div class="agenda-group agenda-group-{{.Key}}">
-            <div class="agenda-group-header">
-                <span class="agenda-group-title">{{.Title}}</span>
-                <span class="agenda-group-subtitle">{{.Subtitle}}</span>
-                <span class="agenda-group-count">{{.Count}}</span>
+        <div class="agenda-section agenda-section-{{.Key}}">
+            <div class="agenda-section-header">
+                <span class="agenda-section-title">{{.Title}}</span>
+                <span class="agenda-section-subtitle">{{.Subtitle}}</span>
+                <span class="agenda-section-count">{{.Count}}</span>
             </div>
             {{range .Items}}
             {{if .IsNowMarker}}
-            <div class="agenda-row agenda-row-now">
-                <div class="agenda-cell-now-bar" colspan="5">
-                    <span class="agenda-now-dot">●</span>
-                    <span class="agenda-now-label">Now — {{.Distance}}</span>
+            <div class="agenda-row-now">
+                <div class="agenda-cell-now-bar">
+                    <span class="agenda-now-line"></span>
+                    <span class="agenda-now-label">now {{.Distance}}</span>
                     <span class="agenda-now-line"></span>
                 </div>
             </div>
             {{else}}
             <div class="agenda-row" data-note="{{.NoteID}}" data-line="{{.LineNumber}}" data-checkbox="{{.IsCheckbox}}">
+                <div class="agenda-cell-time">{{.TimeStr}}</div>
                 <div class="agenda-cell-state">
                     {{if .IsCheckbox}}
                     <button type="button" class="agenda-toggle agenda-toggle-checkbox{{if .IsChecked}} agenda-checked{{end}}" title="Toggle">{{if .IsChecked}}☑{{else}}☐{{end}}</button>
@@ -59,7 +60,7 @@
                 </div>
                 <div class="agenda-cell-note">{{.NoteTitle}}</div>
                 <div class="agenda-cell-icon">{{if .IsDeadline}}⏰{{else}}📅{{end}}</div>
-                <div class="agenda-cell-when">{{.Distance}}{{if .TimeStr}} {{.TimeStr}}{{end}}</div>
+                <div class="agenda-cell-when">{{.Distance}}</div>
             </div>
             {{end}}
             {{end}}
@@ -79,6 +80,7 @@
         e.preventDefault();
 
         const row = toggle.closest('.agenda-row');
+        if (!row) return;
         const noteId = row.dataset.note;
         const line = parseInt(row.dataset.line, 10);
         const isCheckbox = row.dataset.checkbox === 'true';
