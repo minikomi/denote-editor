@@ -395,19 +395,19 @@ The `/quick-event` page provides a super-fast way to log timestamped events to t
 
 ### Format
 
-Each event is appended under the `* Events` section in today's journal as a subheading with an active org timestamp:
+Each event is appended under the `** Events` section in today's journal as a subheading with an active org timestamp:
 
 ```
-* Events
+** Events
 
-** Sen woke early
-   <2026-06-25 Thu 05:00>
+*** Sen woke early
+    <2026-06-25 Thu 05:00>
 
-** First okayu attempt
-   <2026-06-25 Thu 10:20>
+*** First okayu attempt
+    <2026-06-25 Thu 10:20>
 ```
 
-The `* Events` section is created if it doesn't exist. The active timestamp (`<YYYY-MM-DD Day HH:MM>`) makes events visible in Emacs org-agenda without SCHEDULED/DEADLINE semantics.
+The `** Events` section is created if it doesn't exist. The active timestamp (`<YYYY-MM-DD Day HH:MM>`) makes events visible in Emacs org-agenda without SCHEDULED/DEADLINE semantics.
 
 ### Flow
 
@@ -431,12 +431,13 @@ The `* Events` section is created if it doesn't exist. The active timestamp (`<Y
 **Journal File Convention:**
 - Same as journal feature: Denote naming convention with `__journal` tag
 - Today's journal is found by matching date prefix in identifier + `journal` tag
-- Structure: frontmatter → `* Notes` → `* Events` (auto-created if missing)
+- Structure: frontmatter → `** Notes` → `** Events` (auto-created if missing)
 
 **Event Appending Logic:**
-- Searches for existing `* Events` section via `LastIndex("\n* Events")`
-- Appends under it, before any next top-level heading
-- Creates `* Events` at end of file if not found
+- Searches for existing `** Events` section via `Index("\n** Events")` (first occurrence)
+- Locates the next `** ` heading (same level, not `***`) to determine insertion point
+- If no next heading, appends at end of section
+- Creates `** Events` at end of file if not found
 - Calls `s.reloadNotes()` to refresh the in-memory cache
 
 **Timestamp Generation:**
