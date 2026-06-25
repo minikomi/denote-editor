@@ -1,4 +1,4 @@
-/* Quick Event - minimal, fast event logging */
+/* Quick Event - warm, premium design matching the denote site */
 * {
     box-sizing: border-box;
     margin: 0;
@@ -7,9 +7,9 @@
 
 html, body {
     height: 100%;
-    background: #f5f3e8;
+    background: #fcfbf7;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    color: #333;
+    color: #2c2823;
 }
 
 .quick-event-page {
@@ -26,8 +26,8 @@ html, body {
     align-items: center;
     gap: 8px;
     padding: 10px 12px;
-    border-bottom: 1px solid #e6e6e0;
-    background: #f5f3e8;
+    border-bottom: 1px solid #e5e0d6;
+    background: #fcfbf7;
     position: sticky;
     top: 0;
     z-index: 10;
@@ -39,6 +39,11 @@ html, body {
     text-decoration: none;
     padding: 6px 8px;
     cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.back-btn:active {
+    opacity: 0.7;
 }
 
 .qe-header-center {
@@ -49,12 +54,12 @@ html, body {
 .qe-title {
     font-size: 1.05rem;
     font-weight: 600;
-    color: #333;
+    color: #2c2823;
 }
 
 .qe-date {
     font-size: 0.8rem;
-    color: #999;
+    color: #746c62;
     display: block;
     margin-top: 1px;
 }
@@ -70,6 +75,7 @@ html, body {
     cursor: pointer;
     transition: opacity 0.15s;
     white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
 }
 
 .qe-submit:disabled {
@@ -91,28 +97,34 @@ html, body {
     padding: 14px 16px;
     font-size: 1.1rem;
     font-family: inherit;
-    border: 2px solid #ddd;
+    border: 2px solid #e5e0d6;
     border-radius: 12px;
-    background: #fff;
-    color: #333;
+    background: #f5f3e8;
+    color: #2c2823;
     outline: none;
-    transition: border-color 0.15s;
+    transition: border-color 0.15s, background 0.15s;
     -webkit-appearance: none;
 }
 
 .qe-input:focus {
     border-color: #8b7355;
+    background: #fcfbf7;
 }
 
 .qe-input::placeholder {
-    color: #bbb;
+    color: #9e978a;
 }
 
 .qe-hint {
     font-size: 0.8rem;
-    color: #aaa;
+    color: #746c62;
     margin-top: 8px;
     line-height: 1.4;
+}
+
+.qe-hint strong {
+    color: #2c2823;
+    font-weight: 600;
 }
 
 /* Preview */
@@ -127,20 +139,21 @@ html, body {
 
 .qe-preview-label {
     font-size: 0.75rem;
-    color: #aaa;
+    color: #746c62;
     text-transform: uppercase;
     letter-spacing: 0.5px;
     margin-bottom: 6px;
 }
 
 .qe-preview-content {
-    background: #f0ece0;
+    background: #f5f3e8;
+    border: 1px solid #e5e0d6;
     border-radius: 8px;
     padding: 12px 14px;
-    font-family: "JetBrains Mono", monospace;
+    font-family: "Iosevka SS14 Web", "JetBrains Mono", "SF Mono", monospace;
     font-size: 0.85rem;
     line-height: 1.7;
-    color: #555;
+    color: #4a4238;
     white-space: pre-wrap;
 }
 
@@ -150,12 +163,12 @@ html, body {
 }
 
 .qe-preview-content .qe-heading {
-    color: #333;
+    color: #2c2823;
     font-weight: 600;
 }
 
 .qe-preview-content .qe-section-label {
-    color: #999;
+    color: #746c62;
     font-weight: 600;
     display: block;
     margin-bottom: 4px;
@@ -167,11 +180,12 @@ html, body {
     bottom: 24px;
     left: 50%;
     transform: translateX(-50%);
-    background: #333;
-    color: #fff;
+    background: #2c2823;
+    color: #fcfbf7;
     padding: 10px 24px;
     border-radius: 20px;
     font-size: 0.9rem;
+    font-weight: 500;
     opacity: 0;
     transition: opacity 0.2s;
     pointer-events: none;
@@ -186,17 +200,17 @@ html, body {
 @media (prefers-color-scheme: dark) {
     html, body {
         background: #1a1a1a;
-        color: #ddd;
+        color: #e8e4dc;
     }
     .qe-header {
         background: #1a1a1a;
         border-bottom-color: #333;
     }
     .qe-title {
-        color: #ddd;
+        color: #e8e4dc;
     }
     .qe-date {
-        color: #777;
+        color: #8e8e93;
     }
     .back-btn {
         color: #b8a88a;
@@ -206,31 +220,36 @@ html, body {
         color: #1a1a1a;
     }
     .qe-input {
-        background: #2a2a2a;
-        border-color: #444;
-        color: #ddd;
+        background: #2c2c2e;
+        border-color: #48484a;
+        color: #e8e4dc;
     }
     .qe-input:focus {
         border-color: #b8a88a;
+        background: #2c2c2e;
     }
     .qe-input::placeholder {
         color: #666;
     }
+    .qe-hint {
+        color: #8e8e93;
+    }
+    .qe-hint strong {
+        color: #e8e4dc;
+    }
     .qe-preview-content {
-        background: #2a2a2a;
-        color: #bbb;
+        background: #2c2c2e;
+        border-color: #48484a;
+        color: #c8c4bc;
     }
     .qe-preview-content .qe-timestamp {
         color: #b8a88a;
     }
     .qe-preview-content .qe-heading {
-        color: #ddd;
+        color: #e8e4dc;
     }
     .qe-preview-content .qe-section-label {
-        color: #777;
-    }
-    .qe-hint {
-        color: #666;
+        color: #8e8e93;
     }
     .qe-toast {
         background: #555;

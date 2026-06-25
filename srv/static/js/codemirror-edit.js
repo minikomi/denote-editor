@@ -276,6 +276,7 @@ createMobileGestureHandler({
     onLongPressImage: (lineInfo) => showCaptionModal(lineInfo?.line?.number ?? -1),
     onLongPressAudio: (lineInfo) => showAudioTranscribeModal(lineInfo?.line?.number ?? -1),
     onLongPressProperties: () => openPropertiesModal(),
+    onLongPressTimestamp: (lineInfo) => showEditorTimestampModal(lineInfo),
     onTapTable: (lineInfo) => tableEditor?.open({lineNumber: lineInfo?.line?.number}),
 });
 
@@ -322,6 +323,7 @@ const toolbarActions = new Map([
     ["properties", () => openPropertiesModal()],
     ["versions", () => openVersionsModal()],
     ["summarize", () => summarizeSelection()],
+    ["timestamp", () => insertEditorTimestamp()],
     ["indent", () => editor.view && smartIndentCommand(editor.view)],
     ["dedent", () => editor.view && smartDedentCommand(editor.view)],
     ["undo", () => editor.view && undo(editor.view)],
@@ -527,6 +529,95 @@ function insertTextAtSelection(text) {
         selection: {anchor: from + text.length},
         scrollIntoView: true,
     });
+}
+
+function insertEditorTimestamp() {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const dayName = dayNames[now.getDay()];
+    const hours = String(now.getHours()).padStart(2, '0');
+    const minutes = String(now.getMinutes()).padStart(2, '0');
+    const timestamp = '<' + year + '-' + month + '-' + day + ' ' + dayName + ' ' + hours + ':' + minutes + '>';
+    insertTextAtSelection(timestamp);
+}
+
+function showEditorTimestampModal(lineInfo) {
+    const view = editorRef?.view;
+    if (!view || !lineInfo?.line) return;
+    const lineText = lineInfo.line.text;
+    const TIMESTAMP_RE = /<(\d{4}-\d{2}-\d{2})\s+(\w+)(?:\s+(\d{2}:\d{2}))?>/;
+    const match = lineText.match(TIMESTAMP_RE);
+    if (!match) return;
+
+    const fullTimestamp = match[0];
+    const dateStr = match[1]; // YYYY-MM-DD
+    const dayName = match[2];
+    const timeStr = match[3] || '';
+    const lineFrom = lineInfo.line.from;
+
+    // Find the position of the timestamp within the line
+    const tsIndex = lineText.indexOf(fullTimestamp);
+    const tsFrom = lineFrom + tsIndex;
+    const tsTo = tsFrom + fullTimestamp.length;
+
+    // Create modal
+    const overlay = document.createElement('div');
+    overlay.className = 'ts-modal-overlay open';
+    overlay.innerHTML = `
+        <div class="ts-modal">
+            <h3>Edit Timestamp</h3>
+            <input type="date" id="ts-edit-date" value="${dateStr}">
+            <input type="time" id="ts-edit-time" value="${timeStr}" step="60">
+            <div class="ts-modal-buttons">
+                <button type="button" class="ts-modal-save" id="ts-edit-save">Save</button>
+                <button type="button" class="ts-modal-delete" id="ts-edit-delete">Remove</button>
+                <button type="button" class="ts-modal-cancel" id="ts-edit-cancel">Cancel</button>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(overlay);
+
+    document.getElementById('ts-edit-cancel').addEventListener('click', () => overlay.remove());
+    document.getElementById('ts-edit-delete').addEventListener('click', () => {
+        // Remove the timestamp from the line (replace with empty string)
+        view.dispatch({
+            changes: {from: tsFrom, to: tsTo, insert: ''},
+            scrollIntoView: true,
+        });
+        view.focus();
+        overlay.remove();
+    });
+
+    document.getElementById('ts-edit-save').addEventListener('click', () => {
+        const dateInput = document.getElementById('ts-edit-date');
+        const timeInput = document.getElementById('ts-edit-time');
+        if (!dateInput.value) { overlay.remove(); return; }
+
+        const d = new Date(dateInput.value + 'T12:00:00');
+        const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        const newDayName = dayNames[d.getDay()];
+        let newTs = '<' + dateInput.value + ' ' + newDayName;
+        if (timeInput.value) {
+            newTs += ' ' + timeInput.value;
+        }
+        newTs += '>';
+
+        view.dispatch({
+            changes: {from: tsFrom, to: tsTo, insert: newTs},
+            scrollIntoView: true,
+        });
+        view.focus();
+        overlay.remove();
+    });
+
+    overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) overlay.remove();
+    });
+
+    document.getElementById('ts-edit-date').focus();
 }
 
 function replacePlaceholderText(placeholder, replacement) {

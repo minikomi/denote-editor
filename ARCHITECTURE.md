@@ -554,7 +554,29 @@ The ☐ TODO button in the overflow menu cycles through TODO states on the curre
 - Cursor stays on the same line after each cycle
 - Works on both headings and list items
 
+### Timestamp Features
+
+The editor provides two ways to work with org-mode timestamps (`<YYYY-MM-DD Day>` or `<YYYY-MM-DD Day HH:MM>`):
+
+**1. Insert Timestamp Button (🕐)**
+- Located in the main toolbar, inserts current timestamp at cursor position
+- Format: `<YYYY-MM-DD Day HH:MM>` using local time
+- Handler defined as `insertEditorTimestamp()` in `srv/static/js/codemirror-edit.js`
+
+**2. Long-Press Timestamp Editing**
+- On mobile, long-pressing a line containing an active timestamp opens an edit modal
+- Detected via `TIMESTAMP_RE` regex in `srv/static/js/editor-demo/mobileGestures.js`
+- Callback `onLongPressTimestamp` wired in `codemirror-edit.js` triggers `showEditorTimestampModal()`
+- Modal provides date/time inputs, Save (updates timestamp in editor), Remove (deletes timestamp), and Cancel
+- Uses the same CodeMirror `view.dispatch()` pattern for in-place editing
+- CSS for timestamp modal defined in `srv/static/css/edit.css` (`.ts-modal-overlay`, `.ts-modal`, etc.)
+
+**Implementation files:**
+- `srv/static/js/codemirror-edit.js` - `insertEditorTimestamp()`, `showEditorTimestampModal()`, toolbar binding
+- `srv/static/js/editor-demo/mobileGestures.js` - Gesture detection for timestamp lines
+
 ### Swipe Gestures
+
 
 | Gesture | Action |
 |---------|--------|

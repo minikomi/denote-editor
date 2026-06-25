@@ -2376,3 +2376,130 @@ html, body {
         color: #8e8e93;
     }
 }
+
+/* Timestamp edit modal (from view.css) */
+.ts-modal-overlay {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.5);
+    z-index: 10000;
+    align-items: center;
+    justify-content: center;
+}
+
+.ts-modal-overlay.open {
+    display: flex;
+}
+
+.ts-modal {
+    background: #fcfbf7;
+    border: 1px solid #e5e0d6;
+    border-radius: 12px;
+    padding: 24px;
+    max-width: 340px;
+    width: 90%;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+}
+
+.ts-modal h3 {
+    font-family: 'Iosevka SS14 Web', Georgia, serif;
+    margin: 0 0 16px 0;
+    font-size: 18px;
+    color: #2c2823;
+}
+
+.ts-modal input[type="date"],
+.ts-modal input[type="time"] {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #d4d0c8;
+    border-radius: 8px;
+    font-family: 'Iosevka SS14 Web', monospace;
+    font-size: 16px;
+    background: #f5f3e8;
+    color: #2c2823;
+    box-sizing: border-box;
+    margin-bottom: 8px;
+}
+
+.ts-modal input:focus {
+    outline: 2px solid #8b7355;
+    outline-offset: -1px;
+    border-color: transparent;
+}
+
+.ts-modal-buttons {
+    display: flex;
+    gap: 8px;
+    margin-top: 16px;
+}
+
+.ts-modal-buttons button {
+    flex: 1;
+    padding: 10px;
+    border: none;
+    border-radius: 8px;
+    font-family: 'Iosevka SS14 Web', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.ts-modal-save {
+    background: #8b7355;
+    color: #fff;
+}
+
+.ts-modal-save:active {
+    background: #7a6248;
+}
+
+.ts-modal-delete {
+    background: #fee2e2;
+    color: #dc2626;
+}
+
+.ts-modal-delete:active {
+    background: #fecaca;
+}
+
+.ts-modal-cancel {
+    background: #eceadf;
+    color: #2c2823;
+}
+
+.ts-modal-cancel:active {
+    background: #e0ddd2;
+}
+
+@media (prefers-color-scheme: dark) {
+    .ts-modal {
+        background: #1c1c1e;
+        border-color: #48484a;
+    }
+    .ts-modal h3 {
+        color: #e8e4dc;
+    }
+    .ts-modal input[type="date"],
+    .ts-modal input[type="time"] {
+        background: #2c2c2e;
+        border-color: #48484a;
+        color: #e8e4dc;
+    }
+    .ts-modal input:focus {
+        outline-color: #b8a88a;
+    }
+    .ts-modal-save {
+        background: #b8a88a;
+        color: #1a1a1a;
+    }
+    .ts-modal-cancel {
+        background: #3a3a3c;
+        color: #e8e4dc;
+    }
+}
