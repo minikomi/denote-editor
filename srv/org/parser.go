@@ -1863,6 +1863,16 @@ func formatInlineWithOrgID(text string, orgID string, pendingCaption string) (st
 		text = strings.Replace(text, html.EscapeString(placeholder), link.html, 1)
 	}
 
+	// Wrap active timestamps <YYYY-MM-DD Day> or <YYYY-MM-DD Day HH:MM> in badge spans
+	activeTsRe := regexp.MustCompile(`&lt;(\d{4}-\d{2}-\d{2}\s+\w+(?:\s+\d{2}:\d{2})?)&gt;`)
+	text = activeTsRe.ReplaceAllStringFunc(text, func(m string) string {
+		matches := activeTsRe.FindStringSubmatch(m)
+		if len(matches) < 2 {
+			return m
+		}
+		return fmt.Sprintf(`<span class="org-active-timestamp">&lt;%s&gt;</span>`, matches[1])
+	})
+
 	return text, caption
 }
 // test build
