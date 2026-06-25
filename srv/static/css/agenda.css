@@ -50,7 +50,7 @@ html, body {
 .agenda-filter:hover { color: #333; }
 .agenda-filter.active { color: #8b7355; font-weight: 700; }
 
-/* ==================== AGENDA BODY ==================== */
+/* ==================== COMMON ==================== */
 
 .agenda-wrap { padding: 8px 0 100px; }
 .agenda-empty { padding: 60px 0; color: #888; font-size: 13px; }
@@ -74,7 +74,66 @@ html, body {
 
 .agenda-section-overdue .agenda-header-date { color: #b91c1c; }
 
-/* ---- item rows ---- */
+/* ==================== TIMELINE (Today) ==================== */
+
+.agenda-timeline { margin-bottom: 4px; }
+
+/* hour rails */
+.agenda-tl-rail {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 0 0 20px;
+    height: 1.6em;
+    user-select: none;
+}
+
+.agenda-tl-rail-time {
+    font-size: 11px;
+    color: #999;
+    min-width: 5ch;
+    text-align: right;
+    flex-shrink: 0;
+}
+
+.agenda-tl-rail-line {
+    flex: 1;
+    border-top: 1px solid #e0ddd5;
+}
+
+/* timed events on the timeline — placed at their hour */
+.agenda-tl-event {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 1px 0 1px 5ch;
+    line-height: 1.6;
+}
+
+.agenda-tl-event-state {
+    min-width: 4ch;
+    flex-shrink: 0;
+    text-align: center;
+}
+
+.agenda-tl-event-text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* now marker */
+.agenda-tl-now {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 0 2px 5ch;
+    user-select: none;
+}
+.agenda-tl-now-line { flex: 1; border-top: 1px dashed #b91c1c; }
+.agenda-tl-now-label {
+    font-size: 11px; font-weight: 600;
+    color: #b91c1c; white-space: nowrap; flex-shrink: 0;
+}
+
+/* ==================== FLAT ITEM (other sections, also-today) ==================== */
+
 .agenda-item {
     display: flex;
     align-items: baseline;
@@ -99,6 +158,13 @@ html, body {
 
 .agenda-item-text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+.agenda-prefix {
+    font-size: 11px;
+    color: #888;
+}
+
+/* ==================== SHARED ==================== */
+
 .agenda-pri { font-size: 10px; font-weight: 700; margin-right: 2px; }
 .agenda-pri-a { color: #dc2626; }
 .agenda-pri-b { color: #ca8a04; }
@@ -108,7 +174,7 @@ html, body {
 .agenda-label:hover { text-decoration: underline; }
 .agenda-label-done { text-decoration: line-through; color: #bbb !important; }
 
-/* ---- toggles ---- */
+/* toggles */
 .agenda-toggle {
     border: none; background: none;
     cursor: pointer; padding: 1px 3px;
@@ -129,20 +195,6 @@ html, body {
 .agenda-state-waiting { color: #ca8a04; }
 .agenda-state-next, .agenda-state-started { color: #0891b2; }
 .agenda-state-cancelled { color: #888; }
-
-/* ---- now bar ---- */
-.agenda-now {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 1px 0 1px 20px;
-    user-select: none;
-}
-.agenda-now-line { flex: 1; border-top: 1px dashed #b91c1c; }
-.agenda-now-label {
-    font-size: 11px; font-weight: 600;
-    color: #b91c1c; white-space: nowrap; flex-shrink: 0;
-}
 
 @media (max-width: 480px) {
     .agenda-page { padding: 0 6px; }

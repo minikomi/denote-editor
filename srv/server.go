@@ -1399,6 +1399,7 @@ type AgendaItem struct {
 	TimeStr     string // time if present (e.g., "14:00")
 	Distance    string // relative distance like "3 days away", "overdue 2 days"
 	IsNowMarker bool   // true = this is the "now" indicator row
+	IsHourRail  bool   // true = hour grid separator rail (e.g., "── 08:00 ──")
 }
 
 // AgendaSection groups items into a proximity-based section
@@ -1573,50 +1574,80 @@ func (s *Server) HandleAgenda(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Insert the org-agenda "now" bar marker in today items
-	// Sort: items without time first (all-day), then time-ordered items
+	// ---- Build Today timeline (hour grid + timed items + now + also-today) ----
+
+	// Sort today items: timed by time, untimed after
 	sort.SliceStable(todayItems, func(i, j int) bool {
 		ti, tj := todayItems[i], todayItems[j]
 		hasTimeI := ti.TimeStr != ""
 		hasTimeJ := tj.TimeStr != ""
 		if hasTimeI != hasTimeJ {
-			return !hasTimeI // no-time items first
+			return hasTimeI // timed items first
 		}
 		if hasTimeI && hasTimeJ {
 			return ti.TimeStr < tj.TimeStr
 		}
-		// Both no-time: deadlines before scheduled
+		// Both untimed: deadlines before scheduled
 		if ti.IsDeadline != tj.IsDeadline {
 			return ti.IsDeadline
 		}
 		return priorityRank(ti.Priority) < priorityRank(tj.Priority)
 	})
 
-	// Find where to insert the now marker: after all no-time items,
-	// before the first timed item that is >= current time.
-	nowTimeStr := now.Format("15:04")
-	nowIdx := len(todayItems)
-	for i, item := range todayItems {
-		if item.TimeStr != "" && item.TimeStr >= nowTimeStr {
-			nowIdx = i
-			break
+	// Split into timed and untimed
+	var timedToday, untimedToday []AgendaItem
+	for _, item := range todayItems {
+		if item.TimeStr != "" {
+			timedToday = append(timedToday, item)
+		} else {
+			untimedToday = append(untimedToday, item)
 		}
 	}
-	// If all timed items are in the past, put marker after them (at end).
-	// If all are in the future, it'll be before the first timed item.
 
-	// Build new slice with now marker inserted
-	todayWithNow := make([]AgendaItem, 0, len(todayItems)+1)
-	todayWithNow = append(todayWithNow, todayItems[:nowIdx]...)
-	todayWithNow = append(todayWithNow, AgendaItem{
-		IsNowMarker: true,
-		Distance:    now.Format("15:04"),
-	})
-	todayWithNow = append(todayWithNow, todayItems[nowIdx:]...)
-	todayItems = todayWithNow
+	// Build hour rails 06-23 and interleave timed items
+	nowTimeStr := now.Format("15:04")
+	timelineItems := []AgendaItem{}
+	ti := 0 // index into timedToday
+	for hour := 6; hour <= 23; hour++ {
+		hourStr := fmt.Sprintf("%02d:00", hour)
+		nextHourStr := fmt.Sprintf("%02d:00", hour+1)
 
-	// Sort each section by deadline-first, then priority, then title
-	// NOTE: todayItems is not re-sorted here — it keeps time-order with the now marker
+		// Hour rail
+		rail := AgendaItem{
+			IsHourRail: true,
+			TimeStr:    hourStr,
+		}
+		timelineItems = append(timelineItems, rail)
+
+		// Insert timed items that belong at this hour
+		for ti < len(timedToday) {
+			itemTime := timedToday[ti].TimeStr
+			if itemTime >= hourStr && itemTime < nextHourStr {
+				timelineItems = append(timelineItems, timedToday[ti])
+				ti++
+			} else {
+				break
+			}
+		}
+
+		// Insert now marker if current time falls in this hour slot
+		if nowTimeStr >= hourStr && nowTimeStr < nextHourStr {
+			timelineItems = append(timelineItems, AgendaItem{
+				IsNowMarker: true,
+				Distance:    nowTimeStr,
+			})
+		}
+	}
+
+	// Any remaining timed items past 23:00
+	for ti < len(timedToday) {
+		timelineItems = append(timelineItems, timedToday[ti])
+		ti++
+	}
+
+	// Split into timeline items and also-today items
+	todayTimeline := timelineItems
+	alsoToday := untimedToday
 	sortFn := func(items []AgendaItem) {
 		sort.Slice(items, func(i, j int) bool {
 			// Deadlines before scheduled
@@ -1634,7 +1665,7 @@ func (s *Server) HandleAgenda(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	sortFn(overdueItems)
-	// NOTE: todayItems not sorted here — it keeps time-order with the now marker
+	// todayTimeline is in time-grid order; alsoToday keeps its sort order
 	sortFn(tomorrowItems)
 	sortFn(thisWeekItems)
 	sortFn(nextWeekItems)
@@ -1661,7 +1692,10 @@ func (s *Server) HandleAgenda(w http.ResponseWriter, r *http.Request) {
 	endDateStr := endDt.Format("Mon Jan 2")
 	monthEnd := nextMonthStart.AddDate(0, 0, -1)
 
-	addSection("", today.Format("Mon Jan 2"), "today", todayItems)
+	addSection("", today.Format("Mon Jan 2"), "today", todayTimeline)
+	if len(alsoToday) > 0 {
+		addSection("", "Also today", "today-untimed", alsoToday)
+	}
 	addSection("", tomorrow.Format("Mon Jan 2"), "tomorrow", tomorrowItems)
 	addSection("", thisWeekMonday.Format("Mon Jan 2")+" — "+thisWeekSunday.Format("Mon Jan 2"), "this-week", thisWeekItems)
 	addSection("", nextWeekMonday.Format("Mon Jan 2")+" — "+nextWeekSunday.Format("Mon Jan 2"), "next-week", nextWeekItems)
