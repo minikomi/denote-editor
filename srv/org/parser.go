@@ -1475,6 +1475,7 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 
 		// Regular paragraph - collect consecutive non-blank lines
 		// Single newlines become <br>, blank lines create new paragraphs
+		paraFirstLine := i + 1 + lineOffset
 		var paragraphLines []string
 		paragraphLines = append(paragraphLines, trimmed)
 
@@ -1545,7 +1546,7 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 				sb.WriteString(line + "\n")
 			}
 		} else {
-			sb.WriteString("<p>" + strings.Join(formattedLines, "<br>") + "</p>\n")
+			sb.WriteString(fmt.Sprintf(`<p data-line="%d">`, paraFirstLine) + strings.Join(formattedLines, "<br>") + "</p>\n")
 		}
 		// Clear pending caption after paragraph (already used by formatInline)
 		pendingCaption = ""
@@ -1870,7 +1871,7 @@ func formatInlineWithOrgID(text string, orgID string, pendingCaption string) (st
 		if len(matches) < 2 {
 			return m
 		}
-		return fmt.Sprintf(`<span class="org-active-timestamp">&lt;%s&gt;</span>`, matches[1])
+		return fmt.Sprintf(`<span class="org-active-timestamp" data-timestamp="%s">&lt;%s&gt;</span>`, matches[1], matches[1])
 	})
 
 	return text, caption
