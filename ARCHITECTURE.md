@@ -395,14 +395,19 @@ The `/quick-event` page provides a super-fast way to log timestamped events to t
 
 ### Format
 
-Each event is appended to today's journal (auto-created if needed) as:
+Each event is appended under the `* Events` section in today's journal as a subheading with an active org timestamp:
 
 ```
-Event description
-  <2026-06-25 Thu HH:MM>
+* Events
+
+** Sen woke early
+   <2026-06-25 Thu 05:00>
+
+** First okayu attempt
+   <2026-06-25 Thu 10:20>
 ```
 
-The active org timestamp (`<YYYY-MM-DD Day HH:MM>`) makes events visible in Emacs org-agenda without SCHEDULED/DEADLINE semantics.
+The `* Events` section is created if it doesn't exist. The active timestamp (`<YYYY-MM-DD Day HH:MM>`) makes events visible in Emacs org-agenda without SCHEDULED/DEADLINE semantics.
 
 ### Flow
 
@@ -417,7 +422,7 @@ The active org timestamp (`<YYYY-MM-DD Day HH:MM>`) makes events visible in Emac
 - `srv/templates/quick-event.html` - Minimal single-input UI
 - `srv/static/css/quick-event.css` - Light/dark mode styles
 - `srv/static/js/quick-event.js` - Live preview, submission, toast feedback
-- `srv/server.go` - `HandleQuickEventPage`, `HandleQuickEvent`
+- `srv/server.go` - `HandleQuickEventPage`, `HandleQuickEvent`, `formatEventBlock`, `appendEventToJournal`
 
 **API Endpoints:**
 - `GET /quick-event` - Renders the entry page
@@ -425,8 +430,14 @@ The active org timestamp (`<YYYY-MM-DD Day HH:MM>`) makes events visible in Emac
 
 **Journal File Convention:**
 - Same as journal feature: Denote naming convention with `__journal` tag
-- Today's journal is found by matching the date in the title
-- One journal per day, events are appended at the end
+- Today's journal is found by matching date prefix in identifier + `journal` tag
+- Structure: frontmatter → `* Notes` → `* Events` (auto-created if missing)
+
+**Event Appending Logic:**
+- Searches for existing `* Events` section via `LastIndex("\n* Events")`
+- Appends under it, before any next top-level heading
+- Creates `* Events` at end of file if not found
+- Calls `s.reloadNotes()` to refresh the in-memory cache
 
 **Timestamp Generation:**
 - Uses Go `time.Now()` and formats as `<YYYY-MM-DD Mon HH:MM>`

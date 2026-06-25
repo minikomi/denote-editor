@@ -1,4 +1,5 @@
 // Quick Event - super-fast event logging to today's journal
+// Format: ** Title\n   <YYYY-MM-DD Mon HH:MM>\n under * Events section
 
 const input = document.getElementById('qe-input');
 const submitBtn = document.getElementById('qe-submit');
@@ -9,23 +10,19 @@ const dateDisplay = document.getElementById('qe-date');
 
 // Show today's date
 const now = new Date();
-const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']; // getDay() returns 0=Sun
+const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
                     'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const day = dayNames[now.getDay()];
 const dateStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')} ${day}`;
 dateDisplay.textContent = dateStr;
 
-function fmtTime(d) {
-    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-}
-
 function buildOrgTimestamp(d) {
     const ys = d.getFullYear();
     const ms = String(d.getMonth()+1).padStart(2,'0');
     const ds = String(d.getDate()).padStart(2,'0');
     const day = dayNames[d.getDay()];
-    const hm = fmtTime(d);
+    const hm = String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
     return `<${ys}-${ms}-${ds} ${day} ${hm}>`;
 }
 
@@ -38,9 +35,9 @@ function updatePreview() {
     }
     submitBtn.disabled = false;
     const ts = buildOrgTimestamp(now);
-    const org = `${text}
-  ${ts}`;
-    previewContent.innerHTML = `<span class="qe-timestamp">${ts}</span> ${escapeHtml(text)}`;
+    // Show the org-formatted preview
+    const html = `<span class="qe-heading">** ${escapeHtml(text)}</span>\n   <span class="qe-timestamp">${escapeHtml(ts)}</span>`;
+    previewContent.innerHTML = '<span class="qe-section-label">* Events</span>\n' + html;
     preview.classList.add('visible');
 }
 
@@ -77,7 +74,7 @@ async function logEvent() {
             throw new Error(err || 'Failed');
         }
         
-        showToast('✓ Logged!');
+        showToast('\u2713 Logged!');
         input.value = '';
         preview.classList.remove('visible');
         submitBtn.disabled = true;

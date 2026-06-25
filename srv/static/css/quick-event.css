@@ -149,6 +149,18 @@ html, body {
     font-weight: 500;
 }
 
+.qe-preview-content .qe-heading {
+    color: #333;
+    font-weight: 600;
+}
+
+.qe-preview-content .qe-section-label {
+    color: #999;
+    font-weight: 600;
+    display: block;
+    margin-bottom: 4px;
+}
+
 /* Toast */
 .qe-toast {
     position: fixed;
@@ -210,6 +222,12 @@ html, body {
     }
     .qe-preview-content .qe-timestamp {
         color: #b8a88a;
+    }
+    .qe-preview-content .qe-heading {
+        color: #ddd;
+    }
+    .qe-preview-content .qe-section-label {
+        color: #777;
     }
     .qe-hint {
         color: #666;

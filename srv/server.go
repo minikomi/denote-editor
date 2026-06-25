@@ -870,7 +870,6 @@ func (s *Server) HandleQuickEvent(w http.ResponseWriter, r *http.Request) {
 	existingJournal := s.findJournalForDate(now)
 
 	if existingJournal != nil {
-		// Append to existing journal
 		existingContent, err := os.ReadFile(existingJournal.Path)
 		if err != nil {
 			slog.Warn("read journal failed", "error", err)
@@ -878,11 +877,7 @@ func (s *Server) HandleQuickEvent(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		newContent := string(existingContent)
-		if !strings.HasSuffix(newContent, "\n") {
-			newContent += "\n"
-		}
-		newContent += "\n" + text + "\n  " + ts + "\n"
+		newContent := appendEventToJournal(string(existingContent), text, ts)
 
 		if err := os.WriteFile(existingJournal.Path, []byte(newContent), 0644); err != nil {
 			slog.Warn("update journal failed", "error", err)
@@ -923,7 +918,7 @@ func (s *Server) HandleQuickEvent(w http.ResponseWriter, r *http.Request) {
 	tags := []string{"journal"}
 
 	frontmatter := org.GenerateFrontmatter(title, now, tags, identifier)
-	content := frontmatter + "\n\n" + text + "\n  " + ts + "\n"
+	content := frontmatter + "\n\n* Notes\n\n" + now.Format("** 15:04 ") + "\n\n* Events\n" + formatEventBlock(text, ts)
 
 	filename := org.GenerateFilename(identifier, title, tags)
 	filePath := filepath.Join(s.NotesDir, filename)
@@ -941,6 +936,41 @@ func (s *Server) HandleQuickEvent(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]string{
 		"id": identifier,
 	})
+}
+
+// formatEventBlock returns the org text for one event entry.
+func formatEventBlock(title, ts string) string {
+	return "\n** " + title + "\n   " + ts + "\n"
+}
+
+// appendEventToJournal appends an event under * Events in existing journal content.
+// Creates * Events section if not found.
+func appendEventToJournal(content, title, ts string) string {
+	eventBlock := formatEventBlock(title, ts)
+
+	// Ensure content ends with newline
+	if !strings.HasSuffix(content, "\n") {
+		content += "\n"
+	}
+
+	// Find * Events section and append under it
+	eventsIdx := strings.LastIndex(content, "\n* Events")
+	if eventsIdx >= 0 {
+		// Find the end of the Events section (next top-level heading or end of file)
+		tail := content[eventsIdx+len("\n* Events"):]
+		// Find next * heading after * Events
+		nextSection := strings.Index(tail, "\n* ")
+		if nextSection >= 0 {
+			// Insert before the next section
+			insertAt := eventsIdx + len("\n* Events") + nextSection
+			return content[:insertAt] + eventBlock + content[insertAt:]
+		}
+		// * Events is the last section — append to end
+		return content + eventBlock
+	}
+
+	// No * Events section — add it at end
+	return content + "\n* Events" + eventBlock
 }
 
 func (s *Server) HandleQuickJournal(w http.ResponseWriter, r *http.Request) {
