@@ -822,6 +822,127 @@ func (s *Server) HandleCreateNote(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// quickEventRequestBody is the JSON body for a quick event.
+type quickEventRequestBody struct {
+	Text string `json:"text"`
+}
+
+// HandleQuickEventPage renders the quick event entry page.
+func (s *Server) HandleQuickEventPage(w http.ResponseWriter, r *http.Request) {
+	data := struct {
+		AssetVersion string
+	}{
+		AssetVersion: s.AssetVersion,
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if err := s.renderTemplate(w, "quick-event.html", data); err != nil {
+		slog.Warn("render quick-event template", "error", err)
+		http.Error(w, "Internal error", 500)
+	}
+}
+
+// HandleQuickEvent logs an event to today's journal with an active org timestamp.
+func (s *Server) HandleQuickEvent(w http.ResponseWriter, r *http.Request) {
+	var req quickEventRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Bad request", 400)
+		return
+	}
+	text := strings.TrimSpace(req.Text)
+	if text == "" {
+		http.Error(w, "Text is required", 400)
+		return
+	}
+
+	now := time.Now()
+
+	// Build active org timestamp: <2026-06-25 Thu HH:MM>
+	ts := fmt.Sprintf("<%s-%s-%s %s %s>",
+		now.Format("2006"),
+		now.Format("01"),
+		now.Format("02"),
+		now.Format("Mon"),
+		now.Format("15:04"),
+	)
+
+	slog.Info("quick event", "ts", ts, "text", text)
+
+	existingJournal := s.findJournalForDate(now)
+
+	if existingJournal != nil {
+		// Append to existing journal
+		existingContent, err := os.ReadFile(existingJournal.Path)
+		if err != nil {
+			slog.Warn("read journal failed", "error", err)
+			http.Error(w, "Cannot read journal", 500)
+			return
+		}
+
+		newContent := string(existingContent)
+		if !strings.HasSuffix(newContent, "\n") {
+			newContent += "\n"
+		}
+		newContent += "\n" + text + "\n  " + ts + "\n"
+
+		if err := os.WriteFile(existingJournal.Path, []byte(newContent), 0644); err != nil {
+			slog.Warn("update journal failed", "error", err)
+			http.Error(w, "Cannot update journal", 500)
+			return
+		}
+
+		slog.Info("appended event to journal", "id", existingJournal.Identifier)
+		s.reloadNotes()
+
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]string{
+			"id": existingJournal.Identifier,
+		})
+		return
+	}
+
+	// Create new journal for today
+	identifier := now.Format("20060102T150405")
+
+	day := now.Day()
+	suffix := "th"
+	switch day % 10 {
+	case 1:
+		if day != 11 {
+			suffix = "st"
+		}
+	case 2:
+		if day != 12 {
+			suffix = "nd"
+		}
+	case 3:
+		if day != 13 {
+			suffix = "rd"
+		}
+	}
+	title := now.Format("Monday ") + fmt.Sprintf("%d%s ", day, suffix) + now.Format("Jan 2006")
+	tags := []string{"journal"}
+
+	frontmatter := org.GenerateFrontmatter(title, now, tags, identifier)
+	content := frontmatter + "\n\n" + text + "\n  " + ts + "\n"
+
+	filename := org.GenerateFilename(identifier, title, tags)
+	filePath := filepath.Join(s.NotesDir, filename)
+
+	if err := os.WriteFile(filePath, []byte(content), 0644); err != nil {
+		slog.Warn("create journal failed", "error", err)
+		http.Error(w, "Cannot create journal", 500)
+		return
+	}
+
+	slog.Info("created journal with event", "id", identifier, "title", title)
+	s.reloadNotes()
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]string{
+		"id": identifier,
+	})
+}
+
 func (s *Server) HandleQuickJournal(w http.ResponseWriter, r *http.Request) {
 	now := time.Now()
 
@@ -3553,6 +3674,8 @@ func (s *Server) Serve(addr string, publishedDir string) error {
 	mux.HandleFunc("POST /quick-capture", s.HandleQuickCapture)
 	mux.HandleFunc("GET /capture", s.HandleCapturePage)
 	mux.HandleFunc("GET /quick-todo", s.HandleQuickTodoPage)
+	mux.HandleFunc("GET /quick-event", s.HandleQuickEventPage)
+	mux.HandleFunc("POST /quick-event", s.HandleQuickEvent)
 	mux.HandleFunc("GET /track-capture", s.HandleTrackCapture)
 	mux.HandleFunc("GET /photojournal", s.HandlePhotoJournalPage)
 	mux.HandleFunc("POST /api/process-todo", s.HandleProcessTodo)

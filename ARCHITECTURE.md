@@ -12,6 +12,7 @@ This document details all features, architectural decisions, and implementation 
 6. [Build Note (Web Research)](#build-note-web-research)
 7. [Voice Notes](#voice-notes)
 8. [Quick Todo](#quick-todo)
+9. [Quick Event](#quick-event)
 9. [Editor Features](#editor-features)
 10. [View Mode Features](#view-mode-features)
 11. [TODO Tracking](#todo-tracking)
@@ -385,6 +386,53 @@ The `/voice` page allows recording voice memos that are automatically transcribe
 ### Editor Integration
 
 The **Summarize** button in the editor overflow menu uses the same API to clean up/summarize existing note content.
+
+## Quick Event
+
+### Overview
+
+The `/quick-event` page provides a super-fast way to log timestamped events to today's daily journal. It's designed for rapid capture throughout the day — type what happened, press Enter, and it's logged with an active org timestamp.
+
+### Format
+
+Each event is appended to today's journal (auto-created if needed) as:
+
+```
+Event description
+  <2026-06-25 Thu HH:MM>
+```
+
+The active org timestamp (`<YYYY-MM-DD Day HH:MM>`) makes events visible in Emacs org-agenda without SCHEDULED/DEADLINE semantics.
+
+### Flow
+
+1. **Type** - Enter what happened
+2. **Preview** - See the org-formatted entry (text + timestamp)
+3. **Log it** - Press Enter or tap the button
+4. **Repeat** - Input clears, stays ready for next event
+
+### Technical Details
+
+**Files:**
+- `srv/templates/quick-event.html` - Minimal single-input UI
+- `srv/static/css/quick-event.css` - Light/dark mode styles
+- `srv/static/js/quick-event.js` - Live preview, submission, toast feedback
+- `srv/server.go` - `HandleQuickEventPage`, `HandleQuickEvent`
+
+**API Endpoints:**
+- `GET /quick-event` - Renders the entry page
+- `POST /quick-event` - Accepts `{"text":"..."}`, appends to today's journal
+
+**Journal File Convention:**
+- Same as journal feature: Denote naming convention with `__journal` tag
+- Today's journal is found by matching the date in the title
+- One journal per day, events are appended at the end
+
+**Timestamp Generation:**
+- Uses Go `time.Now()` and formats as `<YYYY-MM-DD Mon HH:MM>`
+- No SCHEDULED or DEADLINE — pure active timestamps for agenda visibility
+
+---
 
 ## Quick Todo
 
@@ -786,6 +834,8 @@ A loading class prevents double-taps.
 | GET | `/research` | HandleResearchPage | Research your notes (LLM chat) |
 | GET | `/build-note` | HandleBuildNotePage | Build note from web research |
 | GET | `/quick-todo` | HandleQuickTodoPage | Quick todo entry page |
+| GET | `/quick-event` | HandleQuickEventPage | Quick event entry page |
+| POST | `/quick-event` | HandleQuickEvent | Log event to journal |
 
 ### Data Routes
 
