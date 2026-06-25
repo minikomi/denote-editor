@@ -1692,19 +1692,40 @@ html.modal-open body {
     object-fit: cover;
 }
 
-/* Active org timestamps - inline badge */
+/* Active org timestamps - badge */
 .org-active-timestamp {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    font-family: 'Iosevka SS14 Web', 'SF Mono', monospace;
+    font-size: 0.78em;
     color: #6b5a4a;
     background: #ede8dc;
-    padding: 1px 6px;
-    border-radius: 4px;
+    padding: 2px 8px 2px 6px;
+    border-radius: 5px;
     cursor: pointer;
     white-space: nowrap;
     transition: background 0.15s;
+    vertical-align: baseline;
+    letter-spacing: -0.02em;
 }
 
 .org-active-timestamp:hover {
     background: #e0dacd;
+}
+
+.org-ts-date {
+    font-weight: 500;
+}
+
+.org-ts-day {
+    opacity: 0.7;
+    font-size: 0.9em;
+}
+
+.org-ts-time {
+    font-weight: 500;
+    opacity: 0.85;
 }
 
 @media (prefers-color-scheme: dark) {

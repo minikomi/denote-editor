@@ -1865,13 +1865,24 @@ func formatInlineWithOrgID(text string, orgID string, pendingCaption string) (st
 	}
 
 	// Wrap active timestamps <YYYY-MM-DD Day> or <YYYY-MM-DD Day HH:MM> in badge spans
-	activeTsRe := regexp.MustCompile(`&lt;(\d{4}-\d{2}-\d{2}\s+\w+(?:\s+\d{2}:\d{2})?)&gt;`)
+	// Output structured badge with date/day/time sub-spans, no brackets
+	activeTsRe := regexp.MustCompile(`&lt;(\d{4}-\d{2}-\d{2})\s+(\w{3})(?:\s+(\d{2}:\d{2}))?&gt;`)
 	text = activeTsRe.ReplaceAllStringFunc(text, func(m string) string {
 		matches := activeTsRe.FindStringSubmatch(m)
-		if len(matches) < 2 {
+		if len(matches) < 3 {
 			return m
 		}
-		return fmt.Sprintf(`<span class="org-active-timestamp" data-timestamp="%s">&lt;%s&gt;</span>`, matches[1], matches[1])
+		dateStr := matches[1]
+		dayStr := matches[2]
+		timeStr := ""
+		if len(matches) > 3 && matches[3] != "" {
+			timeStr = fmt.Sprintf(` <span class="org-ts-time">%s</span>`, matches[3])
+		}
+		ts := dateStr + " " + dayStr
+		if timeStr != "" {
+			ts += " " + matches[3]
+		}
+		return fmt.Sprintf(`<span class="org-active-timestamp" data-timestamp="%s"><span class="org-ts-date">%s</span> <span class="org-ts-day">%s</span>%s</span>`, ts, dateStr, dayStr, timeStr)
 	})
 
 	return text, caption
