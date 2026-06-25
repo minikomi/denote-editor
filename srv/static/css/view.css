@@ -1692,50 +1692,37 @@ html.modal-open body {
     object-fit: cover;
 }
 
-/* Active org timestamps - badge */
+/* Active org timestamps - flat ui button badge */
 .org-active-timestamp {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
     font-family: 'Iosevka SS14 Web', 'SF Mono', monospace;
     font-size: 0.78em;
-    color: #6b5a4a;
-    background: #ede8dc;
-    padding: 2px 8px 2px 6px;
-    border-radius: 5px;
     cursor: pointer;
     white-space: nowrap;
-    transition: background 0.15s;
-    vertical-align: baseline;
-    letter-spacing: -0.02em;
+    background: #f5f3e8;
+    border: 1px solid #e5e0d6;
+    padding: 1px 7px;
+    border-radius: 4px;
+    transition: background 0.15s, border-color 0.15s;
 }
 
 .org-active-timestamp:hover {
-    background: #e0dacd;
+    background: #ede8dc;
+    border-color: #d5d0c6;
 }
 
 .org-ts-date {
+    color: #8b7355;
     font-weight: 500;
 }
 
 .org-ts-day {
-    opacity: 0.7;
+    color: #746c62;
     font-size: 0.9em;
 }
 
 .org-ts-time {
+    color: #8b7355;
     font-weight: 500;
-    opacity: 0.85;
-}
-
-@media (prefers-color-scheme: dark) {
-    .org-active-timestamp {
-        color: #c8bca8;
-        background: #3a3530;
-    }
-    .org-active-timestamp:hover {
-        background: #4a4540;
-    }
 }
 
 /* Time-only timestamp variant (no date, just HH:MM) */
