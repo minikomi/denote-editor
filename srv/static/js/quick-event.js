@@ -1,5 +1,5 @@
 // Quick Event - super-fast event logging to today's journal
-// Format: ** Title\n   <YYYY-MM-DD Mon HH:MM>\n under * Events section
+// Format: *** Title\n   <YYYY-MM-DD Mon HH:MM>\n under ** Events section
 
 const input = document.getElementById('qe-input');
 const submitBtn = document.getElementById('qe-submit');
@@ -36,8 +36,8 @@ function updatePreview() {
     submitBtn.disabled = false;
     const ts = buildOrgTimestamp(now);
     // Show the org-formatted preview
-    const html = `<span class="qe-heading">** ${escapeHtml(text)}</span>\n   <span class="qe-timestamp">${escapeHtml(ts)}</span>`;
-    previewContent.innerHTML = '<span class="qe-section-label">* Events</span>\n' + html;
+    const html = `<span class="qe-heading">*** ${escapeHtml(text)}</span>\n   <span class="qe-timestamp">${escapeHtml(ts)}</span>`;
+    previewContent.innerHTML = '<span class="qe-section-label">** Events</span>\n' + html;
     preview.classList.add('visible');
 }
 

@@ -918,7 +918,7 @@ func (s *Server) HandleQuickEvent(w http.ResponseWriter, r *http.Request) {
 	tags := []string{"journal"}
 
 	frontmatter := org.GenerateFrontmatter(title, now, tags, identifier)
-	content := frontmatter + "\n\n* Notes\n\n" + now.Format("** 15:04 ") + "\n\n* Events\n" + formatEventBlock(text, ts)
+	content := frontmatter + "\n\n** Notes\n\n" + now.Format("** 15:04 ") + "\n\n** Events\n" + formatEventBlock(text, ts)
 
 	filename := org.GenerateFilename(identifier, title, tags)
 	filePath := filepath.Join(s.NotesDir, filename)
@@ -940,11 +940,11 @@ func (s *Server) HandleQuickEvent(w http.ResponseWriter, r *http.Request) {
 
 // formatEventBlock returns the org text for one event entry.
 func formatEventBlock(title, ts string) string {
-	return "\n** " + title + "\n   " + ts + "\n"
+	return "\n*** " + title + "\n   " + ts + "\n"
 }
 
-// appendEventToJournal appends an event under * Events in existing journal content.
-// Creates * Events section if not found.
+// appendEventToJournal appends an event under ** Events in existing journal content.
+// Creates ** Events section if not found.
 func appendEventToJournal(content, title, ts string) string {
 	eventBlock := formatEventBlock(title, ts)
 
@@ -953,24 +953,24 @@ func appendEventToJournal(content, title, ts string) string {
 		content += "\n"
 	}
 
-	// Find * Events section and append under it
-	eventsIdx := strings.LastIndex(content, "\n* Events")
+	// Find ** Events section and append under it
+	eventsIdx := strings.Index(content, "\n** Events")
 	if eventsIdx >= 0 {
-		// Find the end of the Events section (next top-level heading or end of file)
-		tail := content[eventsIdx+len("\n* Events"):]
-		// Find next * heading after * Events
-		nextSection := strings.Index(tail, "\n* ")
+		// Find the end of the Events section (next ** heading or end of file)
+		tail := content[eventsIdx+len("\n** Events"):]
+		// Find next ** heading after ** Events (same level, not ***)
+		nextSection := strings.Index(tail, "\n** ")
 		if nextSection >= 0 {
 			// Insert before the next section
-			insertAt := eventsIdx + len("\n* Events") + nextSection
+			insertAt := eventsIdx + len("\n** Events") + nextSection
 			return content[:insertAt] + eventBlock + content[insertAt:]
 		}
-		// * Events is the last section — append to end
+		// ** Events is the last section — append to end
 		return content + eventBlock
 	}
 
-	// No * Events section — add it at end
-	return content + "\n* Events" + eventBlock
+	// No ** Events section — add it at end
+	return content + "\n** Events" + eventBlock
 }
 
 func (s *Server) HandleQuickJournal(w http.ResponseWriter, r *http.Request) {
