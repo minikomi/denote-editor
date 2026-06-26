@@ -44,6 +44,51 @@ func TestHeroImageSrc(t *testing.T) {
 	}
 }
 
+func TestHeroImageSrcForNotes(t *testing.T) {
+	notesDir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(notesDir, "images"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(notesDir, "images", "photo.jpg"), []byte("image"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	tests := []struct {
+		name string
+		path string
+		want string
+	}{
+		{
+			name: "existing relative image path",
+			path: "images/photo.jpg",
+			want: "/images/photo.jpg",
+		},
+		{
+			name: "missing relative image path",
+			path: "images/missing.jpg",
+			want: "",
+		},
+		{
+			name: "external image url",
+			path: "https://example.com/photo.webp",
+			want: "https://example.com/photo.webp",
+		},
+		{
+			name: "maps url is still rejected",
+			path: "https://maps.app.goo.gl/example",
+			want: "",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := heroImageSrcForNotes(notesDir, tt.path); got != tt.want {
+				t.Fatalf("heroImageSrcForNotes(%q) = %q, want %q", tt.path, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestFinalizeTempAttachmentLinksMovesImagesAndAudio(t *testing.T) {
 	notesDir := t.TempDir()
 	if err := os.Mkdir(filepath.Join(notesDir, "tmp-photos"), 0755); err != nil {

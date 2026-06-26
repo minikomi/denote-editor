@@ -2386,6 +2386,22 @@ func heroImageSrc(path string) string {
 	}
 }
 
+func heroImageSrcForNotes(notesDir, path string) string {
+	src := heroImageSrc(path)
+	if src == "" || strings.HasPrefix(src, "http://") || strings.HasPrefix(src, "https://") || strings.HasPrefix(src, "data:") {
+		return src
+	}
+
+	relPath := strings.TrimPrefix(src, "/")
+	if relPath == "" || strings.Contains(relPath, "..") {
+		return ""
+	}
+	if _, err := os.Stat(filepath.Join(notesDir, relPath)); err != nil {
+		return ""
+	}
+	return src
+}
+
 func (s *Server) renderTemplate(w http.ResponseWriter, name string, data any) error {
 	basePath := filepath.Join(s.TemplatesDir, "app.html")
 	tmplPath := filepath.Join(s.TemplatesDir, name)
@@ -2406,8 +2422,10 @@ func (s *Server) renderTemplate(w http.ResponseWriter, name string, data any) er
 			b, _ := json.Marshal(v)
 			return template.JS(b)
 		},
-		"lower":        strings.ToLower,
-		"heroImageSrc": heroImageSrc,
+		"lower": strings.ToLower,
+		"heroImageSrc": func(path string) string {
+			return heroImageSrcForNotes(s.NotesDir, path)
+		},
 	}
 
 	tmpl, err := template.New("app.html").Funcs(funcMap).ParseFiles(basePath, tmplPath)
