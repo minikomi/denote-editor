@@ -89,6 +89,15 @@ func TestHeroImageSrcForNotes(t *testing.T) {
 	}
 }
 
+func TestHasTag(t *testing.T) {
+	if !hasTag([]string{"bookmark", "Location"}, "location") {
+		t.Fatal("expected case-insensitive location tag match")
+	}
+	if hasTag([]string{"bookmark", "place"}, "location") {
+		t.Fatal("did not expect location tag match")
+	}
+}
+
 func TestFinalizeTempAttachmentLinksMovesImagesAndAudio(t *testing.T) {
 	notesDir := t.TempDir()
 	if err := os.Mkdir(filepath.Join(notesDir, "tmp-photos"), 0755); err != nil {

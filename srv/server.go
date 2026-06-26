@@ -2402,6 +2402,15 @@ func heroImageSrcForNotes(notesDir, path string) string {
 	return src
 }
 
+func hasTag(tags []string, target string) bool {
+	for _, tag := range tags {
+		if strings.EqualFold(tag, target) {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Server) renderTemplate(w http.ResponseWriter, name string, data any) error {
 	basePath := filepath.Join(s.TemplatesDir, "app.html")
 	tmplPath := filepath.Join(s.TemplatesDir, name)
@@ -2426,6 +2435,7 @@ func (s *Server) renderTemplate(w http.ResponseWriter, name string, data any) er
 		"heroImageSrc": func(path string) string {
 			return heroImageSrcForNotes(s.NotesDir, path)
 		},
+		"hasTag": hasTag,
 	}
 
 	tmpl, err := template.New("app.html").Funcs(funcMap).ParseFiles(basePath, tmplPath)
