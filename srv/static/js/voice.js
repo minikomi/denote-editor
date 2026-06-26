@@ -30,15 +30,18 @@ const tagsDropdown = document.getElementById('tags-dropdown');
 const selectedTagsEl = document.getElementById('selected-tags');
 const resummarizeBtn = document.getElementById('resummarize-btn');
 const embedAudioCheckbox = document.getElementById('embed-audio');
+const isJournalMode = DENOTE_CONFIG.mode === 'journal';
 
 // Initialize
 recordBtn.addEventListener('click', toggleRecording);
 rerecordBtn.addEventListener('click', resetToRecording);
-saveBtn.addEventListener('click', saveNote);
+saveBtn.addEventListener('click', isJournalMode ? saveJournalEntry : saveNote);
 resummarizeBtn.addEventListener('click', resummarize);
 
 // Tags handling
-setupTagsInput();
+if (tagsInput) {
+    setupTagsInput();
+}
 
 async function toggleRecording() {
     if (mediaRecorder && mediaRecorder.state === 'recording') {
@@ -171,12 +174,18 @@ async function processAudio() {
         summaryInput.value = summary;
         
         // Step 4: Suggest title/tags
-        processingStatus.textContent = 'Generating title...';
+        processingStatus.textContent = isJournalMode ? 'Generating heading...' : 'Generating title...';
         const suggestions = await suggestTitleTags(transcript);
         titleInput.value = suggestions.title || '';
-        if (suggestions.tags) {
+        if (!isJournalMode && suggestions.tags) {
             selectedTags = suggestions.tags;
             renderSelectedTags();
+        }
+
+        if (isJournalMode) {
+            processingStatus.textContent = 'Saving to journal...';
+            await saveJournalEntry();
+            return;
         }
         
         // Show results
@@ -382,6 +391,52 @@ async function saveNote() {
     }
 }
 
+async function saveJournalEntry() {
+    const heading = titleInput.value.trim();
+    const body = summaryInput.value.trim();
+    const transcript = transcriptBox.textContent.trim();
+    const embedAudio = embedAudioCheckbox.checked;
+
+    if (!heading) {
+        alert('Please enter a heading');
+        titleInput.focus();
+        return;
+    }
+
+    if (!body) {
+        alert('Please enter some content');
+        summaryInput.focus();
+        return;
+    }
+
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Saving...';
+
+    try {
+        const resp = await fetch('/api/voice-journal-add', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                heading,
+                body,
+                transcript,
+                audio: embedAudio ? uploadedAudioPath : ''
+            })
+        });
+
+        if (!resp.ok) {
+            throw new Error(await resp.text() || 'Save failed');
+        }
+
+        const data = await resp.json();
+        window.location.href = `/note/${data.id}`;
+    } catch (err) {
+        alert('Failed to save: ' + err.message);
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Save';
+    }
+}
+
 // Tags input handling
 function setupTagsInput() {
     const allTags = DENOTE_CONFIG.allTags || [];
@@ -438,6 +493,8 @@ function setupTagsInput() {
 }
 
 function renderSelectedTags() {
+    if (!selectedTagsEl) return;
+
     selectedTagsEl.innerHTML = selectedTags.map(t => 
         `<span class="tag">${t}<span class="remove-tag" data-tag="${t}">×</span></span>`
     ).join('');

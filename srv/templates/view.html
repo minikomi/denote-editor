@@ -39,9 +39,9 @@
 
     <main class="zen-main">
         <article class="zen-content zen-article">
-            {{if .Note.HeroImage}}
+            {{with heroImageSrc .Note.HeroImage}}
             <div class="zen-hero-image">
-                <img src="/{{.Note.HeroImage}}" alt="">
+                <img src="{{.}}" alt="">
             </div>
             {{end}}
             <h1 class="zen-view-title">{{.Note.Title}}</h1>

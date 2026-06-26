@@ -489,6 +489,66 @@ func (s *Server) HandleEdit(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func (s *Server) finalizeTempAttachmentPath(path string) string {
+	path = strings.TrimSpace(path)
+	if path == "" {
+		return ""
+	}
+
+	var tmpDir, finalDir string
+	switch {
+	case strings.HasPrefix(path, "tmp-audio/"):
+		tmpDir = "tmp-audio"
+		finalDir = "audio"
+	case strings.HasPrefix(path, "tmp-photos/"):
+		tmpDir = "tmp-photos"
+		finalDir = "images"
+	default:
+		return path
+	}
+
+	filename := strings.TrimPrefix(path, tmpDir+"/")
+	if filename == "" || filename != filepath.Base(filename) {
+		slog.Warn("invalid temp attachment path", "path", path)
+		return path
+	}
+
+	srcPath := filepath.Join(s.NotesDir, tmpDir, filename)
+	dstPath := filepath.Join(s.NotesDir, finalDir, filename)
+	if err := os.MkdirAll(filepath.Join(s.NotesDir, finalDir), 0755); err != nil {
+		slog.Warn("failed to create attachment directory", "dir", finalDir, "err", err)
+		return path
+	}
+	if _, err := os.Stat(srcPath); err != nil {
+		if os.IsNotExist(err) {
+			// The file may already have been finalized by an earlier autosave.
+			if _, statErr := os.Stat(dstPath); statErr == nil {
+				return finalDir + "/" + filename
+			}
+		}
+		slog.Warn("temp attachment missing", "src", srcPath, "err", err)
+		return path
+	}
+	if err := os.Rename(srcPath, dstPath); err != nil {
+		slog.Warn("failed to move temp attachment", "src", srcPath, "dst", dstPath, "err", err)
+		return path
+	}
+	slog.Info("moved temp attachment", "src", srcPath, "dst", dstPath)
+	return finalDir + "/" + filename
+}
+
+func (s *Server) finalizeTempAttachmentLinks(body string) string {
+	tmpFileLinkRegex := regexp.MustCompile(`\[\[file:(tmp-audio|tmp-photos)/([^\]\n/]+)\]\]`)
+	return tmpFileLinkRegex.ReplaceAllStringFunc(body, func(match string) string {
+		parts := tmpFileLinkRegex.FindStringSubmatch(match)
+		if len(parts) < 3 {
+			return match
+		}
+		finalPath := s.finalizeTempAttachmentPath(parts[1] + "/" + parts[2])
+		return "[[file:" + finalPath + "]]"
+	})
+}
+
 func (s *Server) HandleSave(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 
@@ -539,30 +599,8 @@ func (s *Server) HandleSave(w http.ResponseWriter, r *http.Request) {
 
 	// Normalize body - preserve internal newlines for paragraph breaks
 	body := strings.ReplaceAll(req.Body, "\r\n", "\n")
-
-	// Migrate tmp-audio references to permanent audio directory
-	tmpAudioRegex := regexp.MustCompile(`\[\[file:tmp-audio/([^\]]+)\]\]`)
-	body = tmpAudioRegex.ReplaceAllStringFunc(body, func(match string) string {
-		parts := tmpAudioRegex.FindStringSubmatch(match)
-		if len(parts) < 2 {
-			return match
-		}
-		filename := parts[1]
-		srcPath := filepath.Join(s.NotesDir, "tmp-audio", filename)
-		dstPath := filepath.Join(s.NotesDir, "audio", filename)
-
-		if err := os.MkdirAll(filepath.Join(s.NotesDir, "audio"), 0755); err == nil {
-			if _, err := os.Stat(srcPath); err == nil {
-				if err := os.Rename(srcPath, dstPath); err == nil {
-					slog.Info("moved temp audio to audio", "filename", filename)
-					return "[[file:audio/" + filename + "]]"
-				} else {
-					slog.Warn("failed to move temp audio, keeping in tmp", "src", srcPath, "err", err)
-				}
-			}
-		}
-		return match
-	})
+	body = s.finalizeTempAttachmentLinks(body)
+	req.HeroImage = s.finalizeTempAttachmentPath(req.HeroImage)
 
 	frontmatter := org.GenerateFrontmatter(req.Title, noteDate, tags, note.Identifier, req.HeroImage)
 	var content string
@@ -800,6 +838,7 @@ func (s *Server) HandleCreateNote(w http.ResponseWriter, r *http.Request) {
 	// Normalize body
 	body := strings.ReplaceAll(req.Body, "\r\n", "\n")
 	body = strings.TrimSpace(body)
+	body = s.finalizeTempAttachmentLinks(body)
 
 	// Generate frontmatter + content
 	frontmatter := org.GenerateFrontmatter(req.Title, now, tags, identifier)
@@ -1105,6 +1144,7 @@ func (s *Server) HandleQuickCapture(w http.ResponseWriter, r *http.Request) {
 	// Normalize body
 	body := strings.ReplaceAll(req.Body, "\r\n", "\n")
 	body = strings.TrimSpace(body)
+	body = s.finalizeTempAttachmentLinks(body)
 
 	// Generate frontmatter + content
 	frontmatter := org.GenerateFrontmatter(req.Title, now, tags, identifier)
@@ -2318,6 +2358,34 @@ func (s *Server) HandleRestoreVersion(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
 }
 
+func heroImageSrc(path string) string {
+	path = strings.TrimSpace(path)
+	if path == "" {
+		return ""
+	}
+	if strings.HasPrefix(path, "data:") {
+		if strings.HasPrefix(path, "data:image/") {
+			return path
+		}
+		return ""
+	}
+	src := path
+	if !strings.HasPrefix(src, "/") && !strings.HasPrefix(src, "http://") && !strings.HasPrefix(src, "https://") {
+		src = "/" + src
+	}
+	imagePath := src
+	if u, err := url.Parse(src); err == nil && u.Path != "" {
+		imagePath = u.Path
+	}
+	ext := strings.ToLower(filepath.Ext(imagePath))
+	switch ext {
+	case ".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg", ".avif":
+		return src
+	default:
+		return ""
+	}
+}
+
 func (s *Server) renderTemplate(w http.ResponseWriter, name string, data any) error {
 	basePath := filepath.Join(s.TemplatesDir, "app.html")
 	tmplPath := filepath.Join(s.TemplatesDir, name)
@@ -2338,7 +2406,8 @@ func (s *Server) renderTemplate(w http.ResponseWriter, name string, data any) er
 			b, _ := json.Marshal(v)
 			return template.JS(b)
 		},
-		"lower": strings.ToLower,
+		"lower":        strings.ToLower,
+		"heroImageSrc": heroImageSrc,
 	}
 
 	tmpl, err := template.New("app.html").Funcs(funcMap).ParseFiles(basePath, tmplPath)
@@ -2733,13 +2802,124 @@ func (s *Server) HandleVoicePage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	data := struct {
+		PageTitle    string
+		IsJournal    bool
 		Tags         []string
 		AssetVersion string
 	}{
+		PageTitle:    "Voice Note",
+		IsJournal:    false,
 		Tags:         org.GetAllTags(notes),
 		AssetVersion: s.AssetVersion,
 	}
 	s.renderTemplate(w, "voice.html", data)
+}
+
+// HandleVoiceJournalPage renders the voice recording page for journal entries.
+func (s *Server) HandleVoiceJournalPage(w http.ResponseWriter, r *http.Request) {
+	data := struct {
+		PageTitle    string
+		IsJournal    bool
+		Tags         []string
+		AssetVersion string
+	}{
+		PageTitle:    "Voice Journal",
+		IsJournal:    true,
+		Tags:         []string{},
+		AssetVersion: s.AssetVersion,
+	}
+	s.renderTemplate(w, "voice.html", data)
+}
+
+// HandleVoiceJournalAdd appends a processed voice note to today's journal.
+func (s *Server) HandleVoiceJournalAdd(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Heading    string `json:"heading"`
+		Body       string `json:"body"`
+		Transcript string `json:"transcript"`
+		Audio      string `json:"audio"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid JSON", 400)
+		return
+	}
+
+	req.Heading = strings.TrimSpace(req.Heading)
+	req.Body = strings.TrimSpace(strings.ReplaceAll(req.Body, "\r\n", "\n"))
+	req.Body = s.finalizeTempAttachmentLinks(req.Body)
+	req.Transcript = strings.TrimSpace(strings.ReplaceAll(req.Transcript, "\r\n", "\n"))
+	req.Audio = strings.TrimSpace(req.Audio)
+
+	if req.Heading == "" {
+		http.Error(w, "Heading is required", 400)
+		return
+	}
+	if req.Body == "" {
+		http.Error(w, "Body is required", 400)
+		return
+	}
+	audioPath := req.Audio
+	audioPath = s.finalizeTempAttachmentPath(audioPath)
+	if audioPath != "" && !strings.HasPrefix(audioPath, "audio/") {
+		http.Error(w, "Invalid audio path", 400)
+		return
+	}
+
+	lines := []string{fmt.Sprintf("** %s", req.Heading)}
+	if audioPath != "" {
+		lines = append(lines, fmt.Sprintf("[[file:%s]]", audioPath), "")
+	}
+	lines = append(lines, req.Body)
+	if req.Transcript != "" {
+		lines = append(lines, "", "*** Transcript", req.Transcript)
+	}
+	entryContent := strings.Join(lines, "\n")
+
+	now := time.Now()
+	journal := s.findJournalForDate(now)
+	created := false
+	var journalID string
+
+	if journal == nil {
+		journalID = now.Format("20060102T150405")
+		title := journalTitleForDate(now)
+		tags := []string{"journal"}
+		frontmatter := org.GenerateFrontmatter(title, now, tags, journalID)
+		filename := org.GenerateFilename(journalID, title, tags)
+		filePath := filepath.Join(s.NotesDir, filename)
+		content := frontmatter + "\n\n" + entryContent + "\n"
+
+		if err := os.WriteFile(filePath, []byte(content), 0644); err != nil {
+			slog.Warn("create voice journal failed", "error", err)
+			http.Error(w, "Cannot create journal", 500)
+			return
+		}
+		created = true
+	} else {
+		journalID = journal.Identifier
+		existing, err := os.ReadFile(journal.Path)
+		if err != nil {
+			slog.Warn("read voice journal failed", "error", err)
+			http.Error(w, "Cannot read journal", 500)
+			return
+		}
+		updated := strings.TrimRight(string(existing), "\n") + "\n\n" + entryContent + "\n"
+		if err := os.WriteFile(journal.Path, []byte(updated), 0644); err != nil {
+			slog.Warn("update voice journal failed", "error", err)
+			http.Error(w, "Cannot update journal", 500)
+			return
+		}
+	}
+
+	if err := s.reloadNotes(); err != nil {
+		slog.Warn("failed to reload notes after voice journal", "error", err)
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]any{
+		"id":      journalID,
+		"created": created,
+	})
 }
 
 // HandlePhotoJournalPage renders the photo-driven journal entry page
@@ -2880,44 +3060,15 @@ func (s *Server) HandlePhotoJournalAdd(w http.ResponseWriter, r *http.Request) {
 		chunkPhotoPaths := make([]string, 0, len(chunk.Photos))
 		for _, p := range chunk.Photos {
 			p = strings.TrimSpace(p)
-			if strings.HasPrefix(p, "tmp-photos/") {
-				// Move from temp to permanent images directory
-				filename := strings.TrimPrefix(p, "tmp-photos/")
-				srcPath := filepath.Join(s.NotesDir, p)
-				dstPath := filepath.Join(s.NotesDir, "images", filename)
-
-				// Create images dir if needed
-				if err := os.MkdirAll(filepath.Join(s.NotesDir, "images"), 0755); err == nil {
-					if err := os.Rename(srcPath, dstPath); err == nil {
-						p = "images/" + filename
-						slog.Info("moved temp image to images", "filename", filename)
-					} else {
-						slog.Warn("failed to move temp image, keeping in tmp", "src", srcPath, "err", err)
-					}
-				}
-			}
-			if strings.HasPrefix(p, "images/") || strings.HasPrefix(p, "tmp-photos/") {
+			p = s.finalizeTempAttachmentPath(p)
+			if strings.HasPrefix(p, "images/") {
 				chunkPhotoPaths = append(chunkPhotoPaths, p)
 			}
 		}
 
 		chunkAudioPath := strings.TrimSpace(chunk.Audio)
-		if strings.HasPrefix(chunkAudioPath, "tmp-audio/") {
-			// Move from temp to permanent audio directory
-			audioFilename := strings.TrimPrefix(chunkAudioPath, "tmp-audio/")
-			srcPath := filepath.Join(s.NotesDir, chunkAudioPath)
-			dstPath := filepath.Join(s.NotesDir, "audio", audioFilename)
-
-			if err := os.MkdirAll(filepath.Join(s.NotesDir, "audio"), 0755); err == nil {
-				if err := os.Rename(srcPath, dstPath); err == nil {
-					chunkAudioPath = "audio/" + audioFilename
-					slog.Info("moved temp audio to audio", "filename", audioFilename)
-				} else {
-					slog.Warn("failed to move temp audio, keeping in tmp", "src", srcPath, "err", err)
-				}
-			}
-		}
-		if chunkAudioPath != "" && !strings.HasPrefix(chunkAudioPath, "audio/") && !strings.HasPrefix(chunkAudioPath, "tmp-audio/") {
+		chunkAudioPath = s.finalizeTempAttachmentPath(chunkAudioPath)
+		if chunkAudioPath != "" && !strings.HasPrefix(chunkAudioPath, "audio/") {
 			chunkAudioPath = ""
 		}
 
@@ -3406,6 +3557,8 @@ func (s *Server) Serve(addr string, publishedDir string) error {
 	mux.HandleFunc("POST /api/kagi-fastgpt", s.HandleKagiFastGPT)
 	mux.HandleFunc("POST /api/research", s.HandleResearchAPI)
 	mux.HandleFunc("GET /voice", s.HandleVoicePage)
+	mux.HandleFunc("GET /voice-journal", s.HandleVoiceJournalPage)
+	mux.HandleFunc("POST /api/voice-journal-add", s.HandleVoiceJournalAdd)
 	mux.HandleFunc("POST /api/debug-log", s.HandleDebugLog)
 	// Static assets - use no-cache for development (CSS/JS hot reload)
 	mux.Handle("/static/", http.StripPrefix("/static/", noCacheHandler(http.FileServer(http.Dir(s.StaticDir)))))
