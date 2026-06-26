@@ -1,4 +1,4 @@
-{{define "title"}}Voice Note{{end}}
+{{define "title"}}{{.PageTitle}}{{end}}
 
 {{define "head"}}
 <link rel="stylesheet" href="/static/css/voice.css?v={{.AssetVersion}}">
@@ -8,7 +8,7 @@
 <div class="voice-page">
     <header class="voice-header">
         <a href="/" class="back-btn">←</a>
-        <h1 class="header-title">Voice Note</h1>
+        <h1 class="header-title">{{.PageTitle}}</h1>
         <button type="button" id="save-btn" class="save-btn" disabled>Save</button>
     </header>
     
@@ -38,10 +38,11 @@
         <!-- Result Section -->
         <div id="result-section" class="section hidden">
             <div class="form-group">
-                <label for="title-input">Title</label>
-                <input type="text" id="title-input" class="title-input" placeholder="Note title">
+                <label for="title-input">{{if .IsJournal}}Heading{{else}}Title{{end}}</label>
+                <input type="text" id="title-input" class="title-input" placeholder="{{if .IsJournal}}Journal heading{{else}}Note title{{end}}">
             </div>
             
+            {{if not .IsJournal}}
             <div class="form-group">
                 <label>Tags</label>
                 <div class="tags-wrapper">
@@ -50,6 +51,7 @@
                 </div>
                 <div id="selected-tags" class="selected-tags"></div>
             </div>
+            {{end}}
             
             <div class="form-group">
                 <label>Transcript</label>
@@ -57,8 +59,8 @@
             </div>
             
             <div class="form-group">
-                <label>Summary <button id="resummarize-btn" class="inline-btn">↻ Redo</button></label>
-                <textarea id="summary" class="summary-input" placeholder="Summary will appear here..."></textarea>
+                <label>{{if .IsJournal}}Body{{else}}Summary{{end}} <button id="resummarize-btn" class="inline-btn">↻ Redo</button></label>
+                <textarea id="summary" class="summary-input" placeholder="{{if .IsJournal}}Journal body will appear here...{{else}}Summary will appear here...{{end}}"></textarea>
             </div>
             
             <div class="form-group">
@@ -73,7 +75,8 @@
 
 <script>
 const DENOTE_CONFIG = {
-    allTags: {{.Tags | json}}
+    allTags: {{.Tags | json}},
+    mode: {{if .IsJournal}}"journal"{{else}}"note"{{end}}
 };
 </script>
 <script src="/static/js/voice.js?v={{.AssetVersion}}"></script>

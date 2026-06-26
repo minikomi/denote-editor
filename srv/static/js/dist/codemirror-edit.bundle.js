@@ -18700,6 +18700,7 @@ var captionValueMark = Decoration.mark({ attributes: { class: "org-meta-caption-
 var propertyKeywordMark = Decoration.mark({ attributes: { class: "org-meta-property-key" } });
 var propertyValueMark = Decoration.mark({ attributes: { class: "org-meta-property-value" } });
 var drawerKeywordMark = Decoration.mark({ attributes: { class: "org-meta-drawer-keyword" } });
+var activeTimestampMark = Decoration.mark({ attributes: { class: "org-active-timestamp" } });
 function classForBlockType(blockType) {
   if (!blockType) return null;
   const key = blockType.toUpperCase();
@@ -18858,6 +18859,13 @@ function buildMetadataDecorations(state) {
       if (keywordTo < line.to) {
         ranges.push(propertyValueMark.range(keywordTo, line.to));
       }
+    }
+    const activeTsRegex = /<\d{4}-\d{2}-\d{2}\s+\w+(?:\s+\d{2}:\d{2})?>/g;
+    let tsMatch;
+    while ((tsMatch = activeTsRegex.exec(text)) !== null) {
+      const tsFrom = line.from + tsMatch.index;
+      const tsTo = tsFrom + tsMatch[0].length;
+      ranges.push(activeTimestampMark.range(tsFrom, tsTo));
     }
   }
   return ranges;
@@ -20331,6 +20339,7 @@ function createMobileGestureHandler({
   onLongPressImage,
   onLongPressAudio,
   onLongPressProperties,
+  onLongPressTimestamp,
   onTapTable
 }) {
   let touchStartX = 0;
@@ -20446,8 +20455,10 @@ function createMobileGestureHandler({
     const isTodoHeading = /^\*+\s+(TODO|DOING|WAITING|NEXT|STARTED)\s/.test(lineText);
     const isImageLine = /\[\[file:(images\/[^\]]+\.(?:jpg|jpeg|png|gif|webp))\]/i.test(lineText);
     const isAudioLine = /\[\[file:(audio\/[^\]]+\.(?:webm|m4a|mp3|wav|ogg))\]/i.test(lineText);
+    const TIMESTAMP_RE = /<\d{4}-\d{2}-\d{2}\s+\w+>/;
+    const isTimestampLine = TIMESTAMP_RE.test(lineText);
     const isPropertiesHeading = isHeadingLine && !isTodoHeading && !isImageLine && !isAudioLine;
-    if (!isTodoHeading && !isImageLine && !isAudioLine && !isPropertiesHeading) return;
+    if (!isTodoHeading && !isImageLine && !isAudioLine && !isTimestampLine && !isPropertiesHeading) return;
     armContextMenuSuppression(LONG_PRESS_WINDOW + 1e3);
     armSelectionSuppression(LONG_PRESS_WINDOW + 1e3);
     const targetLine = swipeTarget.line;
@@ -20466,6 +20477,8 @@ function createMobileGestureHandler({
         onLongPressImage(swipeTarget.info);
       } else if (isAudioLine && typeof onLongPressAudio === "function") {
         onLongPressAudio(swipeTarget.info);
+      } else if (isTimestampLine && typeof onLongPressTimestamp === "function") {
+        onLongPressTimestamp(swipeTarget.info);
       } else if (isPropertiesHeading && typeof onLongPressProperties === "function") {
         onLongPressProperties(swipeTarget.info);
       }
@@ -20813,6 +20826,7 @@ createMobileGestureHandler({
   onLongPressImage: (lineInfo) => showCaptionModal(lineInfo?.line?.number ?? -1),
   onLongPressAudio: (lineInfo) => showAudioTranscribeModal(lineInfo?.line?.number ?? -1),
   onLongPressProperties: () => openPropertiesModal(),
+  onLongPressTimestamp: (lineInfo) => showEditorTimestampModal(lineInfo),
   onTapTable: (lineInfo) => tableEditor?.open({ lineNumber: lineInfo?.line?.number })
 });
 function handleTableTabNavigation(event) {
@@ -20856,6 +20870,7 @@ var toolbarActions = /* @__PURE__ */ new Map([
   ["properties", () => openPropertiesModal()],
   ["versions", () => openVersionsModal()],
   ["summarize", () => summarizeSelection()],
+  ["timestamp", () => insertEditorTimestamp()],
   ["indent", () => editor.view && smartIndentCommand(editor.view)],
   ["dedent", () => editor.view && smartDedentCommand(editor.view)],
   ["undo", () => editor.view && undo(editor.view)],
@@ -21043,6 +21058,84 @@ function insertTextAtSelection(text) {
     selection: { anchor: from + text.length },
     scrollIntoView: true
   });
+}
+function insertEditorTimestamp() {
+  const now = /* @__PURE__ */ new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const dayName = dayNames[now.getDay()];
+  const hours = String(now.getHours()).padStart(2, "0");
+  const minutes = String(now.getMinutes()).padStart(2, "0");
+  const timestamp = "<" + year + "-" + month + "-" + day + " " + dayName + " " + hours + ":" + minutes + ">";
+  insertTextAtSelection(timestamp);
+}
+function showEditorTimestampModal(lineInfo) {
+  const view = editorRef?.view;
+  if (!view || !lineInfo?.line) return;
+  const lineText = lineInfo.line.text;
+  const TIMESTAMP_RE = /<(\d{4}-\d{2}-\d{2})\s+(\w+)(?:\s+(\d{2}:\d{2}))?>/;
+  const match = lineText.match(TIMESTAMP_RE);
+  if (!match) return;
+  const fullTimestamp = match[0];
+  const dateStr = match[1];
+  const dayName = match[2];
+  const timeStr = match[3] || "";
+  const lineFrom = lineInfo.line.from;
+  const tsIndex = lineText.indexOf(fullTimestamp);
+  const tsFrom = lineFrom + tsIndex;
+  const tsTo = tsFrom + fullTimestamp.length;
+  const overlay = document.createElement("div");
+  overlay.className = "ts-modal-overlay open";
+  overlay.innerHTML = `
+        <div class="ts-modal">
+            <h3>Edit Timestamp</h3>
+            <input type="date" id="ts-edit-date" value="${dateStr}">
+            <input type="time" id="ts-edit-time" value="${timeStr}" step="60">
+            <div class="ts-modal-buttons">
+                <button type="button" class="ts-modal-save" id="ts-edit-save">Save</button>
+                <button type="button" class="ts-modal-delete" id="ts-edit-delete">Remove</button>
+                <button type="button" class="ts-modal-cancel" id="ts-edit-cancel">Cancel</button>
+            </div>
+        </div>
+    `;
+  document.body.appendChild(overlay);
+  document.getElementById("ts-edit-cancel").addEventListener("click", () => overlay.remove());
+  document.getElementById("ts-edit-delete").addEventListener("click", () => {
+    view.dispatch({
+      changes: { from: tsFrom, to: tsTo, insert: "" },
+      scrollIntoView: true
+    });
+    view.focus();
+    overlay.remove();
+  });
+  document.getElementById("ts-edit-save").addEventListener("click", () => {
+    const dateInput2 = document.getElementById("ts-edit-date");
+    const timeInput2 = document.getElementById("ts-edit-time");
+    if (!dateInput2.value) {
+      overlay.remove();
+      return;
+    }
+    const d = /* @__PURE__ */ new Date(dateInput2.value + "T12:00:00");
+    const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const newDayName = dayNames[d.getDay()];
+    let newTs = "<" + dateInput2.value + " " + newDayName;
+    if (timeInput2.value) {
+      newTs += " " + timeInput2.value;
+    }
+    newTs += ">";
+    view.dispatch({
+      changes: { from: tsFrom, to: tsTo, insert: newTs },
+      scrollIntoView: true
+    });
+    view.focus();
+    overlay.remove();
+  });
+  overlay.addEventListener("click", (e) => {
+    if (e.target === overlay) overlay.remove();
+  });
+  document.getElementById("ts-edit-date").focus();
 }
 function replacePlaceholderText(placeholder, replacement) {
   const view = editorRef?.view;

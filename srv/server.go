@@ -145,6 +145,17 @@ func New(notesDir string, opts ...Option) (*Server, error) {
 
 	// Clean up old temp files (older than 24 hours) on startup
 	go func() {
+		// Clean up temp photos
+		tmpPhotosDir := filepath.Join(notesDir, "tmp-photos")
+		if entries, err := os.ReadDir(tmpPhotosDir); err == nil {
+			cutoff := time.Now().Add(-24 * time.Hour)
+			for _, e := range entries {
+				if info, err := e.Info(); err == nil && info.ModTime().Before(cutoff) {
+					os.Remove(filepath.Join(tmpPhotosDir, e.Name()))
+					slog.Info("cleaned up old temp photo", "name", e.Name())
+				}
+			}
+		}
 		// Clean up temp audio
 		tmpAudioDir := filepath.Join(notesDir, "tmp-audio")
 		if entries, err := os.ReadDir(tmpAudioDir); err == nil {
@@ -822,157 +833,6 @@ func (s *Server) HandleCreateNote(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// quickEventRequestBody is the JSON body for a quick event.
-type quickEventRequestBody struct {
-	Text string `json:"text"`
-}
-
-// HandleQuickEventPage renders the quick event entry page.
-func (s *Server) HandleQuickEventPage(w http.ResponseWriter, r *http.Request) {
-	data := struct {
-		AssetVersion string
-	}{
-		AssetVersion: s.AssetVersion,
-	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err := s.renderTemplate(w, "quick-event.html", data); err != nil {
-		slog.Warn("render quick-event template", "error", err)
-		http.Error(w, "Internal error", 500)
-	}
-}
-
-// HandleQuickEvent logs an event to today's journal with an active org timestamp.
-func (s *Server) HandleQuickEvent(w http.ResponseWriter, r *http.Request) {
-	var req quickEventRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Bad request", 400)
-		return
-	}
-	text := strings.TrimSpace(req.Text)
-	if text == "" {
-		http.Error(w, "Text is required", 400)
-		return
-	}
-
-	now := time.Now()
-
-	// Build active org timestamp: <2026-06-25 Thu HH:MM>
-	ts := fmt.Sprintf("<%s-%s-%s %s %s>",
-		now.Format("2006"),
-		now.Format("01"),
-		now.Format("02"),
-		now.Format("Mon"),
-		now.Format("15:04"),
-	)
-
-	slog.Info("quick event", "ts", ts, "text", text)
-
-	existingJournal := s.findJournalForDate(now)
-
-	if existingJournal != nil {
-		existingContent, err := os.ReadFile(existingJournal.Path)
-		if err != nil {
-			slog.Warn("read journal failed", "error", err)
-			http.Error(w, "Cannot read journal", 500)
-			return
-		}
-
-		newContent := appendEventToJournal(string(existingContent), text, ts)
-
-		if err := os.WriteFile(existingJournal.Path, []byte(newContent), 0644); err != nil {
-			slog.Warn("update journal failed", "error", err)
-			http.Error(w, "Cannot update journal", 500)
-			return
-		}
-
-		slog.Info("appended event to journal", "id", existingJournal.Identifier)
-		s.reloadNotes()
-
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]string{
-			"id": existingJournal.Identifier,
-		})
-		return
-	}
-
-	// Create new journal for today
-	identifier := now.Format("20060102T150405")
-
-	day := now.Day()
-	suffix := "th"
-	switch day % 10 {
-	case 1:
-		if day != 11 {
-			suffix = "st"
-		}
-	case 2:
-		if day != 12 {
-			suffix = "nd"
-		}
-	case 3:
-		if day != 13 {
-			suffix = "rd"
-		}
-	}
-	title := now.Format("Monday ") + fmt.Sprintf("%d%s ", day, suffix) + now.Format("Jan 2006")
-	tags := []string{"journal"}
-
-	frontmatter := org.GenerateFrontmatter(title, now, tags, identifier)
-	content := frontmatter + "\n\n** Notes\n\n" + now.Format("** 15:04 ") + "\n\n** Events\n" + formatEventBlock(text, ts)
-
-	filename := org.GenerateFilename(identifier, title, tags)
-	filePath := filepath.Join(s.NotesDir, filename)
-
-	if err := os.WriteFile(filePath, []byte(content), 0644); err != nil {
-		slog.Warn("create journal failed", "error", err)
-		http.Error(w, "Cannot create journal", 500)
-		return
-	}
-
-	slog.Info("created journal with event", "id", identifier, "title", title)
-	s.reloadNotes()
-
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{
-		"id": identifier,
-	})
-}
-
-// formatEventBlock returns the org text for one event entry.
-func formatEventBlock(title, ts string) string {
-	return "\n*** " + title + "\n   " + ts + "\n"
-}
-
-// appendEventToJournal appends an event under ** Events in existing journal content.
-// Creates ** Events section if not found.
-func appendEventToJournal(content, title, ts string) string {
-	eventBlock := formatEventBlock(title, ts)
-
-	// Ensure content ends with newline
-	if !strings.HasSuffix(content, "\n") {
-		content += "\n"
-	}
-
-	// Find ** Events section and append under it
-	eventsIdx := strings.Index(content, "\n** Events")
-	if eventsIdx >= 0 {
-		// Find the end of the Events section (next ** heading or end of file)
-		tail := content[eventsIdx+len("\n** Events"):]
-		// Find next ** heading after ** Events (same level, not ***)
-		nextSection := strings.Index(tail, "\n** ")
-		if nextSection >= 0 {
-			// Insert before the next section
-			insertAt := eventsIdx + len("\n** Events") + nextSection
-			return content[:insertAt] + eventBlock + content[insertAt:]
-		}
-		// ** Events is the last section — append to end
-		return content + eventBlock
-	}
-
-	// No ** Events section — add it at end
-	return content + "\n** Events" + eventBlock
-}
-
 func (s *Server) HandleQuickJournal(w http.ResponseWriter, r *http.Request) {
 	now := time.Now()
 
@@ -1545,25 +1405,24 @@ func (s *Server) HandleAPITodos(w http.ResponseWriter, r *http.Request) {
 // AgendaItem represents a scheduled or deadline item for the agenda view
 type AgendaItem struct {
 	org.TodoItem
-	IsDeadline  bool   // true = deadline, false = scheduled
-	DateStr     string // formatted date string
-	TimeStr     string // time if present (e.g., "14:00")
-	Distance    string // relative distance like "3 days away", "overdue 2 days"
-	IsNowMarker bool   // true = this is the "now" indicator row
-	IsHourRail  bool   // true = hour grid separator rail (e.g., "── 08:00 ──")
+	IsDeadline bool   // true = deadline, false = scheduled
+	DateStr    string // formatted date string
+	TimeStr    string // time if present (e.g., "14:00")
 }
 
-// AgendaSection groups items into a proximity-based section
-type AgendaSection struct {
-	Title    string       // e.g., "Overdue", "Today", "This Week"
-	Subtitle string       // date range subtitle
-	Key      string       // section key for styling
-	Count    int          // number of items
-	Items    []AgendaItem // items in this section
+// AgendaDay groups items by day
+type AgendaDay struct {
+	Date    time.Time
+	DayName string // "Monday", "Tuesday", etc.
+	DateStr string // "Jan 15, 2025"
+	Items   []AgendaItem
+	IsToday bool
+	IsPast  bool
 }
 
-// HandleAgenda displays the agenda view with org-super-agenda style proximity groups
+// HandleAgenda displays the agenda view with scheduled/deadline items
 func (s *Server) HandleAgenda(w http.ResponseWriter, r *http.Request) {
+	// Load all notes from filesystem
 	notes, err := s.loadAllNotes()
 	if err != nil {
 		http.Error(w, "Failed to load notes", http.StatusInternalServerError)
@@ -1577,47 +1436,32 @@ func (s *Server) HandleAgenda(w http.ResponseWriter, r *http.Request) {
 
 	now := time.Now()
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-	tomorrow := today.AddDate(0, 0, 1)
 
-	// Calculate week boundaries
-	weekday := today.Weekday()
-	// Monday = 1, Sunday = 7 for calculation
-	weekdayInt := int(weekday)
-	if weekdayInt == 0 {
-		weekdayInt = 7
+	// Calculate date range
+	var endDate time.Time
+	switch rangeParam {
+	case "week":
+		endDate = today.AddDate(0, 0, 7)
+	case "month":
+		endDate = today.AddDate(0, 1, 0)
+	default:
+		endDate = today.AddDate(10, 0, 0) // "all" = 10 years
 	}
-	thisWeekMonday := today.AddDate(0, 0, -(weekdayInt - 1))
-	thisWeekSunday := thisWeekMonday.AddDate(0, 0, 6)
-	nextWeekMonday := thisWeekMonday.AddDate(0, 0, 7)
-	nextWeekSunday := nextWeekMonday.AddDate(0, 0, 6)
 
-	// Calculate month boundaries
-	year, month, _ := today.Date()
-	loc := today.Location()
-	thisMonthStart := time.Date(year, month, 1, 0, 0, 0, 0, loc)
-	nextMonthStart := thisMonthStart.AddDate(0, 1, 0)
-
-	// Collect all items into proximity buckets
-	var (
-		overdueItems     []AgendaItem
-		todayItems       []AgendaItem
-		tomorrowItems    []AgendaItem
-		thisWeekItems    []AgendaItem
-		nextWeekItems    []AgendaItem
-		thisMonthItems   []AgendaItem
-		futureItems      []AgendaItem
-		unscheduledItems []AgendaItem
-	)
+	// Collect all items with dates
+	var allItems []AgendaItem
+	var overdue []AgendaItem
 
 	for _, note := range notes {
 		todos := org.ExtractTodos(note)
 		for _, todo := range todos {
-			// Keep completed items in Today/Tomorrow/Week sections for reference.
-			// Hide completed items in Overdue and Unscheduled to reduce clutter.
+			// Skip completed items
+			if todo.State == "DONE" || todo.State == "CANCELLED" || todo.IsChecked {
+				continue
+			}
 
-			// Has deadline?
 			if todo.Deadline != nil {
-				d := time.Date(todo.Deadline.Year(), todo.Deadline.Month(), todo.Deadline.Day(), 0, 0, 0, 0, now.Location())
+				deadlineDate := time.Date(todo.Deadline.Year(), todo.Deadline.Month(), todo.Deadline.Day(), 0, 0, 0, 0, now.Location())
 				item := AgendaItem{
 					TodoItem:   todo,
 					IsDeadline: true,
@@ -1627,47 +1471,15 @@ func (s *Server) HandleAgenda(w http.ResponseWriter, r *http.Request) {
 					item.TimeStr = todo.Deadline.Format("15:04")
 				}
 
-				daysDiff := int(d.Sub(today).Hours() / 24)
-
-				if d.Before(today) {
-					// Skip completed items in overdue — clutter
-					if isCompleted(todo) {
-						continue
-					}
-					if daysDiff == -1 {
-						item.Distance = "Yesterday"
-					} else {
-						item.Distance = fmt.Sprintf("%d days ago", -daysDiff)
-					}
-					overdueItems = append(overdueItems, item)
-				} else if d.Equal(today) {
-					item.Distance = "Due today"
-					todayItems = append(todayItems, item)
-				} else if d.Equal(tomorrow) {
-					item.Distance = "Due tomorrow"
-					tomorrowItems = append(tomorrowItems, item)
-				} else if !d.After(thisWeekSunday) {
-					item.Distance = fmt.Sprintf("%d days away", daysDiff)
-					thisWeekItems = append(thisWeekItems, item)
-				} else if !d.After(nextWeekSunday) {
-					item.Distance = fmt.Sprintf("%d days away", daysDiff)
-					nextWeekItems = append(nextWeekItems, item)
-				} else if !d.After(nextMonthStart.AddDate(0, 0, -1)) {
-					item.Distance = fmt.Sprintf("%d days away", daysDiff)
-					thisMonthItems = append(thisMonthItems, item)
-				} else if d.Before(nextMonthStart) {
-					item.Distance = fmt.Sprintf("%d days away", daysDiff)
-					thisMonthItems = append(thisMonthItems, item)
-				} else if !d.After(endDate(rangeParam, today)) {
-					item.Distance = fmt.Sprintf("%d days away", daysDiff)
-					futureItems = append(futureItems, item)
+				if deadlineDate.Before(today) {
+					overdue = append(overdue, item)
+				} else if !deadlineDate.After(endDate) {
+					allItems = append(allItems, item)
 				}
-				continue
 			}
 
-			// Has scheduled?
 			if todo.Scheduled != nil {
-				d := time.Date(todo.Scheduled.Year(), todo.Scheduled.Month(), todo.Scheduled.Day(), 0, 0, 0, 0, now.Location())
+				schedDate := time.Date(todo.Scheduled.Year(), todo.Scheduled.Month(), todo.Scheduled.Day(), 0, 0, 0, 0, now.Location())
 				item := AgendaItem{
 					TodoItem:   todo,
 					IsDeadline: false,
@@ -1677,190 +1489,58 @@ func (s *Server) HandleAgenda(w http.ResponseWriter, r *http.Request) {
 					item.TimeStr = todo.Scheduled.Format("15:04")
 				}
 
-				daysDiff := int(d.Sub(today).Hours() / 24)
-
-				if d.Before(today) {
-					// Skip completed items in overdue
-					if isCompleted(todo) {
-						continue
-					}
-					if daysDiff == -1 {
-						item.Distance = "Yesterday"
-					} else {
-						item.Distance = fmt.Sprintf("%d days ago", -daysDiff)
-					}
-					// Past scheduled items: only show if same week (recent past)
-					if !d.Before(thisWeekMonday) {
-						overdueItems = append(overdueItems, item)
-					}
-				} else if d.Equal(today) {
-					item.Distance = "Today"
-					todayItems = append(todayItems, item)
-				} else if d.Equal(tomorrow) {
-					item.Distance = "Tomorrow"
-					tomorrowItems = append(tomorrowItems, item)
-				} else if !d.After(thisWeekSunday) {
-					item.Distance = fmt.Sprintf("%d days away", daysDiff)
-					thisWeekItems = append(thisWeekItems, item)
-				} else if !d.After(nextWeekSunday) {
-					item.Distance = fmt.Sprintf("%d days away", daysDiff)
-					nextWeekItems = append(nextWeekItems, item)
-				} else if !d.After(nextMonthStart.AddDate(0, 0, -1)) {
-					item.Distance = fmt.Sprintf("%d days away", daysDiff)
-					thisMonthItems = append(thisMonthItems, item)
-				} else if !d.After(endDate(rangeParam, today)) {
-					item.Distance = fmt.Sprintf("%d days away", daysDiff)
-					futureItems = append(futureItems, item)
+				// Don't add scheduled items that are past (unlike deadlines which go to overdue)
+				if !schedDate.Before(today) && !schedDate.After(endDate) {
+					allItems = append(allItems, item)
 				}
-				continue
 			}
-
-			// Unscheduled TODO: skip completed items
-		if !isCompleted(todo) {
-			unscheduledItems = append(unscheduledItems, AgendaItem{
-				TodoItem: todo,
-				Distance: "No date",
-			})
-		}
 		}
 	}
 
-	// ---- Build Today timeline (hour grid + timed items + now + also-today) ----
+	// Group items by day
+	dayMap := make(map[string]*AgendaDay)
+	var dayOrder []string
 
-	// Sort today items: timed by time, untimed after
-	sort.SliceStable(todayItems, func(i, j int) bool {
-		ti, tj := todayItems[i], todayItems[j]
-		hasTimeI := ti.TimeStr != ""
-		hasTimeJ := tj.TimeStr != ""
-		if hasTimeI != hasTimeJ {
-			return hasTimeI // timed items first
-		}
-		if hasTimeI && hasTimeJ {
-			return ti.TimeStr < tj.TimeStr
-		}
-		// Both untimed: deadlines before scheduled
-		if ti.IsDeadline != tj.IsDeadline {
-			return ti.IsDeadline
-		}
-		return priorityRank(ti.Priority) < priorityRank(tj.Priority)
-	})
-
-	// Split into timed and untimed
-	var timedToday, untimedToday []AgendaItem
-	for _, item := range todayItems {
-		if item.TimeStr != "" {
-			timedToday = append(timedToday, item)
+	for _, item := range allItems {
+		var date time.Time
+		if item.IsDeadline {
+			date = *item.Deadline
 		} else {
-			untimedToday = append(untimedToday, item)
+			date = *item.Scheduled
 		}
-	}
+		dateKey := date.Format("2006-01-02")
 
-	// Build hour rails 06-23 and interleave timed items
-	nowTimeStr := now.Format("15:04")
-	timelineItems := []AgendaItem{}
-	ti := 0 // index into timedToday
-	for hour := 6; hour <= 23; hour++ {
-		hourStr := fmt.Sprintf("%02d:00", hour)
-		nextHourStr := fmt.Sprintf("%02d:00", hour+1)
-
-		// Hour rail
-		rail := AgendaItem{
-			IsHourRail: true,
-			TimeStr:    hourStr,
-		}
-		timelineItems = append(timelineItems, rail)
-
-		// Insert timed items that belong at this hour
-		for ti < len(timedToday) {
-			itemTime := timedToday[ti].TimeStr
-			if itemTime >= hourStr && itemTime < nextHourStr {
-				timelineItems = append(timelineItems, timedToday[ti])
-				ti++
-			} else {
-				break
+		if _, exists := dayMap[dateKey]; !exists {
+			dayDate := time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, now.Location())
+			dayMap[dateKey] = &AgendaDay{
+				Date:    dayDate,
+				DayName: dayDate.Format("Monday"),
+				DateStr: dayDate.Format("Jan 2, 2006"),
+				IsToday: dayDate.Equal(today),
+				IsPast:  dayDate.Before(today),
+				Items:   []AgendaItem{},
 			}
+			dayOrder = append(dayOrder, dateKey)
 		}
-
-		// Insert now marker if current time falls in this hour slot
-		if nowTimeStr >= hourStr && nowTimeStr < nextHourStr {
-			timelineItems = append(timelineItems, AgendaItem{
-				IsNowMarker: true,
-				Distance:    nowTimeStr,
-			})
-		}
+		dayMap[dateKey].Items = append(dayMap[dateKey].Items, item)
 	}
 
-	// Any remaining timed items past 23:00
-	for ti < len(timedToday) {
-		timelineItems = append(timelineItems, timedToday[ti])
-		ti++
-	}
+	// Sort days chronologically
+	sort.Strings(dayOrder)
 
-	// Split into timeline items and also-today items
-	todayTimeline := timelineItems
-	alsoToday := untimedToday
-	sortFn := func(items []AgendaItem) {
-		sort.Slice(items, func(i, j int) bool {
-			// Deadlines before scheduled
-			if items[i].IsDeadline != items[j].IsDeadline {
-				return items[i].IsDeadline
-			}
-			// Then by priority (A > B > C > none)
-			pi := priorityRank(items[i].Priority)
-			pj := priorityRank(items[j].Priority)
-			if pi != pj {
-				return pi < pj
-			}
-			// Then by note title
-			return items[i].NoteTitle < items[j].NoteTitle
-		})
+	var days []AgendaDay
+	for _, key := range dayOrder {
+		days = append(days, *dayMap[key])
 	}
-	sortFn(overdueItems)
-	// todayTimeline is in time-grid order; alsoToday keeps its sort order
-	sortFn(tomorrowItems)
-	sortFn(thisWeekItems)
-	sortFn(nextWeekItems)
-	sortFn(thisMonthItems)
-	sortFn(futureItems)
-	sortFn(unscheduledItems)
-
-	// Build sections (only non-empty ones, in order)
-	var sections []AgendaSection
-	addSection := func(title, subtitle, key string, items []AgendaItem) {
-		if len(items) == 0 {
-			return
-		}
-		sections = append(sections, AgendaSection{
-			Title:    title,
-			Subtitle: subtitle,
-			Key:      key,
-			Count:    len(items),
-			Items:    items,
-		})
-	}
-
-	endDt := endDate(rangeParam, today)
-	endDateStr := endDt.Format("Mon Jan 2")
-	monthEnd := nextMonthStart.AddDate(0, 0, -1)
-
-	addSection("", today.Format("Mon Jan 2"), "today", todayTimeline)
-	if len(alsoToday) > 0 {
-		addSection("", "Also today", "today-untimed", alsoToday)
-	}
-	addSection("", tomorrow.Format("Mon Jan 2"), "tomorrow", tomorrowItems)
-	addSection("", thisWeekMonday.Format("Mon Jan 2")+" — "+thisWeekSunday.Format("Mon Jan 2"), "this-week", thisWeekItems)
-	addSection("", nextWeekMonday.Format("Mon Jan 2")+" — "+nextWeekSunday.Format("Mon Jan 2"), "next-week", nextWeekItems)
-	addSection("", thisMonthStart.Format("Jan 2006")+" — "+monthEnd.Format("Jan 2"), "this-month", thisMonthItems)
-	addSection("", endDateStr+"+", "future", futureItems)
-	addSection("", "No date", "unscheduled", unscheduledItems)
-	addSection("", "Overdue", "overdue", overdueItems)
 
 	data := struct {
-		Sections     []AgendaSection
+		Days         []AgendaDay
+		Overdue      []AgendaItem
 		Range        string
 		AssetVersion string
 	}{
-		Sections:     sections,
+		Days:         days,
+		Overdue:      overdue,
 		Range:        rangeParam,
 		AssetVersion: s.AssetVersion,
 	}
@@ -1871,38 +1551,6 @@ func (s *Server) HandleAgenda(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Internal error", 500)
 	}
 }
-
-// endDate returns the end date for a given range param
-func endDate(rangeParam string, today time.Time) time.Time {
-	switch rangeParam {
-	case "week":
-		return today.AddDate(0, 0, 7)
-	case "month":
-		return today.AddDate(0, 1, 0)
-	default:
-		return today.AddDate(10, 0, 0)
-	}
-}
-
-// priorityRank returns a numeric rank for priority (lower = higher priority)
-func priorityRank(p string) int {
-	switch p {
-	case "A":
-		return 0
-	case "B":
-		return 1
-	case "C":
-		return 2
-	default:
-		return 3
-	}
-}
-
-// isCompleted returns true if the todo is in a done/cancelled state
-func isCompleted(todo org.TodoItem) bool {
-	return todo.State == "DONE" || todo.State == "CANCELLED" || todo.IsChecked
-}
-
 
 // HandleToggleTodo toggles a TODO state or checkbox
 func (s *Server) HandleToggleTodo(w http.ResponseWriter, r *http.Request) {
@@ -2257,10 +1905,10 @@ func (s *Server) HandleUploadImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Save directly to images directory
-	imagesDir := filepath.Join(s.NotesDir, "images")
-	if err := os.MkdirAll(imagesDir, 0755); err != nil {
-		http.Error(w, "Failed to create images directory", 500)
+	// Create temp photos directory (images stay here until post is finalized)
+	tmpPhotosDir := filepath.Join(s.NotesDir, "tmp-photos")
+	if err := os.MkdirAll(tmpPhotosDir, 0755); err != nil {
+		http.Error(w, "Failed to create temp directory", 500)
 		return
 	}
 
@@ -2276,7 +1924,7 @@ func (s *Server) HandleUploadImage(w http.ResponseWriter, r *http.Request) {
 		hex.EncodeToString(randomBytes),
 		ext)
 
-	dstPath := filepath.Join(imagesDir, filename)
+	dstPath := filepath.Join(tmpPhotosDir, filename)
 
 	// Fast path for JPEG: check if we can save raw bytes without decode/re-encode.
 	// The client-side compressImage() already handles EXIF orientation via canvas,
@@ -2315,7 +1963,7 @@ func (s *Server) HandleUploadImage(w http.ResponseWriter, r *http.Request) {
 				}
 				slog.Info("uploaded image (fast path)", "filename", filename, "size", fmt.Sprintf("%dx%d", cfg.Width, cfg.Height))
 				w.Header().Set("Content-Type", "application/json")
-				json.NewEncoder(w).Encode(map[string]string{"path": "images/" + filename})
+				json.NewEncoder(w).Encode(map[string]string{"path": "tmp-photos/" + filename})
 				slog.Info("upload image timing", "total_ms", time.Since(start).Milliseconds())
 				return
 			}
@@ -2390,7 +2038,7 @@ func (s *Server) HandleUploadImage(w http.ResponseWriter, r *http.Request) {
 	slog.Info("uploaded image (slow path)", "filename", filename)
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"path": "images/" + filename})
+	json.NewEncoder(w).Encode(map[string]string{"path": "tmp-photos/" + filename})
 }
 
 // resizeImage resizes an image to the specified dimensions using fast bilinear interpolation
@@ -3085,13 +2733,136 @@ func (s *Server) HandleVoicePage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	data := struct {
+		PageTitle    string
+		IsJournal    bool
 		Tags         []string
 		AssetVersion string
 	}{
+		PageTitle:    "Voice Note",
+		IsJournal:    false,
 		Tags:         org.GetAllTags(notes),
 		AssetVersion: s.AssetVersion,
 	}
 	s.renderTemplate(w, "voice.html", data)
+}
+
+// HandleVoiceJournalPage renders the voice recording page for journal entries.
+func (s *Server) HandleVoiceJournalPage(w http.ResponseWriter, r *http.Request) {
+	data := struct {
+		PageTitle    string
+		IsJournal    bool
+		Tags         []string
+		AssetVersion string
+	}{
+		PageTitle:    "Voice Journal",
+		IsJournal:    true,
+		Tags:         []string{},
+		AssetVersion: s.AssetVersion,
+	}
+	s.renderTemplate(w, "voice.html", data)
+}
+
+// HandleVoiceJournalAdd appends a processed voice note to today's journal.
+func (s *Server) HandleVoiceJournalAdd(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Heading    string `json:"heading"`
+		Body       string `json:"body"`
+		Transcript string `json:"transcript"`
+		Audio      string `json:"audio"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid JSON", 400)
+		return
+	}
+
+	req.Heading = strings.TrimSpace(req.Heading)
+	req.Body = strings.TrimSpace(strings.ReplaceAll(req.Body, "\r\n", "\n"))
+	req.Transcript = strings.TrimSpace(strings.ReplaceAll(req.Transcript, "\r\n", "\n"))
+	req.Audio = strings.TrimSpace(req.Audio)
+
+	if req.Heading == "" {
+		http.Error(w, "Heading is required", 400)
+		return
+	}
+	if req.Body == "" {
+		http.Error(w, "Body is required", 400)
+		return
+	}
+	audioPath := req.Audio
+	if strings.HasPrefix(audioPath, "tmp-audio/") {
+		audioFilename := strings.TrimPrefix(audioPath, "tmp-audio/")
+		srcPath := filepath.Join(s.NotesDir, audioPath)
+		dstPath := filepath.Join(s.NotesDir, "audio", audioFilename)
+
+		if err := os.MkdirAll(filepath.Join(s.NotesDir, "audio"), 0755); err == nil {
+			if err := os.Rename(srcPath, dstPath); err == nil {
+				audioPath = "audio/" + audioFilename
+				slog.Info("moved temp audio to audio", "filename", audioFilename)
+			} else {
+				slog.Warn("failed to move temp audio, keeping in tmp", "src", srcPath, "err", err)
+			}
+		}
+	}
+	if audioPath != "" && !strings.HasPrefix(audioPath, "audio/") && !strings.HasPrefix(audioPath, "tmp-audio/") {
+		http.Error(w, "Invalid audio path", 400)
+		return
+	}
+
+	lines := []string{fmt.Sprintf("** %s", req.Heading)}
+	if audioPath != "" {
+		lines = append(lines, fmt.Sprintf("[[file:%s]]", audioPath), "")
+	}
+	lines = append(lines, req.Body)
+	if req.Transcript != "" {
+		lines = append(lines, "", "*** Transcript", req.Transcript)
+	}
+	entryContent := strings.Join(lines, "\n")
+
+	now := time.Now()
+	journal := s.findJournalForDate(now)
+	created := false
+	var journalID string
+
+	if journal == nil {
+		journalID = now.Format("20060102T150405")
+		title := journalTitleForDate(now)
+		tags := []string{"journal"}
+		frontmatter := org.GenerateFrontmatter(title, now, tags, journalID)
+		filename := org.GenerateFilename(journalID, title, tags)
+		filePath := filepath.Join(s.NotesDir, filename)
+		content := frontmatter + "\n\n" + entryContent + "\n"
+
+		if err := os.WriteFile(filePath, []byte(content), 0644); err != nil {
+			slog.Warn("create voice journal failed", "error", err)
+			http.Error(w, "Cannot create journal", 500)
+			return
+		}
+		created = true
+	} else {
+		journalID = journal.Identifier
+		existing, err := os.ReadFile(journal.Path)
+		if err != nil {
+			slog.Warn("read voice journal failed", "error", err)
+			http.Error(w, "Cannot read journal", 500)
+			return
+		}
+		updated := strings.TrimRight(string(existing), "\n") + "\n\n" + entryContent + "\n"
+		if err := os.WriteFile(journal.Path, []byte(updated), 0644); err != nil {
+			slog.Warn("update voice journal failed", "error", err)
+			http.Error(w, "Cannot update journal", 500)
+			return
+		}
+	}
+
+	if err := s.reloadNotes(); err != nil {
+		slog.Warn("failed to reload notes after voice journal", "error", err)
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]any{
+		"id":      journalID,
+		"created": created,
+	})
 }
 
 // HandlePhotoJournalPage renders the photo-driven journal entry page
@@ -3232,7 +3003,23 @@ func (s *Server) HandlePhotoJournalAdd(w http.ResponseWriter, r *http.Request) {
 		chunkPhotoPaths := make([]string, 0, len(chunk.Photos))
 		for _, p := range chunk.Photos {
 			p = strings.TrimSpace(p)
-			if strings.HasPrefix(p, "images/") {
+			if strings.HasPrefix(p, "tmp-photos/") {
+				// Move from temp to permanent images directory
+				filename := strings.TrimPrefix(p, "tmp-photos/")
+				srcPath := filepath.Join(s.NotesDir, p)
+				dstPath := filepath.Join(s.NotesDir, "images", filename)
+
+				// Create images dir if needed
+				if err := os.MkdirAll(filepath.Join(s.NotesDir, "images"), 0755); err == nil {
+					if err := os.Rename(srcPath, dstPath); err == nil {
+						p = "images/" + filename
+						slog.Info("moved temp image to images", "filename", filename)
+					} else {
+						slog.Warn("failed to move temp image, keeping in tmp", "src", srcPath, "err", err)
+					}
+				}
+			}
+			if strings.HasPrefix(p, "images/") || strings.HasPrefix(p, "tmp-photos/") {
 				chunkPhotoPaths = append(chunkPhotoPaths, p)
 			}
 		}
@@ -3704,8 +3491,6 @@ func (s *Server) Serve(addr string, publishedDir string) error {
 	mux.HandleFunc("POST /quick-capture", s.HandleQuickCapture)
 	mux.HandleFunc("GET /capture", s.HandleCapturePage)
 	mux.HandleFunc("GET /quick-todo", s.HandleQuickTodoPage)
-	mux.HandleFunc("GET /quick-event", s.HandleQuickEventPage)
-	mux.HandleFunc("POST /quick-event", s.HandleQuickEvent)
 	mux.HandleFunc("GET /track-capture", s.HandleTrackCapture)
 	mux.HandleFunc("GET /photojournal", s.HandlePhotoJournalPage)
 	mux.HandleFunc("POST /api/process-todo", s.HandleProcessTodo)
@@ -3744,6 +3529,8 @@ func (s *Server) Serve(addr string, publishedDir string) error {
 	mux.HandleFunc("POST /api/kagi-fastgpt", s.HandleKagiFastGPT)
 	mux.HandleFunc("POST /api/research", s.HandleResearchAPI)
 	mux.HandleFunc("GET /voice", s.HandleVoicePage)
+	mux.HandleFunc("GET /voice-journal", s.HandleVoiceJournalPage)
+	mux.HandleFunc("POST /api/voice-journal-add", s.HandleVoiceJournalAdd)
 	mux.HandleFunc("POST /api/debug-log", s.HandleDebugLog)
 	// Static assets - use no-cache for development (CSS/JS hot reload)
 	mux.Handle("/static/", http.StripPrefix("/static/", noCacheHandler(http.FileServer(http.Dir(s.StaticDir)))))
@@ -3768,6 +3555,11 @@ func (s *Server) Serve(addr string, publishedDir string) error {
 	imagesDir := filepath.Join(s.NotesDir, "images")
 	mux.HandleFunc("/images/", func(w http.ResponseWriter, r *http.Request) {
 		serveResizedImage(w, r, imagesDir, "/images/")
+	})
+	// Serve temp photos (uploaded but not yet posted)
+	tmpPhotosDir := filepath.Join(s.NotesDir, "tmp-photos")
+	mux.HandleFunc("/tmp-photos/", func(w http.ResponseWriter, r *http.Request) {
+		serveResizedImage(w, r, tmpPhotosDir, "/tmp-photos/")
 	})
 	// Serve audio files
 	audioDir := filepath.Join(s.NotesDir, "audio")

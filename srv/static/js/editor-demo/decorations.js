@@ -23,6 +23,7 @@ const captionValueMark = Decoration.mark({attributes: {class: "org-meta-caption-
 const propertyKeywordMark = Decoration.mark({attributes: {class: "org-meta-property-key"}});
 const propertyValueMark = Decoration.mark({attributes: {class: "org-meta-property-value"}});
 const drawerKeywordMark = Decoration.mark({attributes: {class: "org-meta-drawer-keyword"}});
+const activeTimestampMark = Decoration.mark({attributes: {class: "org-active-timestamp"}});
 
 function classForBlockType(blockType) {
     if (!blockType) return null;
@@ -190,6 +191,15 @@ function buildMetadataDecorations(state) {
             if (keywordTo < line.to) {
                 ranges.push(propertyValueMark.range(keywordTo, line.to));
             }
+        }
+
+        // Active timestamps: <YYYY-MM-DD Day> or <YYYY-MM-DD Day HH:MM>
+        const activeTsRegex = /<\d{4}-\d{2}-\d{2}\s+\w+(?:\s+\d{2}:\d{2})?>/g;
+        let tsMatch;
+        while ((tsMatch = activeTsRegex.exec(text)) !== null) {
+            const tsFrom = line.from + tsMatch.index;
+            const tsTo = tsFrom + tsMatch[0].length;
+            ranges.push(activeTimestampMark.range(tsFrom, tsTo));
         }
     }
     return ranges;

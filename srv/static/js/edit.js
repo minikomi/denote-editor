@@ -1705,6 +1705,7 @@
             case 'link': openLinkModal(); break;
             case 'image': openImagePicker(); break;
             case 'voice': openVoiceRecorder(); break;
+            case 'timestamp': insertTimestamp(); break;
             case 'undo': performUndo(); break;
             case 'redo': performRedo(); break;
             case 'more': overflowMenu.classList.toggle('open'); break;
@@ -1843,6 +1844,19 @@
         textarea.focus();
     }
     
+    function insertTimestamp() {
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = String(now.getMonth() + 1).padStart(2, '0');
+        const day = String(now.getDate()).padStart(2, '0');
+        const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        const dayName = dayNames[now.getDay()];
+        const hours = String(now.getHours()).padStart(2, '0');
+        const minutes = String(now.getMinutes()).padStart(2, '0');
+        const timestamp = `<${year}-${month}-${day} ${dayName} ${hours}:${minutes}>`;
+        insertAtCursor(timestamp);
+    }
+
     function insertTable() {
         const { lineStart, lineEnd, text } = getLineAtCursor();
         const trimmed = text.trim();
