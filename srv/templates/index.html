@@ -69,9 +69,9 @@
     <div class="notes-list" id="notes-list">
         {{range .Notes}}
         <a href="/note/{{.Identifier}}" class="note-card" data-title="{{.Title}}" data-tags="{{range .Tags}}{{.}} {{end}}">
-            {{if .HeroImage}}
+            {{with heroImageSrc .HeroImage}}
             <div class="note-hero-image">
-                <img src="/{{.HeroImage}}" alt="">
+                <img src="{{.}}" alt="">
             </div>
             {{end}}
             <div class="note-content">
