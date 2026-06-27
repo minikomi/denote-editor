@@ -993,6 +993,28 @@ html, body {
         margin: 0 2px;
         height: 10px;
     }
+
+    /* Bottom toolbar - prevent overflow on narrow screens */
+    .toolbar-main {
+        justify-content: flex-start;
+    }
+
+    .toolbar-main button {
+        min-width: 32px;
+        min-height: 36px;
+        font-size: 15px;
+        padding: 4px 6px;
+    }
+
+    .bottom-toolbar {
+        padding: 4px;
+        padding-bottom: max(4px, env(safe-area-inset-bottom));
+    }
+
+    .toolbar-main .toolbar-sep {
+        margin: 0 2px;
+        height: 20px;
+    }
 }
 
 /* Modal styles */
