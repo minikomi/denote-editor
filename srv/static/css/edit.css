@@ -570,7 +570,29 @@ html, body {
     background: transparent;
     font-family: inherit;
     min-height: inherit;
-    -webkit-touch-callout: none;
+    /* Allow native iOS callout (text selection, autocorrect chip) on Android/iOS */
+}
+
+/* Ensure the contenteditable surface allows native text selection
+   so Gboard/SwiftKey can show selection handles, autocorrect chips,
+   and IME composition UI. */
+.codemirror-editor-mount .cm-editor .cm-content,
+.codemirror-editor-mount .cm-editor .cm-content[contenteditable=true] {
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: rgba(0, 0, 0, 0.1);
+}
+
+/* Suppress Grammarly (and similar) shadow hosts injected inside the editor.
+   Grammarly uses data-grmt and gramm-shadow-host class markers; we don't use
+   those so we don't risk hiding the editor itself. */
+.codemirror-editor-mount .gramm-shadow-host,
+.codemirror-editor-mount [data-grmt],
+.codemirror-editor-mount .grammarly-extension-install-popup,
+.codemirror-editor-mount iframe[id^="grmdash"] {
+    display: none !important;
 }
 
 .codemirror-editor-mount .cm-editor .cm-scroller {
@@ -2513,5 +2535,59 @@ html, body {
     .ts-modal-cancel {
         background: #3a3a3c;
         color: #e8e4dc;
+    }
+}
+
+/* ==================== PLAIN MOBILE EDITOR MODE ==================== */
+
+/* Plain mobile mode reuses the existing codemirror-editor-mount slot but
+   swaps the CodeMirror content for a plain <textarea>. */
+body.plain-mobile-mode .codemirror-editor-mount {
+    background: transparent;
+    border: none;
+}
+
+.plain-mobile-editor {
+    display: block;
+    width: 100%;
+    min-height: 60vh;
+    padding: 20px 16px;
+    box-sizing: border-box;
+    font-family: 'Iosevka SS14 Web', 'SF Mono', 'Menlo', monospace;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.7;
+    color: #26221e;
+    background: #f5f3e8;
+    border: 1px solid #e3ddcf;
+    outline: none;
+    resize: none;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    overflow-y: auto;
+    border-radius: 6px;
+    -webkit-appearance: none;
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
+    touch-action: manipulation;
+    caret-color: #222;
+}
+
+.plain-mobile-editor:focus {
+    outline: 2px solid #8b7355;
+    outline-offset: -2px;
+}
+
+.toolbar-hidden {
+    display: none !important;
+}
+@media (prefers-color-scheme: dark) {
+    .plain-mobile-editor {
+        background: #1c1c1e;
+        color: #f5f5f7;
+        box-shadow: inset 0 0 0 1px #48484a;
+        caret-color: #f5f5f7;
     }
 }

@@ -15,6 +15,27 @@ import {createPlaceholdersField} from "./fields/placeholders.js";
 import {createStructureField} from "./fields/structure.js";
 import {createCommaShortcuts} from "./input/commaShortcuts.js";
 
+// Mobile-friendly text input attributes for Android/iOS keyboards.
+// CodeMirror 6 defaults `cm-content` to spellcheck="false", autocorrect="off",
+// autocapitalize="off", which disables Gboard/SwiftKey autocorrect, swipe typing,
+// and sentence capitalization. These overrides enable native prose typing.
+const mobileContentAttributes = EditorView.contentAttributes.of({
+    spellcheck: "true",
+    autocorrect: "on",
+    autocapitalize: "sentences",
+    inputmode: "text",
+    autocomplete: "on",
+    "data-gramm": "false",
+    "data-gramm_editor": "false",
+    "data-enable-grammarly": "false",
+});
+
+const mobileEditorAttributes = EditorView.editorAttributes.of({
+    spellcheck: "true",
+    autocorrect: "on",
+    autocapitalize: "sentences",
+});
+
 const baseTheme = EditorView.theme({
     "&": {
         backgroundColor: "#f5f3e8",
@@ -111,6 +132,8 @@ export function createEditor({
         baseTheme,
         history(),
         indentOnInput(),
+        mobileContentAttributes,
+        mobileEditorAttributes,
         orgSubsetSyntax(),
         ...createDemoKeymap(registry),
         ...createCommaShortcuts(registry, {openTableEditor: onRequestTableEditor}),

@@ -87,19 +87,48 @@ toolbar.addEventListener('touchstart', (e) => {
 - More complex event handling
 - Must manually trigger click actions on touchend
 
-### AD-3: Inline Editor (No contenteditable)
+### AD-3: CodeMirror 6 Editor with Plain-Textarea Fallback
 
-**Decision:** Use a textarea with custom rendering overlay, not contenteditable.
+**Decision:** Use CodeMirror 6 as the primary editor for the note body, with a
+plain `<textarea>` fallback available for Android (and other touch devices)
+where the native keyboard's autocorrect, swipe typing, and IME composition
+behave poorly against a contenteditable surface.
 
-**Rationale:**
-- contenteditable has inconsistent behavior across browsers
-- Easier to manage undo/redo
-- Predictable cursor positioning
-- Simpler org-mode syntax preservation
+**Why CodeMirror:**
+- Excellent org-mode subset syntax highlighting
+- Strong keymap, undo/redo, and indentation support
+- Active maintenance and good docs
+
+**Why the fallback exists:**
+- CodeMirror 6's contenteditable surface ships with
+  `spellcheck="false"`, `autocorrect="off"`, `autocapitalize="off"`. Without
+  overrides, Gboard / SwiftKey do not show autocorrect suggestions, swipe
+  typing, or sentence capitalization.
+- Even with overrides (`EditorView.contentAttributes.of(...)`), IME
+  composition, predictive autocorrect, and chip selection can still feel
+  inconsistent on Android compared to a native `<textarea>`.
+- The plain-textarea fallback uses the same save pipeline as CM, preserves
+  line breaks exactly, and does not reformat or strip Markdown/org syntax.
+
+**How the fallback is enabled:**
+- `localStorage["denote-editor.usePlainMobileEditor"]` controls the mode.
+- On first load, the page defaults to plain-text mode on Android touch
+  devices, and to CodeMirror everywhere else.
+- A side-menu item labelled "Editor: Code" / "Editor: Plain" lets the user
+  switch modes at any time. The choice is persisted.
+
+**Mobile-friendly text-input attributes applied to both editors:**
+- `spellcheck="true"`
+- `autocorrect="on"`
+- `autocapitalize="sentences"`
+- `inputmode="text"`
+- `data-gramm="false"` (suppress Grammarly shadow hosts)
+- `data-enable-grammarly="false"`
 
 **Trade-offs:**
-- Must manually sync textarea with rendered preview
-- Custom line number calculation
+- The plain-textarea mode disables CM-only features (tables, fold gutter,
+  smart enter, long-press gestures). Link insertion and undo/redo remain.
+- Switching between modes reloads the page to keep the implementation simple.
 
 ### AD-4: Self-Contained Templates
 

@@ -5,6 +5,11 @@ import {createLinkModalController} from "./editor-demo/modals/linkModal.js";
 import {createMobileGestureHandler} from "./editor-demo/mobileGestures.js";
 import {smartIndentCommand, smartDedentCommand} from "./editor-demo/keymap.js";
 import {undo, redo} from "./editor-demo/deps.js";
+import {
+    mountPlainMobileEditor,
+    resolveUsePlainMobile,
+    writePlainMobilePreference,
+} from "./editor-demo/mobileMode.js";
 
 const mount = document.getElementById("codemirror-editor");
 if (!mount) {
@@ -102,7 +107,11 @@ registerDemoCommands(registry, {
 });
 
 function getDocumentBody() {
-    return editorRef?.view?.state?.doc?.toString() ?? "";
+    if (!editorRef) return initialDoc;
+    if (typeof editorRef.getDocumentBody === "function") {
+        return editorRef.getDocumentBody();
+    }
+    return editorRef.view?.state?.doc?.toString() ?? "";
 }
 
 function getHeroImageValue() {
@@ -260,25 +269,103 @@ function resolveHeroImageSrc(path) {
     return `/${path}`;
 }
 
-const editor = createEditor({
-    doc: initialDoc,
-    parent: mount,
-    registry,
-    onDocChange: () => scheduleSave(),
-    onSelectionChange: (state) => updateToolbarForSelection(state),
-    onRequestTableEditor: () => tableEditor?.open(),
-});
+const usePlainMobile = resolveUsePlainMobile();
+const editor = usePlainMobile
+    ? mountPlainMobileEditor({
+          mount,
+          initialDoc,
+          onChange: () => scheduleSave(),
+          onSelectionChange: (sel) => {
+              updateToolbarForPlainMobile(sel);
+          },
+      })
+    : createEditor({
+          doc: initialDoc,
+          parent: mount,
+          registry,
+          onDocChange: () => scheduleSave(),
+          onSelectionChange: (state) => updateToolbarForSelection(state),
+          onRequestTableEditor: () => tableEditor?.open(),
+      });
 editorRef = editor;
-createMobileGestureHandler({
-    getView,
-    runCommand: (name) => registry.run(name, {view: editor.view}),
-    onLongPressTodo: (lineInfo) => showDeadlineMenu(lineInfo?.line?.number ?? -1),
-    onLongPressImage: (lineInfo) => showCaptionModal(lineInfo?.line?.number ?? -1),
-    onLongPressAudio: (lineInfo) => showAudioTranscribeModal(lineInfo?.line?.number ?? -1),
-    onLongPressProperties: () => openPropertiesModal(),
-    onLongPressTimestamp: (lineInfo) => showEditorTimestampModal(lineInfo),
-    onTapTable: (lineInfo) => tableEditor?.open({lineNumber: lineInfo?.line?.number}),
-});
+updateEditorModeLabel();
+
+if (usePlainMobile) {
+    // Apply the plain-mobile chrome (hide CM-specific toolbar buttons) immediately
+    // so the first paint reflects the right editor mode.
+    updateToolbarForPlainMobile(null);
+}
+
+if (!usePlainMobile) {
+    createMobileGestureHandler({
+        getView,
+        runCommand: (name) => registry.run(name, {view: editor.view}),
+        onLongPressTodo: (lineInfo) => showDeadlineMenu(lineInfo?.line?.number ?? -1),
+        onLongPressImage: (lineInfo) => showCaptionModal(lineInfo?.line?.number ?? -1),
+        onLongPressAudio: (lineInfo) => showAudioTranscribeModal(lineInfo?.line?.number ?? -1),
+        onLongPressProperties: () => openPropertiesModal(),
+        onLongPressTimestamp: (lineInfo) => showEditorTimestampModal(lineInfo),
+        onTapTable: (lineInfo) => tableEditor?.open({lineNumber: lineInfo?.line?.number}),
+    });
+}
+
+function updateToolbarForPlainMobile(selection) {
+    // Plain-text mode keeps the toolbar visible but hides CM-specific actions.
+    document.body.classList.toggle("plain-mobile-mode", true);
+    if (!toolbarNormal) return;
+    const cmOnly = new Set([
+        "heading",
+        "list",
+        "cycle-fold",
+        "indent",
+        "dedent",
+        "table",
+        "image",
+        "voice",
+        "timestamp",
+        "more",
+    ]);
+    toolbarNormal.querySelectorAll("[data-action]").forEach((btn) => {
+        const action = btn.getAttribute("data-action");
+        if (cmOnly.has(action)) {
+            btn.classList.add("toolbar-hidden");
+        }
+    });
+    toolbarOverflow?.querySelectorAll("[data-action]").forEach((btn) => {
+        const action = btn.getAttribute("data-action");
+        if (cmOnly.has(action)) {
+            btn.classList.add("toolbar-hidden");
+        }
+    });
+}
+
+async function toggleEditorMode() {
+    const next = !usePlainMobile;
+    if (!confirm(
+        next
+            ? "Switch to plain mobile editor? Native keyboard autocorrect and swipe typing will be enabled. Some advanced features (tables, fold) will be disabled."
+            : "Switch to CodeMirror editor? Advanced features will be re-enabled. The plain mobile editor will not be used."
+    )) {
+        return;
+    }
+    writePlainMobilePreference(next);
+    // Save any pending edits before reloading.
+    try {
+        if (isDirty || hasPendingOperations?.()) {
+            await waitForPendingOperations?.();
+            if (isDirty && !isSaving) await saveNow();
+        }
+    } catch (err) {
+        console.warn("Save before editor toggle failed:", err);
+    }
+    window.location.reload();
+}
+
+function updateEditorModeLabel() {
+    const label = document.querySelector(".toggle-editor-mode-label");
+    if (!label) return;
+    label.textContent = usePlainMobile ? "Editor: Plain" : "Editor: Code";
+}
 
 function handleTableTabNavigation(event) {
     if (event.key !== "Tab") return;
@@ -303,9 +390,15 @@ function handleTableTabNavigation(event) {
     navigateTableCell(view, 1, 0);
 }
 
-editor.view.dom.addEventListener("keydown", handleTableTabNavigation);
+if (!usePlainMobile) {
+    editor.view.dom.addEventListener("keydown", handleTableTabNavigation);
+}
 const run = (command) => {
     if (!command) return;
+    if (usePlainMobile) {
+        console.warn("Command not available in plain mobile mode:", command);
+        return;
+    }
     registry.run(command, {view: editor.view});
 };
 
@@ -328,6 +421,7 @@ const toolbarActions = new Map([
     ["dedent", () => editor.view && smartDedentCommand(editor.view)],
     ["undo", () => editor.view && undo(editor.view)],
     ["redo", () => editor.view && redo(editor.view)],
+    ["toggle-editor-mode", () => toggleEditorMode()],
 ]);
 
 const tableActionHandlers = new Map([
@@ -359,6 +453,15 @@ const focusToolbarActions = new Set([
     "undo",
     "redo",
 ]);
+
+function focusEditor() {
+    if (!editorRef) return;
+    if (typeof editorRef.focus === "function") {
+        editorRef.focus();
+        return;
+    }
+    editorRef.view?.focus?.();
+}
 
 const keepOverflowOpenActions = new Set([
     "move-up",
@@ -404,7 +507,7 @@ document.querySelectorAll("[data-action]").forEach((btn) => {
             closeOverflowMenus();
         }
         if (focusToolbarActions.has(action)) {
-            editor.view.focus();
+            focusEditor();
         }
     });
 });
@@ -433,7 +536,7 @@ document.querySelectorAll("[data-table-action]").forEach((btn) => {
                 tableOverflow?.classList.remove("visible");
             }
             if (focusTableActions.has(action)) {
-                editor.view.focus();
+                focusEditor();
             }
         }
     });

@@ -19134,6 +19134,21 @@ function createCommaShortcuts(registry2, options = {}) {
 }
 
 // srv/static/js/editor-demo/createEditor.js
+var mobileContentAttributes = EditorView.contentAttributes.of({
+  spellcheck: "true",
+  autocorrect: "on",
+  autocapitalize: "sentences",
+  inputmode: "text",
+  autocomplete: "on",
+  "data-gramm": "false",
+  "data-gramm_editor": "false",
+  "data-enable-grammarly": "false"
+});
+var mobileEditorAttributes = EditorView.editorAttributes.of({
+  spellcheck: "true",
+  autocorrect: "on",
+  autocapitalize: "sentences"
+});
 var baseTheme2 = EditorView.theme({
   "&": {
     backgroundColor: "#f5f3e8",
@@ -19226,6 +19241,8 @@ function createEditor({
     baseTheme2,
     history(),
     indentOnInput(),
+    mobileContentAttributes,
+    mobileEditorAttributes,
     orgSubsetSyntax(),
     ...createDemoKeymap(registry2),
     ...createCommaShortcuts(registry2, { openTableEditor: onRequestTableEditor }),
