@@ -994,18 +994,6 @@ html, body {
         height: 10px;
     }
 
-    /* Bottom toolbar - prevent overflow on narrow screens */
-    .toolbar-main {
-        justify-content: flex-start;
-    }
-
-    .toolbar-main button {
-        min-width: 32px;
-        min-height: 36px;
-        font-size: 15px;
-        padding: 4px 6px;
-    }
-
     .bottom-toolbar {
         padding: 4px;
         padding-bottom: max(4px, env(safe-area-inset-bottom));
@@ -1595,8 +1583,8 @@ html, body {
 .toolbar-main {
     display: flex;
     align-items: center;
-    justify-content: center;
-    gap: 2px;
+    justify-content: flex-start;
+    gap: 1px;
     flex-wrap: nowrap;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
@@ -1609,13 +1597,13 @@ html, body {
 
 .toolbar-main button {
     flex-shrink: 0;
-    min-width: 40px;
-    min-height: 40px;
-    padding: 8px;
+    min-width: 36px;
+    min-height: 38px;
+    padding: 6px;
     border: none;
     background: transparent;
     color: #555;
-    font-size: 18px;
+    font-size: 16px;
     cursor: pointer;
     border-radius: 8px;
     display: flex;
