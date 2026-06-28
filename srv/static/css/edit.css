@@ -993,6 +993,17 @@ html, body {
         height: 10px;
     }
 
+    .toolbar-main {
+        justify-content: flex-start;
+    }
+
+    .toolbar-main button {
+        min-width: 32px;
+        min-height: 36px;
+        font-size: 15px;
+        padding: 4px 6px;
+    }
+
     .bottom-toolbar {
         padding: 4px;
         padding-bottom: max(4px, env(safe-area-inset-bottom));
@@ -1582,8 +1593,8 @@ html, body {
 .toolbar-main {
     display: flex;
     align-items: center;
-    justify-content: flex-start;
-    gap: 1px;
+    justify-content: center;
+    gap: 2px;
     flex-wrap: nowrap;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
@@ -1596,13 +1607,13 @@ html, body {
 
 .toolbar-main button {
     flex-shrink: 0;
-    min-width: 36px;
-    min-height: 38px;
-    padding: 6px;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 8px;
     border: none;
     background: transparent;
     color: #555;
-    font-size: 16px;
+    font-size: 18px;
     cursor: pointer;
     border-radius: 8px;
     display: flex;
