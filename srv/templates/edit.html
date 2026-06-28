@@ -56,14 +56,7 @@
             </svg>
             Summarize
         </button>
-        <button type="button" class="side-menu-item" data-action="toggle-editor-mode">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="3" y="6" width="18" height="12" rx="2"/>
-                <path d="M7 10h.01M7 14h10"/>
-            </svg>
-            <span class="toggle-editor-mode-label">Editor: Code</span>
-        </button>
-        <span class="side-menu-divider"></span>
+
         <button type="button" class="side-menu-item" data-action="export">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
@@ -123,13 +116,13 @@
     <!-- Bottom Toolbar -->
     <div class="bottom-toolbar" id="bottom-toolbar" role="toolbar" aria-label="Editor toolbar">
         <div class="toolbar-main" id="toolbar-normal" aria-label="General actions">
-            <button type="button" data-action="heading" title="Heading" class="toolbar-hidden">H</button>
-            <button type="button" data-action="list" title="List" class="toolbar-hidden">•</button>
+            <button type="button" data-action="heading" title="Heading">H</button>
+            <button type="button" data-action="list" title="List">•</button>
             <button type="button" data-action="link" title="Link">🔗</button>
-            <button type="button" data-action="image" title="Image" class="toolbar-hidden">🖼</button>
+            <button type="button" data-action="image" title="Image">🖼</button>
             <span class="toolbar-sep"></span>
             <button type="button" data-action="undo" title="Undo">↩</button>
-            <button type="button" data-action="cycle-fold" title="Fold" class="toolbar-hidden">▼</button>
+            <button type="button" data-action="cycle-fold" title="Fold">▼</button>
             <button type="button" data-action="voice" title="Record voice">🎤</button>
             <button type="button" class="toolbar-more" data-action="more" title="More">⋯</button>
         </div>
@@ -159,12 +152,12 @@
         <div class="toolbar-overflow" id="toolbar-overflow">
             <button type="button" data-action="move-up" title="Move block up">▲ Move up</button>
             <button type="button" data-action="move-down" title="Move block down">▼ Move down</button>
-            <button type="button" data-action="indent" title="Indent" class="toolbar-hidden">→ Indent</button>
-            <button type="button" data-action="dedent" title="Dedent" class="toolbar-hidden">← Dedent</button>
+            <button type="button" data-action="indent" title="Indent">→ Indent</button>
+            <button type="button" data-action="dedent" title="Dedent">← Dedent</button>
             <button type="button" data-action="todo-cycle" title="Cycle TODO state">☐ TODO</button>
             <button type="button" data-action="redo" title="Redo">↪ Redo</button>
-            <button type="button" data-action="timestamp" title="Insert timestamp" class="toolbar-hidden">🕐 Timestamp</button>
-            <button type="button" data-action="table" title="Insert Table" class="toolbar-hidden">⊞ Table</button>
+            <button type="button" data-action="timestamp" title="Insert timestamp">🕐 Timestamp</button>
+            <button type="button" data-action="table" title="Insert Table">⊞ Table</button>
             <button type="button" data-action="properties" title="Properties">⚙ Properties</button>
 
             <button type="button" data-action="versions" title="Version History">🕒 History</button>

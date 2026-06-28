@@ -5,11 +5,6 @@ import {createLinkModalController} from "./editor-demo/modals/linkModal.js";
 import {createMobileGestureHandler} from "./editor-demo/mobileGestures.js";
 import {smartIndentCommand, smartDedentCommand} from "./editor-demo/keymap.js";
 import {undo, redo} from "./editor-demo/deps.js";
-import {
-    mountPlainMobileEditor,
-    resolveUsePlainMobile,
-    writePlainMobilePreference,
-} from "./editor-demo/mobileMode.js";
 
 const mount = document.getElementById("codemirror-editor");
 if (!mount) {
@@ -269,17 +264,7 @@ function resolveHeroImageSrc(path) {
     return `/${path}`;
 }
 
-const usePlainMobile = resolveUsePlainMobile();
-const editor = usePlainMobile
-    ? mountPlainMobileEditor({
-          mount,
-          initialDoc,
-          onChange: () => scheduleSave(),
-          onSelectionChange: (sel) => {
-              // Plain mobile: no CM toolbar updates needed
-          },
-      })
-    : createEditor({
+const editor = createEditor({
           doc: initialDoc,
           parent: mount,
           registry,
@@ -288,17 +273,8 @@ const editor = usePlainMobile
           onRequestTableEditor: () => tableEditor?.open(),
       });
 editorRef = editor;
-updateEditorModeLabel();
 
-if (usePlainMobile) {
-    // Plain mobile mode: CM-only buttons already start hidden in HTML.
-    // Apply the plain-mobile class to the body.
-    document.body.classList.add("plain-mobile-mode");
-}
 
-if (!usePlainMobile) {
-    // CodeMirror mode: show CM-specific toolbar buttons that start hidden.
-    showToolbarForCodeMirror();
     createMobileGestureHandler({
         getView,
         runCommand: (name) => registry.run(name, {view: editor.view}),
@@ -309,55 +285,9 @@ if (!usePlainMobile) {
         onLongPressTimestamp: (lineInfo) => showEditorTimestampModal(lineInfo),
         onTapTable: (lineInfo) => tableEditor?.open({lineNumber: lineInfo?.line?.number}),
     });
-}
 
-function showToolbarForCodeMirror() {
-    // CodeMirror mode: reveal CM-specific toolbar buttons that start hidden.
-    document.body.classList.remove("plain-mobile-mode");
-    const cmOnly = new Set([
-        "heading",
-        "list",
-        "cycle-fold",
-        "indent",
-        "dedent",
-        "table",
-        "image",
-        "timestamp",
-    ]);
-    document.querySelectorAll("[data-action]").forEach((btn) => {
-        if (cmOnly.has(btn.getAttribute("data-action"))) {
-            btn.classList.remove("toolbar-hidden");
-        }
-    });
-}
 
-async function toggleEditorMode() {
-    const next = !usePlainMobile;
-    if (!confirm(
-        next
-            ? "Switch to plain mobile editor? Native keyboard autocorrect and swipe typing will be enabled. Some advanced features (tables, fold) will be disabled."
-            : "Switch to CodeMirror editor? Advanced features will be re-enabled. The plain mobile editor will not be used."
-    )) {
-        return;
-    }
-    writePlainMobilePreference(next);
-    // Save any pending edits before reloading.
-    try {
-        if (isDirty || hasPendingOperations?.()) {
-            await waitForPendingOperations?.();
-            if (isDirty && !isSaving) await saveNow();
-        }
-    } catch (err) {
-        console.warn("Save before editor toggle failed:", err);
-    }
-    window.location.reload();
-}
 
-function updateEditorModeLabel() {
-    const label = document.querySelector(".toggle-editor-mode-label");
-    if (!label) return;
-    label.textContent = usePlainMobile ? "Editor: Plain" : "Editor: Code";
-}
 
 function handleTableTabNavigation(event) {
     if (event.key !== "Tab") return;
@@ -413,7 +343,6 @@ const toolbarActions = new Map([
     ["dedent", () => editor.view && smartDedentCommand(editor.view)],
     ["undo", () => editor.view && undo(editor.view)],
     ["redo", () => editor.view && redo(editor.view)],
-    ["toggle-editor-mode", () => toggleEditorMode()],
 ]);
 
 const tableActionHandlers = new Map([

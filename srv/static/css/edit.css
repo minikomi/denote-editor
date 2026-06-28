@@ -875,7 +875,6 @@ html, body {
     background: transparent;
 }
 
-
 .editor-overlay .table-block-rendered table {
     border-collapse: collapse;
     white-space: nowrap;
@@ -1845,12 +1844,6 @@ html, body {
     color: #c00;
 }
 
-@media (prefers-color-scheme: dark) {
-    .processing-placeholder {
-        background: linear-gradient(90deg, #1a3a5c, #2a4a6c, #1a3a5c);
-        background-size: 200% 100%;
-        color: #6cb3ff;
-    }
     .failed-placeholder {
         background: #4a1a1a;
         color: #ff6b6b;
@@ -2123,11 +2116,6 @@ html, body {
     animation: spin 1s linear infinite;
 }
 
-@media (prefers-color-scheme: dark) {
-    .voice-record-btn {
-        background: #2c2c2e;
-        border-color: #3a3a3c;
-    }
     .voice-record-btn:hover {
         border-color: #ff453a;
     }
@@ -2142,7 +2130,6 @@ html, body {
         color: #8e8e93;
     }
 }
-
 
 /* Table Editor Modal */
 .modal-content-table {
@@ -2286,11 +2273,6 @@ html, body {
     font-weight: 500;
 }
 
-@media (prefers-color-scheme: dark) {
-    .modal-content-table {
-        background: #1c1c1e;
-        color: #f5f5f7;
-    }
     .modal-content-table .modal-header {
         border-bottom-color: #3a3a3c;
     }
@@ -2404,11 +2386,6 @@ html, body {
     color: var(--text-secondary, #666);
 }
 
-@media (prefers-color-scheme: dark) {
-    .editor-overlay .audio-preview-container {
-        background: #2c2c2e;
-        border-color: #48484a;
-    }
     .editor-overlay .audio-preview-name {
         color: #f5f5f7;
     }
@@ -2521,11 +2498,6 @@ html, body {
     background: #e0ddd2;
 }
 
-@media (prefers-color-scheme: dark) {
-    .ts-modal {
-        background: #1c1c1e;
-        border-color: #48484a;
-    }
     .ts-modal h3 {
         color: #e8e4dc;
     }
@@ -2552,52 +2524,4 @@ html, body {
 
 /* Plain mobile mode reuses the existing codemirror-editor-mount slot but
    swaps the CodeMirror content for a plain <textarea>. */
-body.plain-mobile-mode .codemirror-editor-mount {
-    background: transparent;
-    border: none;
-}
 
-.plain-mobile-editor {
-    display: block;
-    width: 100%;
-    min-height: 60vh;
-    padding: 20px 16px;
-    box-sizing: border-box;
-    font-family: 'Iosevka SS14 Web', 'SF Mono', 'Menlo', monospace;
-    font-size: 15px;
-    font-weight: 600;
-    line-height: 1.7;
-    color: #26221e;
-    background: #f5f3e8;
-    border: 1px solid #e3ddcf;
-    outline: none;
-    resize: none;
-    white-space: pre-wrap;
-    word-wrap: break-word;
-    overflow-wrap: break-word;
-    overflow-y: auto;
-    border-radius: 6px;
-    -webkit-appearance: none;
-    -webkit-user-select: text;
-    user-select: text;
-    -webkit-touch-callout: default;
-    touch-action: manipulation;
-    caret-color: #222;
-}
-
-.plain-mobile-editor:focus {
-    outline: 2px solid #8b7355;
-    outline-offset: -2px;
-}
-
-.toolbar-hidden {
-    display: none !important;
-}
-@media (prefers-color-scheme: dark) {
-    .plain-mobile-editor {
-        background: #1c1c1e;
-        color: #f5f5f7;
-        box-shadow: inset 0 0 0 1px #48484a;
-        caret-color: #f5f5f7;
-    }
-}

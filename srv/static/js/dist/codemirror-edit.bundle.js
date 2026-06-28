@@ -20593,131 +20593,6 @@ function createMobileGestureHandler({
   }, { capture: true });
 }
 
-// srv/static/js/editor-demo/mobileMode.js
-var PLAIN_MOBILE_STORAGE_KEY = "denote-editor.usePlainMobileEditor";
-function isAndroidUA(userAgent) {
-  if (userAgent) return /Android/i.test(userAgent);
-  if (typeof navigator === "undefined") return false;
-  return /Android/i.test(navigator.userAgent || "");
-}
-function isLikelyMobileDevice() {
-  if (typeof navigator === "undefined") return false;
-  const ua = navigator.userAgent || "";
-  const isMobileUA = /Mobi|Android|iPhone|iPad|iPod|Mobile/i.test(ua);
-  const hasTouch = navigator.maxTouchPoints && navigator.maxTouchPoints > 0 || "ontouchstart" in window;
-  return isMobileUA || hasTouch;
-}
-function shouldDefaultToPlainMobile(userAgent) {
-  if (!isLikelyMobileDevice()) return false;
-  return isAndroidUA(userAgent);
-}
-function readPlainMobilePreference() {
-  if (typeof localStorage === "undefined") return null;
-  try {
-    const raw = localStorage.getItem(PLAIN_MOBILE_STORAGE_KEY);
-    if (raw === "true") return true;
-    if (raw === "false") return false;
-    return null;
-  } catch (err) {
-    return null;
-  }
-}
-function writePlainMobilePreference(enabled) {
-  if (typeof localStorage === "undefined") return;
-  try {
-    localStorage.setItem(
-      PLAIN_MOBILE_STORAGE_KEY,
-      enabled ? "true" : "false"
-    );
-  } catch (err) {
-  }
-}
-function resolveUsePlainMobile(userAgent) {
-  const stored = readPlainMobilePreference();
-  if (stored !== null) return stored;
-  return shouldDefaultToPlainMobile(userAgent);
-}
-function mountPlainMobileEditor({ mount: mount2, initialDoc: initialDoc2, onChange, onSelectionChange }) {
-  if (!mount2) throw new Error("Missing mount for plain mobile editor");
-  while (mount2.firstChild) {
-    mount2.removeChild(mount2.firstChild);
-  }
-  mount2.classList.add("plain-mobile-editor-mount");
-  const textarea = document.createElement("textarea");
-  textarea.className = "plain-mobile-editor";
-  textarea.spellcheck = true;
-  textarea.setAttribute("autocorrect", "on");
-  textarea.setAttribute("autocapitalize", "sentences");
-  textarea.setAttribute("autocomplete", "on");
-  textarea.setAttribute("inputmode", "text");
-  textarea.setAttribute("data-gramm", "false");
-  textarea.setAttribute("data-gramm_editor", "false");
-  textarea.setAttribute("data-enable-grammarly", "false");
-  textarea.setAttribute("aria-label", "Note body");
-  textarea.value = initialDoc2 ?? "";
-  mount2.appendChild(textarea);
-  if (typeof mount2.classList?.add === "function") {
-    mount2.classList.add("plain-mobile-editor-mount");
-  }
-  const fireChange = () => {
-    if (typeof onChange === "function") onChange(textarea.value);
-  };
-  const fireSelection = () => {
-    if (typeof onSelectionChange === "function") {
-      onSelectionChange({
-        start: textarea.selectionStart,
-        end: textarea.selectionEnd,
-        value: textarea.value
-      });
-    }
-  };
-  textarea.addEventListener("input", fireChange);
-  textarea.addEventListener("change", fireChange);
-  textarea.addEventListener("selectionchange", fireSelection);
-  textarea.addEventListener("keyup", fireSelection);
-  textarea.addEventListener("click", fireSelection);
-  textarea.addEventListener("focus", fireSelection);
-  return {
-    view: {
-      dom: textarea,
-      contentDOM: textarea
-    },
-    textarea,
-    getDocumentBody() {
-      return textarea.value;
-    },
-    setDocumentBody(value) {
-      if (textarea.value === value) return;
-      const { selectionStart, selectionEnd } = textarea;
-      textarea.value = value ?? "";
-      try {
-        const max = textarea.value.length;
-        textarea.selectionStart = Math.min(selectionStart ?? 0, max);
-        textarea.selectionEnd = Math.min(selectionEnd ?? 0, max);
-      } catch (err) {
-      }
-    },
-    focus() {
-      textarea.focus({ preventScroll: true });
-    },
-    blur() {
-      textarea.blur();
-    },
-    destroy() {
-      textarea.removeEventListener("input", fireChange);
-      textarea.removeEventListener("change", fireChange);
-      textarea.removeEventListener("selectionchange", fireSelection);
-      textarea.removeEventListener("keyup", fireSelection);
-      textarea.removeEventListener("click", fireSelection);
-      textarea.removeEventListener("focus", fireSelection);
-      if (textarea.parentNode === mount2) {
-        mount2.removeChild(textarea);
-      }
-      mount2.classList.remove("plain-mobile-editor-mount");
-    }
-  };
-}
-
 // srv/static/js/codemirror-edit.js
 var mount = document.getElementById("codemirror-editor");
 if (!mount) {
@@ -20956,14 +20831,7 @@ function resolveHeroImageSrc(path) {
   }
   return `/${path}`;
 }
-var usePlainMobile = resolveUsePlainMobile();
-var editor = usePlainMobile ? mountPlainMobileEditor({
-  mount,
-  initialDoc,
-  onChange: () => scheduleSave(),
-  onSelectionChange: (sel) => {
-  }
-}) : createEditor({
+var editor = createEditor({
   doc: initialDoc,
   parent: mount,
   registry,
@@ -20972,64 +20840,16 @@ var editor = usePlainMobile ? mountPlainMobileEditor({
   onRequestTableEditor: () => tableEditor?.open()
 });
 editorRef = editor;
-updateEditorModeLabel();
-if (usePlainMobile) {
-  document.body.classList.add("plain-mobile-mode");
-}
-if (!usePlainMobile) {
-  showToolbarForCodeMirror();
-  createMobileGestureHandler({
-    getView,
-    runCommand: (name2) => registry.run(name2, { view: editor.view }),
-    onLongPressTodo: (lineInfo) => showDeadlineMenu(lineInfo?.line?.number ?? -1),
-    onLongPressImage: (lineInfo) => showCaptionModal(lineInfo?.line?.number ?? -1),
-    onLongPressAudio: (lineInfo) => showAudioTranscribeModal(lineInfo?.line?.number ?? -1),
-    onLongPressProperties: () => openPropertiesModal(),
-    onLongPressTimestamp: (lineInfo) => showEditorTimestampModal(lineInfo),
-    onTapTable: (lineInfo) => tableEditor?.open({ lineNumber: lineInfo?.line?.number })
-  });
-}
-function showToolbarForCodeMirror() {
-  document.body.classList.remove("plain-mobile-mode");
-  const cmOnly = /* @__PURE__ */ new Set([
-    "heading",
-    "list",
-    "cycle-fold",
-    "indent",
-    "dedent",
-    "table",
-    "image",
-    "timestamp"
-  ]);
-  document.querySelectorAll("[data-action]").forEach((btn) => {
-    if (cmOnly.has(btn.getAttribute("data-action"))) {
-      btn.classList.remove("toolbar-hidden");
-    }
-  });
-}
-async function toggleEditorMode() {
-  const next = !usePlainMobile;
-  if (!confirm(
-    next ? "Switch to plain mobile editor? Native keyboard autocorrect and swipe typing will be enabled. Some advanced features (tables, fold) will be disabled." : "Switch to CodeMirror editor? Advanced features will be re-enabled. The plain mobile editor will not be used."
-  )) {
-    return;
-  }
-  writePlainMobilePreference(next);
-  try {
-    if (isDirty || hasPendingOperations?.()) {
-      await waitForPendingOperations?.();
-      if (isDirty && !isSaving) await saveNow();
-    }
-  } catch (err) {
-    console.warn("Save before editor toggle failed:", err);
-  }
-  window.location.reload();
-}
-function updateEditorModeLabel() {
-  const label = document.querySelector(".toggle-editor-mode-label");
-  if (!label) return;
-  label.textContent = usePlainMobile ? "Editor: Plain" : "Editor: Code";
-}
+createMobileGestureHandler({
+  getView,
+  runCommand: (name2) => registry.run(name2, { view: editor.view }),
+  onLongPressTodo: (lineInfo) => showDeadlineMenu(lineInfo?.line?.number ?? -1),
+  onLongPressImage: (lineInfo) => showCaptionModal(lineInfo?.line?.number ?? -1),
+  onLongPressAudio: (lineInfo) => showAudioTranscribeModal(lineInfo?.line?.number ?? -1),
+  onLongPressProperties: () => openPropertiesModal(),
+  onLongPressTimestamp: (lineInfo) => showEditorTimestampModal(lineInfo),
+  onTapTable: (lineInfo) => tableEditor?.open({ lineNumber: lineInfo?.line?.number })
+});
 function handleTableTabNavigation(event) {
   if (event.key !== "Tab") return;
   const view = editorRef?.view;
@@ -21081,8 +20901,7 @@ var toolbarActions = /* @__PURE__ */ new Map([
   ["indent", () => editor.view && smartIndentCommand(editor.view)],
   ["dedent", () => editor.view && smartDedentCommand(editor.view)],
   ["undo", () => editor.view && undo(editor.view)],
-  ["redo", () => editor.view && redo(editor.view)],
-  ["toggle-editor-mode", () => toggleEditorMode()]
+  ["redo", () => editor.view && redo(editor.view)]
 ]);
 var tableActionHandlers = /* @__PURE__ */ new Map([
   ["edit", () => tableEditor?.open()],
