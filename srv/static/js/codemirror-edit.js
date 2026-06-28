@@ -276,7 +276,7 @@ const editor = usePlainMobile
           initialDoc,
           onChange: () => scheduleSave(),
           onSelectionChange: (sel) => {
-              updateToolbarForPlainMobile(sel);
+              // Plain mobile: no CM toolbar updates needed
           },
       })
     : createEditor({
@@ -291,12 +291,14 @@ editorRef = editor;
 updateEditorModeLabel();
 
 if (usePlainMobile) {
-    // Apply the plain-mobile chrome (hide CM-specific toolbar buttons) immediately
-    // so the first paint reflects the right editor mode.
-    updateToolbarForPlainMobile(null);
+    // Plain mobile mode: CM-only buttons already start hidden in HTML.
+    // Apply the plain-mobile class to the body.
+    document.body.classList.add("plain-mobile-mode");
 }
 
 if (!usePlainMobile) {
+    // CodeMirror mode: show CM-specific toolbar buttons that start hidden.
+    showToolbarForCodeMirror();
     createMobileGestureHandler({
         getView,
         runCommand: (name) => registry.run(name, {view: editor.view}),
@@ -309,10 +311,9 @@ if (!usePlainMobile) {
     });
 }
 
-function updateToolbarForPlainMobile(selection) {
-    // Plain-text mode keeps the toolbar visible but hides CM-specific actions.
-    document.body.classList.toggle("plain-mobile-mode", true);
-    if (!toolbarNormal) return;
+function showToolbarForCodeMirror() {
+    // CodeMirror mode: reveal CM-specific toolbar buttons that start hidden.
+    document.body.classList.remove("plain-mobile-mode");
     const cmOnly = new Set([
         "heading",
         "list",
@@ -321,20 +322,11 @@ function updateToolbarForPlainMobile(selection) {
         "dedent",
         "table",
         "image",
-        "voice",
         "timestamp",
-        "more",
     ]);
-    toolbarNormal.querySelectorAll("[data-action]").forEach((btn) => {
-        const action = btn.getAttribute("data-action");
-        if (cmOnly.has(action)) {
-            btn.classList.add("toolbar-hidden");
-        }
-    });
-    toolbarOverflow?.querySelectorAll("[data-action]").forEach((btn) => {
-        const action = btn.getAttribute("data-action");
-        if (cmOnly.has(action)) {
-            btn.classList.add("toolbar-hidden");
+    document.querySelectorAll("[data-action]").forEach((btn) => {
+        if (cmOnly.has(btn.getAttribute("data-action"))) {
+            btn.classList.remove("toolbar-hidden");
         }
     });
 }

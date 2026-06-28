@@ -20962,7 +20962,6 @@ var editor = usePlainMobile ? mountPlainMobileEditor({
   initialDoc,
   onChange: () => scheduleSave(),
   onSelectionChange: (sel) => {
-    updateToolbarForPlainMobile(sel);
   }
 }) : createEditor({
   doc: initialDoc,
@@ -20975,9 +20974,10 @@ var editor = usePlainMobile ? mountPlainMobileEditor({
 editorRef = editor;
 updateEditorModeLabel();
 if (usePlainMobile) {
-  updateToolbarForPlainMobile(null);
+  document.body.classList.add("plain-mobile-mode");
 }
 if (!usePlainMobile) {
+  showToolbarForCodeMirror();
   createMobileGestureHandler({
     getView,
     runCommand: (name2) => registry.run(name2, { view: editor.view }),
@@ -20989,9 +20989,8 @@ if (!usePlainMobile) {
     onTapTable: (lineInfo) => tableEditor?.open({ lineNumber: lineInfo?.line?.number })
   });
 }
-function updateToolbarForPlainMobile(selection) {
-  document.body.classList.toggle("plain-mobile-mode", true);
-  if (!toolbarNormal) return;
+function showToolbarForCodeMirror() {
+  document.body.classList.remove("plain-mobile-mode");
   const cmOnly = /* @__PURE__ */ new Set([
     "heading",
     "list",
@@ -21000,20 +20999,11 @@ function updateToolbarForPlainMobile(selection) {
     "dedent",
     "table",
     "image",
-    "voice",
-    "timestamp",
-    "more"
+    "timestamp"
   ]);
-  toolbarNormal.querySelectorAll("[data-action]").forEach((btn) => {
-    const action = btn.getAttribute("data-action");
-    if (cmOnly.has(action)) {
-      btn.classList.add("toolbar-hidden");
-    }
-  });
-  toolbarOverflow?.querySelectorAll("[data-action]").forEach((btn) => {
-    const action = btn.getAttribute("data-action");
-    if (cmOnly.has(action)) {
-      btn.classList.add("toolbar-hidden");
+  document.querySelectorAll("[data-action]").forEach((btn) => {
+    if (cmOnly.has(btn.getAttribute("data-action"))) {
+      btn.classList.remove("toolbar-hidden");
     }
   });
 }
