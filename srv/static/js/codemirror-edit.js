@@ -312,15 +312,9 @@ function handleTableTabNavigation(event) {
     navigateTableCell(view, 1, 0);
 }
 
-if (!usePlainMobile) {
-    editor.view.dom.addEventListener("keydown", handleTableTabNavigation);
-}
+editor.view.dom.addEventListener("keydown", handleTableTabNavigation);
 const run = (command) => {
     if (!command) return;
-    if (usePlainMobile) {
-        console.warn("Command not available in plain mobile mode:", command);
-        return;
-    }
     registry.run(command, {view: editor.view});
 };
 

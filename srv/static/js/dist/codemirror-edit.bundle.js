@@ -20872,15 +20872,9 @@ function handleTableTabNavigation(event) {
   alignTableAtSelection(view);
   navigateTableCell(view, 1, 0);
 }
-if (!usePlainMobile) {
-  editor.view.dom.addEventListener("keydown", handleTableTabNavigation);
-}
+editor.view.dom.addEventListener("keydown", handleTableTabNavigation);
 var run = (command2) => {
   if (!command2) return;
-  if (usePlainMobile) {
-    console.warn("Command not available in plain mobile mode:", command2);
-    return;
-  }
   registry.run(command2, { view: editor.view });
 };
 var toolbarActions = /* @__PURE__ */ new Map([
