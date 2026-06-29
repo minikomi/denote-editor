@@ -114,57 +114,57 @@
     </div>
 
     </div>
-</div>
 
-<!-- Bottom Toolbar -->
-<div class="bottom-toolbar" id="bottom-toolbar" role="toolbar" aria-label="Editor toolbar">
-    <div class="toolbar-main" id="toolbar-normal" aria-label="General actions">
-        <button type="button" data-action="heading" title="Heading">H</button>
-        <button type="button" data-action="list" title="List">•</button>
-        <button type="button" data-action="link" title="Link">🔗</button>
-        <button type="button" data-action="image" title="Image">🖼</button>
-        <button type="button" data-action="timestamp" title="Insert timestamp">🕐</button>
-        <button type="button" data-action="voice" title="Record voice">🎤</button>
-        <span class="toolbar-sep"></span>
-        <button type="button" data-action="undo" title="Undo">↩</button>
-        <button type="button" data-action="cycle-fold" title="Fold">▼</button>
-        <button type="button" class="toolbar-more" data-action="more" title="More">⋯</button>
-    </div>
-    <div class="toolbar-main toolbar-table" id="toolbar-table" aria-label="Table actions">
-        <button type="button" data-table-action="edit" title="Edit Table">Edit</button>
-        <span class="toolbar-sep"></span>
-        <button type="button" data-table-action="nav-left" title="Previous Cell">←</button>
-        <button type="button" data-table-action="nav-right" title="Next Cell">→</button>
-        <button type="button" data-table-action="nav-up" title="Previous Row">↑</button>
-        <button type="button" data-table-action="nav-down" title="Next Row">↓</button>
-        <span class="toolbar-sep"></span>
-        <button type="button" data-table-action="add-row" title="Add Row">+</button>
-        <button type="button" data-action="undo" title="Undo">↩</button>
-        <button type="button" class="toolbar-more" data-action="table-more" title="More">⋯</button>
-    </div>
-    <div class="toolbar-overflow toolbar-table-overflow" id="toolbar-table-overflow">
-        <button type="button" data-table-action="add-row">+ Row</button>
-        <button type="button" data-table-action="del-row">− Row</button>
-        <button type="button" data-table-action="add-col">+ Col</button>
-        <button type="button" data-table-action="del-col">− Col</button>
-        <button type="button" data-table-action="move-row-up">↑ Row</button>
-        <button type="button" data-table-action="move-row-down">↓ Row</button>
-        <button type="button" data-table-action="move-col-left">← Col</button>
-        <button type="button" data-table-action="move-col-right">→ Col</button>
-        <button type="button" data-table-action="align">≡ Align</button>
-    </div>
-    <div class="toolbar-overflow" id="toolbar-overflow">
-        <button type="button" data-action="move-up" title="Move block up">▲ Move up</button>
-        <button type="button" data-action="move-down" title="Move block down">▼ Move down</button>
-        <button type="button" data-action="indent" title="Indent">→ Indent</button>
-        <button type="button" data-action="dedent" title="Dedent">← Dedent</button>
-        <button type="button" data-action="todo-cycle" title="Cycle TODO state">☐ TODO</button>
-        <button type="button" data-action="redo" title="Redo">↪ Redo</button>
-        <button type="button" data-action="table" title="Insert Table">⊞ Table</button>
-        <button type="button" data-action="properties" title="Properties">⚙ Properties</button>
+    <!-- Bottom Toolbar — sticky inside flex-column app shell -->
+    <div class="bottom-toolbar" id="bottom-toolbar" role="toolbar" aria-label="Editor toolbar">
+        <div class="toolbar-main" id="toolbar-normal" aria-label="General actions">
+            <button type="button" data-action="heading" title="Heading">H</button>
+            <button type="button" data-action="list" title="List">•</button>
+            <button type="button" data-action="link" title="Link">🔗</button>
+            <button type="button" data-action="image" title="Image">🖼</button>
+            <button type="button" data-action="timestamp" title="Insert timestamp">🕐</button>
+            <button type="button" data-action="voice" title="Record voice">🎤</button>
+            <span class="toolbar-sep"></span>
+            <button type="button" data-action="undo" title="Undo">↩</button>
+            <button type="button" data-action="cycle-fold" title="Fold">▼</button>
+            <button type="button" class="toolbar-more" data-action="more" title="More">⋯</button>
+        </div>
+        <div class="toolbar-main toolbar-table" id="toolbar-table" aria-label="Table actions">
+            <button type="button" data-table-action="edit" title="Edit Table">Edit</button>
+            <span class="toolbar-sep"></span>
+            <button type="button" data-table-action="nav-left" title="Previous Cell">←</button>
+            <button type="button" data-table-action="nav-right" title="Next Cell">→</button>
+            <button type="button" data-table-action="nav-up" title="Previous Row">↑</button>
+            <button type="button" data-table-action="nav-down" title="Next Row">↓</button>
+            <span class="toolbar-sep"></span>
+            <button type="button" data-table-action="add-row" title="Add Row">+</button>
+            <button type="button" data-action="undo" title="Undo">↩</button>
+            <button type="button" class="toolbar-more" data-action="table-more" title="More">⋯</button>
+        </div>
+        <div class="toolbar-overflow toolbar-table-overflow" id="toolbar-table-overflow">
+            <button type="button" data-table-action="add-row">+ Row</button>
+            <button type="button" data-table-action="del-row">− Row</button>
+            <button type="button" data-table-action="add-col">+ Col</button>
+            <button type="button" data-table-action="del-col">− Col</button>
+            <button type="button" data-table-action="move-row-up">↑ Row</button>
+            <button type="button" data-table-action="move-row-down">↓ Row</button>
+            <button type="button" data-table-action="move-col-left">← Col</button>
+            <button type="button" data-table-action="move-col-right">→ Col</button>
+            <button type="button" data-table-action="align">≡ Align</button>
+        </div>
+        <div class="toolbar-overflow" id="toolbar-overflow">
+            <button type="button" data-action="move-up" title="Move block up">▲ Move up</button>
+            <button type="button" data-action="move-down" title="Move block down">▼ Move down</button>
+            <button type="button" data-action="indent" title="Indent">→ Indent</button>
+            <button type="button" data-action="dedent" title="Dedent">← Dedent</button>
+            <button type="button" data-action="todo-cycle" title="Cycle TODO state">☐ TODO</button>
+            <button type="button" data-action="redo" title="Redo">↪ Redo</button>
+            <button type="button" data-action="table" title="Insert Table">⊞ Table</button>
+            <button type="button" data-action="properties" title="Properties">⚙ Properties</button>
 
-        <button type="button" data-action="versions" title="Version History">🕒 History</button>
-        <button type="button" data-action="summarize" title="Summarize with AI">✨ Summarize</button>
+            <button type="button" data-action="versions" title="Version History">🕒 History</button>
+            <button type="button" data-action="summarize" title="Summarize with AI">✨ Summarize</button>
+        </div>
     </div>
 </div>
 

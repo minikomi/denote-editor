@@ -7,15 +7,15 @@ html, body {
     padding: 0;
     height: 100%;
     height: 100dvh;
+    overflow: hidden;
     background: #f5f3e8 !important;
 }
 
 .editor-container {
-    display: block;
-    overflow: visible;
-    min-height: 100vh;
-    min-height: 100dvh;
-    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    overflow: hidden;
 }
 
 .editor-header {
@@ -496,6 +496,9 @@ html, body {
 .editor-main {
     flex: 1;
     min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     margin-left: 220px;
     transition: margin-left 0.25s ease;
 }
@@ -553,10 +556,8 @@ html, body {
 .editor-area {
     flex: 1;
     min-width: 0;
-    min-height: 60vh;
     position: relative;
-    padding-bottom: 80px; /* clear bottom toolbar (~57px) + breathing room */
-    overflow-x: auto;
+    padding-bottom: 24px; /* breathing room at end of document */
 }
 
 .codemirror-editor-mount {
@@ -604,7 +605,7 @@ html, body {
     line-height: 1.7;
     display: flex;
     background: #f5f3e8;
-    overflow: auto;
+    overflow: visible;
 }
 
 .codemirror-editor-mount .cm-editor .cm-content {
@@ -1578,9 +1579,9 @@ html, body {
     background: #fafafa;
 }
 
-/* Bottom Toolbar */
+/* Bottom Toolbar — sticky inside flex-column app shell */
 .bottom-toolbar {
-    position: fixed;
+    position: sticky;
     bottom: 0;
     left: 0;
     right: 0;
@@ -1589,7 +1590,7 @@ html, body {
     padding: 8px;
     padding-bottom: max(8px, env(safe-area-inset-bottom));
     z-index: 100;
-    /* fixed to viewport — now a body child so no ancestor containment issues */
+    flex-shrink: 0;
 }
 
 .toolbar-main {
