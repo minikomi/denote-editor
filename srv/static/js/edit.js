@@ -842,6 +842,7 @@
 
             
             if (response.ok) {
+                finalizeTempAttachmentsInBody();
                 isDirty = false;
                 status.className = 'editor-status saved';
                 setTimeout(() => {
@@ -859,6 +860,31 @@
         }
     }
     
+    // Finalize temp attachment links in the editor body after save.
+    // The server renames tmp-photos/ -> images/ and tmp-audio/ -> audio/,
+    // so we update the editor text locally to stay in sync.
+    function finalizeTempAttachmentsInBody() {
+        const re = /\[\[file:(tmp-photos|tmp-audio)\/([^\]\n\/]+)\]\]/g;
+        let newBody = textarea.value;
+        let body = newBody;
+        let match;
+        while ((match = re.exec(body)) !== null) {
+            const tempDir = match[1];
+            const filename = match[2];
+            const finalDir = tempDir === 'tmp-photos' ? 'images' : 'audio';
+            newBody = newBody.replace(match[0], '[[file:' + finalDir + '/' + filename + ']]');
+        }
+        if (newBody !== body) {
+            textarea.value = newBody;
+            updateOverlay();
+        }
+        // Also finalize hero image path
+        const heroPath = heroImageValue ? heroImageValue.value : '';
+        if (heroPath.startsWith('tmp-photos/')) {
+            heroImageValue.value = heroPath.replace(/^tmp-photos\//, 'images/');
+        }
+    }
+
     // Check if there are any pending operations
     function hasPendingOperations() {
         return activeUploads > 0 || voiceProcessing;

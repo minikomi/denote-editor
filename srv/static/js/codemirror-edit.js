@@ -114,6 +114,39 @@ function getHeroImageValue() {
     return heroImageFallback;
 }
 
+// Finalize temp attachment links in the editor body after save.
+// The server renames tmp-photos/ -> images/ and tmp-audio/ -> audio/,
+// so we update the editor text locally to stay in sync.
+function finalizeTempAttachmentsInBody() {
+    const body = getDocumentBody();
+    const re = /\[\[file:(tmp-photos|tmp-audio)\/([^\]\n\/]+)\]\]/g;
+    let match;
+    let newBody = body;
+    while ((match = re.exec(body)) !== null) {
+        const tempDir = match[1];
+        const filename = match[2];
+        const finalDir = tempDir === "tmp-photos" ? "images" : "audio";
+        newBody = newBody.replace(match[0], `[[file:${finalDir}/${filename}]]`);
+    }
+    if (newBody !== body) {
+        if (editorRef && typeof editorRef.setDocumentBody === "function") {
+            editorRef.setDocumentBody(newBody);
+        } else if (editorRef?.view) {
+            const view = editorRef.view;
+            view.dispatch({
+                changes: {from: 0, to: view.state.doc.length, insert: newBody},
+            });
+        }
+    }
+    // Also finalize hero image path
+    const heroPath = getHeroImageValue();
+    if (heroPath.startsWith("tmp-photos/")) {
+        const finalHero = heroPath.replace(/^tmp-photos\//, "images/");
+        if (heroImageInput) heroImageInput.value = finalHero;
+        heroImageFallback = finalHero;
+    }
+}
+
 function setStatus(state) {
     if (!statusElement) return;
     statusElement.className = state ? `editor-status ${state}` : "editor-status";
@@ -166,6 +199,7 @@ async function save() {
             const errText = await response.text();
             throw new Error(errText || "Save failed");
         }
+        finalizeTempAttachmentsInBody();
         isDirty = false;
         setStatus("saved");
     } catch (err) {
