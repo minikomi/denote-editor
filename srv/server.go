@@ -2970,6 +2970,119 @@ func (s *Server) HandleQuickTodoPage(w http.ResponseWriter, r *http.Request) {
 	s.renderTemplate(w, "quick-todo.html", data)
 }
 
+// HandleQuickEventPage renders the quick event entry page
+func (s *Server) HandleQuickEventPage(w http.ResponseWriter, r *http.Request) {
+	data := struct {
+		AssetVersion string
+	}{
+		AssetVersion: s.AssetVersion,
+	}
+	s.renderTemplate(w, "quick-event.html", data)
+}
+
+// HandleQuickEvent logs a timestamped event to today's journal
+func (s *Server) HandleQuickEvent(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Text string `json:"text"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request", 400)
+		return
+	}
+
+	if req.Text == "" {
+		http.Error(w, "No text provided", 400)
+		return
+	}
+
+	now := time.Now()
+	journal := s.findJournalForDate(now)
+
+	// Build the event block
+	eventBlock := formatEventBlock(req.Text, now)
+
+	if journal != nil {
+		// Append to existing journal
+		if err := appendEventToJournal(journal.Path, eventBlock); err != nil {
+			slog.Warn("append event failed", "error", err, "journal", journal.Identifier)
+			http.Error(w, "Cannot update journal", 500)
+			return
+		}
+		slog.Info("logged event", "journal", journal.Identifier, "text", req.Text)
+	} else {
+		// Create new journal for today and add event
+		identifier := now.Format("20060102T150405")
+		title := journalTitleForDate(now)
+		tags := []string{"journal"}
+
+		frontmatter := org.GenerateFrontmatter(title, now, tags, identifier)
+		content := frontmatter + "\n\n** Events\n" + eventBlock
+
+		filename := org.GenerateFilename(identifier, title, tags)
+		filePath := filepath.Join(s.NotesDir, filename)
+
+		if err := os.WriteFile(filePath, []byte(content), 0644); err != nil {
+			slog.Warn("create journal failed", "error", err)
+			http.Error(w, "Cannot create journal", 500)
+			return
+		}
+		slog.Info("created journal with event", "id", identifier, "text", req.Text)
+	}
+
+	s.reloadNotes()
+	w.WriteHeader(http.StatusOK)
+	w.Write([]byte("logged"))
+}
+
+// formatEventBlock formats a single event for insertion into a journal
+func formatEventBlock(text string, t time.Time) string {
+	dow := []string{"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"}[t.Weekday()]
+	ts := fmt.Sprintf("<%d-%02d-%02d %s %02d:%02d>", t.Year(), t.Month(), t.Day(), dow, t.Hour(), t.Minute())
+	return fmt.Sprintf("*** %s\n   %s\n", text, ts)
+}
+
+// appendEventToJournal appends an event under the ** Events section in a journal file
+func appendEventToJournal(path string, eventBlock string) error {
+	content, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+
+	body := string(content)
+
+	// Find ** Events section
+	eventsIdx := strings.Index(body, "\n** Events")
+	if eventsIdx == -1 {
+		// No Events section — try to find where to add it
+		// Put it at the end of the file (before any final newlines)
+		body = strings.TrimRight(body, "\n") + "\n\n** Events\n" + eventBlock
+	} else {
+		// Find the end of the Events section (next ** heading or end of file)
+		rest := body[eventsIdx+len("\n** Events"):]
+
+		// Find the next ** heading (not ***)
+		nextSection := -1
+		for _, line := range strings.Split(rest, "\n") {
+			nextSection += len(line) + 1
+			if strings.HasPrefix(line, "** ") && !strings.HasPrefix(line, "*** ") {
+				break
+			}
+		}
+
+		insertPos := eventsIdx + len("\n** Events") + nextSection
+
+		if nextSection == -1 {
+			// No next section, append at end
+			body = strings.TrimRight(body, "\n") + "\n" + eventBlock
+		} else {
+			// Insert before next section
+			body = body[:insertPos] + eventBlock + body[insertPos:]
+		}
+	}
+
+	return os.WriteFile(path, []byte(body), 0644)
+}
+
 // HandleProcessTodo processes todo text with AI to add schedule/deadline
 // HandleTrackCapture renders the track capture page for adding rows to the tracks table
 func (s *Server) HandleTrackCapture(w http.ResponseWriter, r *http.Request) {
@@ -3547,6 +3660,8 @@ func (s *Server) Serve(addr string, publishedDir string) error {
 	mux.HandleFunc("POST /quick-capture", s.HandleQuickCapture)
 	mux.HandleFunc("GET /capture", s.HandleCapturePage)
 	mux.HandleFunc("GET /quick-todo", s.HandleQuickTodoPage)
+	mux.HandleFunc("GET /quick-event", s.HandleQuickEventPage)
+	mux.HandleFunc("POST /quick-event", s.HandleQuickEvent)
 	mux.HandleFunc("GET /track-capture", s.HandleTrackCapture)
 	mux.HandleFunc("GET /photojournal", s.HandlePhotoJournalPage)
 	mux.HandleFunc("POST /api/process-todo", s.HandleProcessTodo)
