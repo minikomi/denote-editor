@@ -26,9 +26,6 @@ html, body {
     border-bottom: 1px solid #e6e6e0;
     background: #f5f3e8;
     flex-shrink: 0;
-    position: sticky;
-    top: 0;
-    z-index: 100;
 }
 
 .toolbar-wrapper {
@@ -964,15 +961,6 @@ html, body {
 @media screen and (max-width: 480px) {
     .editor-header {
         padding: 4px 6px;
-        position: fixed;
-        top: 0;
-        left: 0;
-        right: 0;
-        z-index: 100;
-    }
-    
-    .editor-meta {
-        padding-top: 52px; /* Space for fixed header */
     }
     
     .editor-back {
