@@ -878,8 +878,10 @@ func (s *Server) HandleQuickJournal(w http.ResponseWriter, r *http.Request) {
 	// Check if a journal for today already exists using findJournalForDate
 	existingJournal := s.findJournalForDate(now)
 
-	// Generate timestamp like "** 23:45 "
-	timestamp := now.Format("** 15:04 ")
+	// Generate heading + active timestamp + blank line for cursor
+	heading := now.Format("** 15:04")
+	ts := "<" + now.Format("2006-01-02 Mon 15:04>") + ""
+	entry := heading + "\n" + ts + "\n"
 
 	if existingJournal != nil {
 		// Append timestamp to existing journal
@@ -890,12 +892,12 @@ func (s *Server) HandleQuickJournal(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		// Append timestamp
+		// Append entry
 		newContent := string(existingContent)
 		if !strings.HasSuffix(newContent, "\n") {
 			newContent += "\n"
 		}
-		newContent += "\n" + timestamp
+		newContent += "\n" + entry
 
 		if err := os.WriteFile(existingJournal.Path, []byte(newContent), 0644); err != nil {
 			slog.Warn("update journal failed", "error", err)
@@ -937,9 +939,9 @@ func (s *Server) HandleQuickJournal(w http.ResponseWriter, r *http.Request) {
 
 	tags := []string{"journal"}
 
-	// Generate frontmatter with initial timestamp
+	// Generate frontmatter with initial entry
 	frontmatter := org.GenerateFrontmatter(title, now, tags, identifier)
-	content := frontmatter + "\n" + timestamp
+	content := frontmatter + "\n" + entry
 
 	// Generate filename and path
 	filename := org.GenerateFilename(identifier, title, tags)
@@ -989,8 +991,10 @@ func (s *Server) doJournalEntry(w http.ResponseWriter, r *http.Request) {
 	// Check if a journal for today already exists using findJournalForDate
 	existingJournal := s.findJournalForDate(now)
 
-	// Generate timestamp like "** 23:45 "
-	timestamp := now.Format("** 15:04 ")
+	// Generate heading + active timestamp + blank line for cursor
+	heading := now.Format("** 15:04")
+	ts := "<" + now.Format("2006-01-02 Mon 15:04>") + ""
+	entry := heading + "\n" + ts + "\n"
 
 	if existingJournal != nil {
 		// Append timestamp to existing journal
@@ -1005,7 +1009,7 @@ func (s *Server) doJournalEntry(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasSuffix(newContent, "\n") {
 			newContent += "\n"
 		}
-		newContent += "\n" + timestamp
+		newContent += "\n" + entry
 
 		if err := os.WriteFile(existingJournal.Path, []byte(newContent), 0644); err != nil {
 			slog.Warn("update journal failed", "error", err)
@@ -1042,7 +1046,7 @@ func (s *Server) doJournalEntry(w http.ResponseWriter, r *http.Request) {
 	tags := []string{"journal"}
 
 	frontmatter := org.GenerateFrontmatter(title, now, tags, identifier)
-	content := frontmatter + "\n" + timestamp
+	content := frontmatter + "\n" + entry
 
 	filename := org.GenerateFilename(identifier, title, tags)
 	filePath := filepath.Join(s.NotesDir, filename)

@@ -20869,6 +20869,14 @@ var editor = createEditor({
   onRequestTableEditor: () => tableEditor?.open()
 });
 editorRef = editor;
+var journalParams = new URLSearchParams(window.location.search);
+if (journalParams.get("focus") === "end") {
+  const docLength = editor.view.state.doc.length;
+  editor.view.dispatch({
+    selection: { anchor: docLength, head: docLength },
+    scrollIntoView: true
+  });
+}
 createMobileGestureHandler({
   getView,
   runCommand: (name2) => registry.run(name2, { view: editor.view }),
@@ -20902,6 +20910,49 @@ function handleTableTabNavigation(event) {
   navigateTableCell(view, 1, 0);
 }
 editor.view.dom.addEventListener("keydown", handleTableTabNavigation);
+editor.view.dom.addEventListener("beforeinput", (e) => {
+  if (e.inputType !== "deleteContentBackward" && e.inputType !== "deleteContentForward") return;
+  const view = editorRef?.view;
+  if (!view) return;
+  const sel = view.state.selection.main;
+  if (!sel.empty) return;
+  const TIMESTAMP_RE = /<(\d{4}-\d{2}-\d{2})\s+\w{3}(?:\s+\d{2}:\d{2})?>/g;
+  if (e.inputType === "deleteContentBackward") {
+    if (sel.head < 1) return;
+    const charBefore = view.state.doc.sliceString(sel.head - 1, sel.head);
+    if (charBefore !== ">") return;
+    const textBefore = view.state.doc.sliceString(0, sel.head);
+    let lastTs = null;
+    let match;
+    TIMESTAMP_RE.lastIndex = 0;
+    while ((match = TIMESTAMP_RE.exec(textBefore)) !== null) {
+      if (match.index + match[0].length === sel.head) {
+        lastTs = match;
+      }
+    }
+    if (lastTs) {
+      e.preventDefault();
+      view.dispatch({
+        changes: { from: lastTs.index, to: sel.head, insert: "" },
+        scrollIntoView: true
+      });
+    }
+  } else if (e.inputType === "deleteContentForward") {
+    if (sel.head >= view.state.doc.length) return;
+    const charAt = view.state.doc.sliceString(sel.head, sel.head + 1);
+    if (charAt !== "<") return;
+    const textAfter = view.state.doc.sliceString(sel.head, view.state.doc.length);
+    TIMESTAMP_RE.lastIndex = 0;
+    const match = TIMESTAMP_RE.exec(textAfter);
+    if (match && match.index === 0) {
+      e.preventDefault();
+      view.dispatch({
+        changes: { from: sel.head, to: sel.head + match[0].length, insert: "" },
+        scrollIntoView: true
+      });
+    }
+  }
+});
 var run = (command2) => {
   if (!command2) return;
   registry.run(command2, { view: editor.view });

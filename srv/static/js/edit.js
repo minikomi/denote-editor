@@ -1217,6 +1217,55 @@
             const lineIdx = getLineIndexAtPos(selStart);
             const line = getLineByIndex(lineIdx);
 
+            // Atomic timestamp deletion: delete entire <YYYY-MM-DD Day HH:MM> in one go
+            if (selStart === selEnd) {
+                const TIMESTAMP_RE = /<(\d{4}-\d{2}-\d{2})\s+\w{3}(?:\s+\d{2}:\d{2})?>/g;
+                if (e.inputType === 'deleteContentBackward') {
+                    // Check if cursor is right after a timestamp's closing '>'
+                    if (selStart > 0 && textarea.value[selStart - 1] === '>') {
+                        // Scan backwards from cursor to find matching '<'
+                        const beforeCursor = textarea.value.substring(0, selStart);
+                        let lastTs = null;
+                        let match;
+                        TIMESTAMP_RE.lastIndex = 0;
+                        while ((match = TIMESTAMP_RE.exec(beforeCursor)) !== null) {
+                            if (match.index + match[0].length === selStart) {
+                                lastTs = match;
+                            }
+                        }
+                        if (lastTs) {
+                            e.preventDefault();
+                            saveUndoStateImmediate();
+                            const tsFrom = lastTs.index;
+                            const tsTo = tsFrom + lastTs[0].length;
+                            textarea.value = textarea.value.substring(0, tsFrom) + textarea.value.substring(tsTo);
+                            textarea.selectionStart = textarea.selectionEnd = tsFrom;
+                            updateOverlay();
+                            scheduleSave();
+                            return;
+                        }
+                    }
+                }
+                if (e.inputType === 'deleteContentForward') {
+                    // Check if cursor is right before a timestamp's opening '<'
+                    if (selStart < textarea.value.length && textarea.value[selStart] === '<') {
+                        const afterCursor = textarea.value.substring(selStart);
+                        TIMESTAMP_RE.lastIndex = 0;
+                        const match = TIMESTAMP_RE.exec(afterCursor);
+                        if (match && match.index === 0) {
+                            e.preventDefault();
+                            saveUndoStateImmediate();
+                            const tsTo = selStart + match[0].length;
+                            textarea.value = textarea.value.substring(0, selStart) + textarea.value.substring(tsTo);
+                            textarea.selectionStart = textarea.selectionEnd = selStart;
+                            updateOverlay();
+                            scheduleSave();
+                            return;
+                        }
+                    }
+                }
+            }
+
             // If cursor is on a stub line with no selection (or selection within the stub)
             if (isTableStub(line) && selStart === selEnd) {
                 const lineStart = getLineStartPos(lineIdx);
@@ -1925,6 +1974,101 @@
         updateOverlay();
         scheduleSave();
         textarea.focus();
+    }
+    
+    // ==================== TIMESTAMP EDIT MODAL ====================
+
+    function showTimestampEditModal(lineIndex) {
+        const lines = textarea.value.split('\n');
+        const line = lines[lineIndex];
+        if (!line) return;
+
+        const TIMESTAMP_RE = /<(\d{4}-\d{2}-\d{2})\s+(\w{3})(?:\s+(\d{2}:\d{2}))?>/;
+        const match = line.match(TIMESTAMP_RE);
+        if (!match) return;
+
+        const dateStr = match[1];
+        const dayName = match[2];
+        const timeStr = match[3] || '';
+        const fullTimestamp = match[0];
+
+        // Find position of timestamp in the line
+        const tsIndex = line.indexOf(fullTimestamp);
+        let pos = 0;
+        for (let i = 0; i < lineIndex; i++) {
+            pos += lines[i].length + 1;
+        }
+        const tsFrom = pos + tsIndex;
+        const tsTo = tsFrom + fullTimestamp.length;
+
+        // Create modal overlay
+        const overlay = document.createElement('div');
+        overlay.className = 'ts-modal-overlay open';
+        overlay.innerHTML = `
+            <div class="ts-modal">
+                <h3>Edit Timestamp</h3>
+                <input type="date" id="ts-edit-date" value="${dateStr}">
+                <input type="time" id="ts-edit-time" value="${timeStr}" step="60">
+                <div class="ts-modal-buttons">
+                    <button type="button" class="ts-modal-save" id="ts-edit-save">Save</button>
+                    <button type="button" class="ts-modal-delete" id="ts-edit-delete">Remove</button>
+                    <button type="button" class="ts-modal-cancel" id="ts-edit-cancel">Cancel</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(overlay);
+
+        document.getElementById('ts-edit-cancel').addEventListener('click', () => {
+            overlay.remove();
+            textarea.focus();
+        });
+
+        document.getElementById('ts-edit-delete').addEventListener('click', () => {
+            saveUndoStateImmediate();
+            // Replace timestamp with nothing (removes it entirely)
+            textarea.value = textarea.value.substring(0, tsFrom) + textarea.value.substring(tsTo);
+            // Move cursor to where timestamp was
+            textarea.selectionStart = textarea.selectionEnd = tsFrom;
+            updateOverlay();
+            scheduleSave();
+            overlay.remove();
+            textarea.focus();
+        });
+
+        document.getElementById('ts-edit-save').addEventListener('click', () => {
+            const dateInput = document.getElementById('ts-edit-date');
+            const timeInput = document.getElementById('ts-edit-time');
+            if (!dateInput.value) {
+                overlay.remove();
+                textarea.focus();
+                return;
+            }
+
+            const d = new Date(dateInput.value + 'T12:00:00');
+            const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+            const newDayName = dayNames[d.getDay()];
+            let newTs = '<' + dateInput.value + ' ' + newDayName;
+            if (timeInput.value) {
+                newTs += ' ' + timeInput.value;
+            }
+            newTs += '>';
+
+            saveUndoStateImmediate();
+            textarea.value = textarea.value.substring(0, tsFrom) + newTs + textarea.value.substring(tsTo);
+            textarea.selectionStart = textarea.selectionEnd = tsFrom + newTs.length;
+            updateOverlay();
+            scheduleSave();
+            overlay.remove();
+            textarea.focus();
+        });
+
+        // Close on background tap
+        overlay.addEventListener('click', (e) => {
+            if (e.target === overlay) {
+                overlay.remove();
+                textarea.focus();
+            }
+        });
     }
     
     // ==================== DEADLINE/SCHEDULED MENU ====================
@@ -4227,6 +4371,19 @@
                         }
                     }, 500);
                 }
+
+                // Timestamp lines: <YYYY-MM-DD Day> or <YYYY-MM-DD Day HH:MM>
+                const TIMESTAMP_RE = /<\d{4}-\d{2}-\d{2}\s+\w{3}(?:\s+\d{2}:\d{2})?>/;
+                const isTimestampLine = TIMESTAMP_RE.test(lineText);
+                if (isTimestampLine) {
+                    longPressLineIndex = lineIndex;
+                    longPressTimer = setTimeout(() => {
+                        if (longPressLineIndex === lineIndex) {
+                            e.preventDefault();
+                            showTimestampEditModal(lineIndex);
+                        }
+                    }, 500);
+                }
             } else {
                 swipeTarget = null;
             }
@@ -4340,6 +4497,15 @@
     // Initialize
     textarea.value = contentToStubs(initialContent);
     updateOverlay();
+
+    // Handle focus=end query param (from journal redirect)
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('focus') === 'end') {
+        textarea.selectionStart = textarea.value.length;
+        textarea.selectionEnd = textarea.value.length;
+        textarea.scrollTop = textarea.scrollHeight;
+    }
+
     textarea.focus();
     
     // Initialize undo state with the actual content
