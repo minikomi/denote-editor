@@ -584,6 +584,12 @@
                 // Apply inline formatting
                 content = renderInlineFormatting(content);
             }
+
+            // Timestamp line detection: <YYYY-MM-DD Day> or <YYYY-MM-DD Day HH:MM>
+            const TIMESTAMP_RE = /<\d{4}-\d{2}-\d{2}\s+\w{3}(?:\s+\d{2}:\d{2})?>/;
+            if (TIMESTAMP_RE.test(line)) {
+                classes.push('timestamp-line');
+            }
             
             const style = hidden ? ' style="display:none"' : '';
             html.push(`<div class="${classes.join(' ')}" ${attrs.join(' ')}${style}>${content || '<br>'}</div>`);
@@ -4322,7 +4328,7 @@
             
             // Find the line at this y position
             let foundLine = null;
-            overlay.querySelectorAll('.line.header, .line.list, .line.image-line, .line.audio-line').forEach(line => {
+            overlay.querySelectorAll('.line.header, .line.list, .line.image-line, .line.audio-line, .line.timestamp-line').forEach(line => {
                 const lineRect = line.getBoundingClientRect();
                 if (touchY >= lineRect.top && touchY <= lineRect.bottom) {
                     foundLine = line;
