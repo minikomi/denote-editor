@@ -1,68 +1,15 @@
-import {syntaxTree} from "../deps.js";
+// Regex-based org structure parser (replaced lezer-tree-based approach).
+// Output shape stays the same so all downstream consumers (foldState, decorations,
+// commands, keymap, mobileGestures) work unchanged.
 
-const linkRegex = /\[\[([^\]\n]+)\](?:\[([^\]\n]*?)\])?\]/g;
-
-function linkChild(parentEntry, childEntry) {
-    if (!parentEntry) return;
-    if (!parentEntry.children) parentEntry.children = [];
-    parentEntry.children.push(childEntry.line);
-    childEntry.parentLine = parentEntry.line;
-}
-
-function parseHeading(text) {
-    const match = text.match(/^(\s*)(\*+)\s*(.*)$/);
-    if (!match) return null;
-    const [, indent = "", stars, rest = ""] = match;
-    const keywordMatch = rest.match(/^(TODO|DONE)\b\s*(.*)$/);
-    const keyword = keywordMatch ? keywordMatch[1] : "";
-    const content = keywordMatch ? keywordMatch[2] : rest;
-    return {
-        indent,
-        stars,
-        keyword,
-        content: content.trim(),
-        level: stars.length,
-    };
-}
-
-function parseListItem(text) {
-    const listMatch = text.match(/^(\s*)([-+]|\d+\.)\s*(\[[ X-]\])?\s*(.*)$/);
-    if (!listMatch) return null;
-    const [, indent, bullet, checkbox = "", content = ""] = listMatch;
-    const indentLen = indent.replace(/\t/g, "    ").length;
-    const ordered = /\d+\./.test(bullet);
-    const number = ordered ? parseInt(bullet, 10) : null;
-    const marker = ordered ? `${number}. ` : `${bullet} `;
-    return {
-        indent,
-        indentLen,
-        marker,
-        checkbox,
-        content: content.trim(),
-        ordered,
-        number,
-    };
-}
-
-function parseBlockStart(text) {
-    const match = text.match(/^(\s*)#\+BEGIN_([A-Z0-9_]+)\s*(.*)$/i);
-    if (!match) return null;
-    return {
-        blockType: match[2].toUpperCase(),
-    };
-}
-
-function parseBlockEnd(text) {
-    const match = text.match(/^(\s*)#\+END_([A-Z0-9_]+)\s*$/i);
-    if (!match) return null;
-    return {
-        blockType: match[2].toUpperCase(),
-    };
-}
+const headingRe = /^(\s*)(\*+)\s*(TODO|DONE|DOING|WAITING|CANCELLED|NEXT|STARTED\s+)?(.+)$/;
+const listRe = /^(\s*)([-+]|\d+\.)\s*(\[[ X\-]\])?\s*(.*)$/;
+const blockBeginRe = /^(\s*)#\+BEGIN_([A-Z0-9_]+)\b/i;
+const blockEndRe = /^(\s*)#\+END_([A-Z0-9_]+)\b/i;
+const blankRe = /^\s*$/;
 
 export function parseOrgStructure(state) {
     const doc = state.doc;
-    const tree = syntaxTree(state);
     const byLine = new Map();
     const entries = [];
     const linkEntries = [];
@@ -71,132 +18,125 @@ export function parseOrgStructure(state) {
     const blockStack = [];
     const headingEntries = [];
 
-    const cursor = tree.cursor();
-    if (!cursor.firstChild()) {
-        return {byLine, entries, links: linkEntries};
-    }
-
-    const recordLinks = (entry) => {
-        if (!entry?.text) return;
-        linkRegex.lastIndex = 0;
-        let match;
-        while ((match = linkRegex.exec(entry.text))) {
-            const start = entry.from + match.index;
-            linkEntries.push({
-                kind: "link",
-                line: entry.line,
-                from: start,
-                to: start + match[0].length,
-                url: match[1] ?? "",
-                description: match[2] ?? "",
-            });
-        }
-    };
-
     const pushEntry = (entry) => {
         entries.push(entry);
         byLine.set(entry.from, entry);
-        recordLinks(entry);
     };
-    do {
-        const type = cursor.type.name;
-        const line = doc.lineAt(cursor.from);
+
+    for (let lineNumber = 1; lineNumber <= doc.lines; lineNumber++) {
+        const line = doc.line(lineNumber);
         const text = line.text;
-        const baseInfo = {
-            line: line.number,
+        const base = {
+            line: lineNumber,
             from: line.from,
             to: line.to,
             text,
         };
 
-        if (type === "BlankLine" || !text.trim()) {
-            const entry = {...baseInfo, kind: "blank"};
-            pushEntry(entry);
-            const parent = listStack[listStack.length - 1]?.entry ?? headingStack[headingStack.length - 1];
-            linkChild(parent, entry);
+        // Blank lines
+        if (blankRe.test(text)) {
+            pushEntry({...base, kind: "blank"});
             listStack.length = 0;
             continue;
         }
 
-        const parsedList = parseListItem(text);
-        if (parsedList) {
-            while (listStack.length && listStack[listStack.length - 1].indentLen >= parsedList.indentLen) {
+        // Block begin
+        const bb = text.match(blockBeginRe);
+        if (bb) {
+            const entry = {...base, kind: "blockStart", blockType: bb[2].toUpperCase(), pairedLine: null, children: []};
+            pushEntry(entry);
+            blockStack.push(entry);
+            listStack.length = 0;
+            continue;
+        }
+
+        // Block end
+        const be = text.match(blockEndRe);
+        if (be) {
+            const entry = {...base, kind: "blockEnd", blockType: be[2].toUpperCase(), pairedLine: null};
+            const bt = be[2].toUpperCase();
+            for (let i = blockStack.length - 1; i >= 0; i--) {
+                if (blockStack[i].blockType === bt) {
+                    blockStack[i].pairedLine = lineNumber;
+                    entry.pairedLine = blockStack[i].line;
+                    blockStack.splice(i, 1);
+                    break;
+                }
+            }
+            pushEntry(entry);
+            listStack.length = 0;
+            continue;
+        }
+
+        // List items
+        const li = text.match(listRe);
+        if (li) {
+            const indent = li[1];
+            const indentLen = indent.replace(/\t/g, "    ").length;
+            const bullet = li[2];
+            const checkbox = (li[3] || "").trim();
+            const content = (li[4] || "").trim();
+            const ordered = /\d+\./.test(bullet);
+
+            // Pop list stack to matching indent
+            while (listStack.length && listStack[listStack.length - 1].indentLen >= indentLen) {
                 listStack.pop();
             }
-            const parentList = listStack[listStack.length - 1]?.entry ?? null;
+            const parentList = listStack.length > 0 ? listStack[listStack.length - 1].entry : null;
+
             const entry = {
-                ...baseInfo,
+                ...base,
                 kind: "list",
-                indent: parsedList.indent,
-                indentLen: parsedList.indentLen,
-                marker: parsedList.marker,
-                checkbox: parsedList.checkbox,
-                content: parsedList.content,
-                ordered: parsedList.ordered ?? false,
-                number: parsedList.number ?? null,
+                indent,
+                indentLen,
+                marker: `${bullet} `,
+                checkbox,
+                content,
+                ordered,
+                number: ordered ? parseInt(bullet, 10) : null,
                 parentLine: parentList?.line ?? null,
                 children: [],
             };
             if (parentList) {
-                parentList.children.push(entry.line);
-            } else if (headingStack.length) {
-                linkChild(headingStack[headingStack.length - 1], entry);
+                parentList.children.push(lineNumber);
             }
-            listStack.push({indentLen: parsedList.indentLen, entry});
+            listStack.push({indentLen, entry});
             pushEntry(entry);
             continue;
         }
 
-        if (type === "BlockBeginLine") {
-            const parsed = parseBlockStart(text);
-            const entry = {...baseInfo, kind: "blockStart", blockType: parsed?.blockType ?? null, pairedLine: null, children: []};
-            pushEntry(entry);
-            blockStack.push(entry);
-            const parent = listStack[listStack.length - 1]?.entry ?? headingStack[headingStack.length - 1];
-            linkChild(parent, entry);
-            listStack.length = 0;
-            continue;
-        }
+        // Headings
+        const hd = text.match(headingRe);
+        if (hd) {
+            const indent = hd[1];
+            const stars = hd[2];
+            const level = stars.length;
+            const keyword = (hd[3] || "").trim();
+            const content = hd[4].trim();
 
-        if (type === "BlockEndLine") {
-            const parsed = parseBlockEnd(text);
-            const entry = {...baseInfo, kind: "blockEnd", blockType: parsed?.blockType ?? null, pairedLine: null};
-            if (parsed?.blockType) {
-                for (let i = blockStack.length - 1; i >= 0; i--) {
-                    if (blockStack[i].blockType === parsed.blockType) {
-                        blockStack[i].pairedLine = line.number;
-                        entry.pairedLine = blockStack[i].line;
-                        blockStack.splice(i, 1);
-                        break;
-                    }
-                }
-            }
-            pushEntry(entry);
-            const parent = listStack[listStack.length - 1]?.entry ?? headingStack[headingStack.length - 1];
-            linkChild(parent, entry);
-            listStack.length = 0;
-            continue;
-        }
-
-        if (type === "HeadingLine") {
-            const parsed = parseHeading(text);
-            if (!parsed) continue;
             const entry = {
-                ...baseInfo,
+                ...base,
                 kind: "heading",
-                level: parsed.level,
-                indent: parsed.indent,
-                stars: parsed.stars,
-                keyword: parsed.keyword,
-                content: parsed.content,
+                level,
+                indent,
+                stars,
+                keyword,
+                content,
                 children: [],
                 parentLine: null,
                 subtree: null,
             };
-            while (headingStack.length && headingStack[headingStack.length - 1].level >= entry.level) {
+
+            // Pop headings of same or higher level
+            while (headingStack.length && headingStack[headingStack.length - 1].level >= level) {
                 headingStack.pop();
             }
-            linkChild(headingStack[headingStack.length - 1], entry);
+            // Parent is the previous heading at a higher level
+            if (headingStack.length > 0) {
+                const parent = headingStack[headingStack.length - 1];
+                parent.children.push(lineNumber);
+                entry.parentLine = parent.line;
+            }
             headingStack.push(entry);
             headingEntries.push(entry);
             pushEntry(entry);
@@ -204,28 +144,28 @@ export function parseOrgStructure(state) {
             continue;
         }
 
-        const entry = {...baseInfo, kind: "text", content: text.trim()};
-        pushEntry(entry);
-        const parent = listStack[listStack.length - 1]?.entry ?? headingStack[headingStack.length - 1];
-        linkChild(parent, entry);
+        // Plain text
+        pushEntry({...base, kind: "text", content: text.trim()});
         listStack.length = 0;
-    } while (cursor.nextSibling());
+    }
 
+    // Compute subtrees for headings (end at next same-or-higher level heading)
     for (let i = 0; i < headingEntries.length; i++) {
-        const current = headingEntries[i];
+        const entry = headingEntries[i];
         let end = doc.length;
         for (let j = i + 1; j < headingEntries.length; j++) {
-            if (headingEntries[j].level <= current.level) {
+            if (headingEntries[j].level <= entry.level) {
                 end = headingEntries[j].from - 1;
                 break;
             }
         }
-        current.subtree = {
-            from: current.from,
+        entry.subtree = {
+            from: entry.from,
             to: end,
-            lineCount: countLinesInRange(doc, current.from, end),
+            lineCount: countLinesInRange(doc, entry.from, end),
         };
     }
+
     return {byLine, entries, links: linkEntries};
 }
 

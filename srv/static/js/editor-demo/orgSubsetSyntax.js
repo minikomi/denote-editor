@@ -1,32 +1,26 @@
 import {
-    LRLanguage,
+    HighlightStyle,
     LanguageSupport,
     syntaxHighlighting,
-    HighlightStyle,
-    styleTags,
     tags,
 } from "./deps.js";
-import {parser} from "./lang/orgSubsetParser.js";
+import {org} from "@orgajs/cm-lang";
 
-export const orgSubsetLanguage = LRLanguage.define({
-    parser: parser.configure({
-        props: [
-            styleTags({
-                HeadingLine: tags.heading,
-                BlockBeginLine: tags.strong,
-                BlockEndLine: tags.strong,
-                ListItemLine: tags.list,
-            }),
-        ],
-    }),
-});
+const {language} = org();
 
 export function orgSubsetSyntax() {
-    return new LanguageSupport(orgSubsetLanguage, [
+    return new LanguageSupport(language, [
         syntaxHighlighting(HighlightStyle.define([
             {tag: tags.heading, color: "#2c4c6f", fontWeight: "bold"},
             {tag: tags.list, color: "#574a3a"},
             {tag: tags.strong, color: "#4f4335", fontStyle: "italic"},
+            {tag: tags.emphasis, color: "#574a3a", fontStyle: "italic"},
+            {tag: tags.strikethrough, color: "#8a8577", textDecoration: "line-through"},
+            {tag: tags.monospace, color: "#2563eb", fontFamily: "monospace"},
+            {tag: tags.link, color: "#2563eb", textDecoration: "underline"},
+            {tag: tags.attributeName, color: "#8a6100", fontWeight: "bold"},
+            {tag: tags.processingInstruction, color: "#b0a999"},
+            {tag: tags.content, color: "#26221e"},
         ])),
     ]);
 }

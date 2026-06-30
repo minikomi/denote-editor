@@ -1,10 +1,128 @@
+var __create = Object.create;
+var __defProp = Object.defineProperty;
+var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __getProtoOf = Object.getPrototypeOf;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __commonJS = (cb, mod) => function __require() {
+  return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+};
+var __copyProps = (to, from, except, desc) => {
+  if (from && typeof from === "object" || typeof from === "function") {
+    for (let key of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to, key) && key !== except)
+        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+  }
+  return to;
+};
+var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+  // If the importer is in node compatibility mode or this is not an ESM
+  // file that has been converted to a CommonJS file using a Babel-
+  // compatible transform (i.e. "__esModule" has not been set), then set
+  // "default" to the CommonJS "module.exports" for node compatibility.
+  isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+  mod
+));
+
+// node_modules/date-fns/_lib/toInteger/index.js
+var require_toInteger = __commonJS({
+  "node_modules/date-fns/_lib/toInteger/index.js"(exports, module) {
+    "use strict";
+    Object.defineProperty(exports, "__esModule", {
+      value: true
+    });
+    exports.default = toInteger2;
+    function toInteger2(dirtyNumber) {
+      if (dirtyNumber === null || dirtyNumber === true || dirtyNumber === false) {
+        return NaN;
+      }
+      var number2 = Number(dirtyNumber);
+      if (isNaN(number2)) {
+        return number2;
+      }
+      return number2 < 0 ? Math.ceil(number2) : Math.floor(number2);
+    }
+    module.exports = exports.default;
+  }
+});
+
+// node_modules/date-fns/_lib/getTimezoneOffsetInMilliseconds/index.js
+var require_getTimezoneOffsetInMilliseconds = __commonJS({
+  "node_modules/date-fns/_lib/getTimezoneOffsetInMilliseconds/index.js"(exports, module) {
+    "use strict";
+    Object.defineProperty(exports, "__esModule", {
+      value: true
+    });
+    exports.default = getTimezoneOffsetInMilliseconds2;
+    function getTimezoneOffsetInMilliseconds2(date) {
+      var utcDate = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), date.getHours(), date.getMinutes(), date.getSeconds(), date.getMilliseconds()));
+      utcDate.setUTCFullYear(date.getFullYear());
+      return date.getTime() - utcDate.getTime();
+    }
+    module.exports = exports.default;
+  }
+});
+
+// node_modules/@babel/runtime/helpers/interopRequireDefault.js
+var require_interopRequireDefault = __commonJS({
+  "node_modules/@babel/runtime/helpers/interopRequireDefault.js"(exports, module) {
+    function _interopRequireDefault(e) {
+      return e && e.__esModule ? e : {
+        "default": e
+      };
+    }
+    module.exports = _interopRequireDefault, module.exports.__esModule = true, module.exports["default"] = module.exports;
+  }
+});
+
+// node_modules/date-fns/_lib/assign/index.js
+var require_assign = __commonJS({
+  "node_modules/date-fns/_lib/assign/index.js"(exports, module) {
+    "use strict";
+    Object.defineProperty(exports, "__esModule", {
+      value: true
+    });
+    exports.default = assign;
+    function assign(target, object) {
+      if (target == null) {
+        throw new TypeError("assign requires that input parameter not be null or undefined");
+      }
+      for (var property in object) {
+        if (Object.prototype.hasOwnProperty.call(object, property)) {
+          ;
+          target[property] = object[property];
+        }
+      }
+      return target;
+    }
+    module.exports = exports.default;
+  }
+});
+
+// node_modules/date-fns/_lib/cloneObject/index.js
+var require_cloneObject = __commonJS({
+  "node_modules/date-fns/_lib/cloneObject/index.js"(exports, module) {
+    "use strict";
+    var _interopRequireDefault = require_interopRequireDefault().default;
+    Object.defineProperty(exports, "__esModule", {
+      value: true
+    });
+    exports.default = cloneObject2;
+    var _index = _interopRequireDefault(require_assign());
+    function cloneObject2(object) {
+      return (0, _index.default)({}, object);
+    }
+    module.exports = exports.default;
+  }
+});
+
 // node_modules/@marijn/find-cluster-break/src/index.js
 var rangeFrom = [];
 var rangeTo = [];
 (() => {
   let numbers = "lc,34,7n,7,7b,19,,,,2,,2,,,20,b,1c,l,g,,2t,7,2,6,2,2,,4,z,,u,r,2j,b,1m,9,9,,o,4,,9,,3,,5,17,3,3b,f,,w,1j,,,,4,8,4,,3,7,a,2,t,,1m,,,,2,4,8,,9,,a,2,q,,2,2,1l,,4,2,4,2,2,3,3,,u,2,3,,b,2,1l,,4,5,,2,4,,k,2,m,6,,,1m,,,2,,4,8,,7,3,a,2,u,,1n,,,,c,,9,,14,,3,,1l,3,5,3,,4,7,2,b,2,t,,1m,,2,,2,,3,,5,2,7,2,b,2,s,2,1l,2,,,2,4,8,,9,,a,2,t,,20,,4,,2,3,,,8,,29,,2,7,c,8,2q,,2,9,b,6,22,2,r,,,,,,1j,e,,5,,2,5,b,,10,9,,2u,4,,6,,2,2,2,p,2,4,3,g,4,d,,2,2,6,,f,,jj,3,qa,3,t,3,t,2,u,2,1s,2,,7,8,,2,b,9,,19,3,3b,2,y,,3a,3,4,2,9,,6,3,63,2,2,,1m,,,7,,,,,2,8,6,a,2,,1c,h,1r,4,1c,7,,,5,,14,9,c,2,w,4,2,2,,3,1k,,,2,3,,,3,1m,8,2,2,48,3,,d,,7,4,,6,,3,2,5i,1m,,5,ek,,5f,x,2da,3,3x,,2o,w,fe,6,2x,2,n9w,4,,a,w,2,28,2,7k,,3,,4,,p,2,5,,47,2,q,i,d,,12,8,p,b,1a,3,1c,,2,4,2,2,13,,1v,6,2,2,2,2,c,,8,,1b,,1f,,,3,2,2,5,2,,,16,2,8,,6m,,2,,4,,fn4,,kh,g,g,g,a6,2,gt,,6a,,45,5,1ae,3,,2,5,4,14,3,4,,4l,2,fx,4,ar,2,49,b,4w,,1i,f,1k,3,1d,4,2,2,1x,3,10,5,,8,1q,,c,2,1g,9,a,4,2,,2n,3,2,,,2,6,,4g,,3,8,l,2,1l,2,,,,,m,,e,7,3,5,5f,8,2,3,,,n,,29,,2,6,,,2,,,2,,2,6j,,2,4,6,2,,2,r,2,2d,8,2,,,2,2y,,,,2,6,,,2t,3,2,4,,5,77,9,,2,6t,,a,2,,,4,,40,4,2,2,4,,w,a,14,6,2,4,8,,9,6,2,3,1a,d,,2,ba,7,,6,,,2a,m,2,7,,2,,2,3e,6,3,,,2,,7,,,20,2,3,,,,9n,2,f0b,5,1n,7,t4,,1r,4,29,,f5k,2,43q,,,3,4,5,8,8,2,7,u,4,44,3,1iz,1j,4,1e,8,,e,,m,5,,f,11s,7,,h,2,7,,2,,5,79,7,c5,4,15s,7,31,7,240,5,gx7k,2o,3k,6o".split(",").map((s) => s ? parseInt(s, 36) : 1);
-  for (let i = 0, n = 0; i < numbers.length; i++)
-    (i % 2 ? rangeTo : rangeFrom).push(n = n + numbers[i]);
+  for (let i3 = 0, n = 0; i3 < numbers.length; i3++)
+    (i3 % 2 ? rangeTo : rangeFrom).push(n = n + numbers[i3]);
 })();
 function isExtendingChar(code) {
   if (code < 768) return false;
@@ -34,10 +152,10 @@ function nextClusterBreak(str, pos, includeExtending) {
       pos += codePointSize(next);
       prev = next;
     } else if (isRegionalIndicator(next)) {
-      let countBefore = 0, i = pos - 2;
-      while (i >= 0 && isRegionalIndicator(codePointAt(str, i))) {
+      let countBefore = 0, i3 = pos - 2;
+      while (i3 >= 0 && isRegionalIndicator(codePointAt(str, i3))) {
         countBefore++;
-        i -= 2;
+        i3 -= 2;
       }
       if (countBefore % 2 == 0) break;
       else pos += 2;
@@ -235,8 +353,8 @@ var TextLeaf = class _TextLeaf extends Text {
     return null;
   }
   lineInner(target, isLine, line, offset) {
-    for (let i = 0; ; i++) {
-      let string2 = this.text[i], end = offset + string2.length;
+    for (let i3 = 0; ; i3++) {
+      let string2 = this.text[i3], end = offset + string2.length;
       if ((isLine ? line : end) >= target)
         return new Line(offset, end, line, string2);
       offset = end + 1;
@@ -271,9 +389,9 @@ var TextLeaf = class _TextLeaf extends Text {
   sliceString(from, to = this.length, lineSep = "\n") {
     [from, to] = clip(this, from, to);
     let result = "";
-    for (let pos = 0, i = 0; pos <= to && i < this.text.length; i++) {
-      let line = this.text[i], end = pos + line.length;
-      if (pos > from && i)
+    for (let pos = 0, i3 = 0; pos <= to && i3 < this.text.length; i3++) {
+      let line = this.text[i3], end = pos + line.length;
+      if (pos > from && i3)
         result += lineSep;
       if (from < end && to > pos)
         result += line.slice(Math.max(0, from - pos), to - pos);
@@ -314,8 +432,8 @@ var TextNode = class _TextNode extends Text {
       this.lines += child.lines;
   }
   lineInner(target, isLine, line, offset) {
-    for (let i = 0; ; i++) {
-      let child = this.children[i], end = offset + child.length, endLine = line + child.lines - 1;
+    for (let i3 = 0; ; i3++) {
+      let child = this.children[i3], end = offset + child.length, endLine = line + child.lines - 1;
       if ((isLine ? endLine : end) >= target)
         return child.lineInner(target, isLine, line, offset);
       offset = end + 1;
@@ -323,8 +441,8 @@ var TextNode = class _TextNode extends Text {
     }
   }
   decompose(from, to, target, open) {
-    for (let i = 0, pos = 0; pos <= to && i < this.children.length; i++) {
-      let child = this.children[i], end = pos + child.length;
+    for (let i3 = 0, pos = 0; pos <= to && i3 < this.children.length; i3++) {
+      let child = this.children[i3], end = pos + child.length;
       if (from <= end && to >= pos) {
         let childOpen = open & ((pos <= from ? 1 : 0) | (end >= to ? 2 : 0));
         if (pos >= from && end <= to && !childOpen)
@@ -338,14 +456,14 @@ var TextNode = class _TextNode extends Text {
   replace(from, to, text) {
     [from, to] = clip(this, from, to);
     if (text.lines < this.lines)
-      for (let i = 0, pos = 0; i < this.children.length; i++) {
-        let child = this.children[i], end = pos + child.length;
+      for (let i3 = 0, pos = 0; i3 < this.children.length; i3++) {
+        let child = this.children[i3], end = pos + child.length;
         if (from >= pos && to <= end) {
           let updated = child.replace(from - pos, to - pos, text);
           let totalLines = this.lines - child.lines + updated.lines;
           if (updated.lines < totalLines >> 5 - 1 && updated.lines > totalLines >> 5 + 1) {
             let copy = this.children.slice();
-            copy[i] = updated;
+            copy[i3] = updated;
             return new _TextNode(copy, this.length - (to - from) + text.length);
           }
           return super.replace(pos, end, updated);
@@ -357,9 +475,9 @@ var TextNode = class _TextNode extends Text {
   sliceString(from, to = this.length, lineSep = "\n") {
     [from, to] = clip(this, from, to);
     let result = "";
-    for (let i = 0, pos = 0; i < this.children.length && pos <= to; i++) {
-      let child = this.children[i], end = pos + child.length;
-      if (pos > from && i)
+    for (let i3 = 0, pos = 0; i3 < this.children.length && pos <= to; i3++) {
+      let child = this.children[i3], end = pos + child.length;
+      if (pos > from && i3)
         result += lineSep;
       if (from < end && to > pos)
         result += child.sliceString(from - pos, to - pos, lineSep);
@@ -442,8 +560,8 @@ function textLength(text) {
   return length;
 }
 function appendText(text, target, from = 0, to = 1e9) {
-  for (let pos = 0, i = 0, first = true; i < text.length && pos <= to; i++) {
-    let line = text[i], end = pos + line.length;
+  for (let pos = 0, i3 = 0, first = true; i3 < text.length && pos <= to; i3++) {
+    let line = text[i3], end = pos + line.length;
     if (end >= from) {
       if (end > to)
         line = line.slice(0, to - pos);
@@ -669,8 +787,8 @@ var ChangeDesc = class _ChangeDesc {
   */
   get length() {
     let result = 0;
-    for (let i = 0; i < this.sections.length; i += 2)
-      result += this.sections[i];
+    for (let i3 = 0; i3 < this.sections.length; i3 += 2)
+      result += this.sections[i3];
     return result;
   }
   /**
@@ -678,9 +796,9 @@ var ChangeDesc = class _ChangeDesc {
   */
   get newLength() {
     let result = 0;
-    for (let i = 0; i < this.sections.length; i += 2) {
-      let ins = this.sections[i + 1];
-      result += ins < 0 ? this.sections[i] : ins;
+    for (let i3 = 0; i3 < this.sections.length; i3 += 2) {
+      let ins = this.sections[i3 + 1];
+      result += ins < 0 ? this.sections[i3] : ins;
     }
     return result;
   }
@@ -696,8 +814,8 @@ var ChangeDesc = class _ChangeDesc {
   the new position in the changed document.
   */
   iterGaps(f) {
-    for (let i = 0, posA = 0, posB = 0; i < this.sections.length; ) {
-      let len = this.sections[i++], ins = this.sections[i++];
+    for (let i3 = 0, posA = 0, posB = 0; i3 < this.sections.length; ) {
+      let len = this.sections[i3++], ins = this.sections[i3++];
       if (ins < 0) {
         f(posA, posB, len);
         posB += len;
@@ -727,8 +845,8 @@ var ChangeDesc = class _ChangeDesc {
   */
   get invertedDesc() {
     let sections = [];
-    for (let i = 0; i < this.sections.length; ) {
-      let len = this.sections[i++], ins = this.sections[i++];
+    for (let i3 = 0; i3 < this.sections.length; ) {
+      let len = this.sections[i3++], ins = this.sections[i3++];
       if (ins < 0)
         sections.push(len, ins);
       else
@@ -755,8 +873,8 @@ var ChangeDesc = class _ChangeDesc {
   }
   mapPos(pos, assoc = -1, mode = MapMode.Simple) {
     let posA = 0, posB = 0;
-    for (let i = 0; i < this.sections.length; ) {
-      let len = this.sections[i++], ins = this.sections[i++], endA = posA + len;
+    for (let i3 = 0; i3 < this.sections.length; ) {
+      let len = this.sections[i3++], ins = this.sections[i3++], endA = posA + len;
       if (ins < 0) {
         if (endA > pos)
           return posB + (pos - posA);
@@ -780,8 +898,8 @@ var ChangeDesc = class _ChangeDesc {
   returned.
   */
   touchesRange(from, to = from) {
-    for (let i = 0, pos = 0; i < this.sections.length && pos <= to; ) {
-      let len = this.sections[i++], ins = this.sections[i++], end = pos + len;
+    for (let i3 = 0, pos = 0; i3 < this.sections.length && pos <= to; ) {
+      let len = this.sections[i3++], ins = this.sections[i3++], end = pos + len;
       if (ins >= 0 && pos <= to && end >= from)
         return pos < from && end > to ? "cover" : true;
       pos = end;
@@ -793,8 +911,8 @@ var ChangeDesc = class _ChangeDesc {
   */
   toString() {
     let result = "";
-    for (let i = 0; i < this.sections.length; ) {
-      let len = this.sections[i++], ins = this.sections[i++];
+    for (let i3 = 0; i3 < this.sections.length; ) {
+      let len = this.sections[i3++], ins = this.sections[i3++];
       result += (result ? " " : "") + len + (ins >= 0 ? ":" + ins : "");
     }
     return result;
@@ -847,12 +965,12 @@ var ChangeSet = class _ChangeSet extends ChangeDesc {
   */
   invert(doc2) {
     let sections = this.sections.slice(), inserted = [];
-    for (let i = 0, pos = 0; i < sections.length; i += 2) {
-      let len = sections[i], ins = sections[i + 1];
+    for (let i3 = 0, pos = 0; i3 < sections.length; i3 += 2) {
+      let len = sections[i3], ins = sections[i3 + 1];
       if (ins >= 0) {
-        sections[i] = ins;
-        sections[i + 1] = len;
-        let index = i >> 1;
+        sections[i3] = ins;
+        sections[i3 + 1] = len;
+        let index = i3 >> 1;
         while (inserted.length < index)
           inserted.push(Text.empty);
         inserted.push(len ? doc2.slice(pos, pos + len) : Text.empty);
@@ -911,8 +1029,8 @@ var ChangeSet = class _ChangeSet extends ChangeDesc {
   filter(ranges) {
     let resultSections = [], resultInserted = [], filteredSections = [];
     let iter = new SectionIter(this);
-    done: for (let i = 0, pos = 0; ; ) {
-      let next = i == ranges.length ? 1e9 : ranges[i++];
+    done: for (let i3 = 0, pos = 0; ; ) {
+      let next = i3 == ranges.length ? 1e9 : ranges[i3++];
       while (pos < next || pos == next && iter.len == 0) {
         if (iter.done)
           break done;
@@ -925,7 +1043,7 @@ var ChangeSet = class _ChangeSet extends ChangeDesc {
         iter.forward(len);
         pos += len;
       }
-      let end = ranges[i++];
+      let end = ranges[i3++];
       while (pos < end) {
         if (iter.done)
           break done;
@@ -946,14 +1064,14 @@ var ChangeSet = class _ChangeSet extends ChangeDesc {
   */
   toJSON() {
     let parts = [];
-    for (let i = 0; i < this.sections.length; i += 2) {
-      let len = this.sections[i], ins = this.sections[i + 1];
+    for (let i3 = 0; i3 < this.sections.length; i3 += 2) {
+      let len = this.sections[i3], ins = this.sections[i3 + 1];
       if (ins < 0)
         parts.push(len);
       else if (ins == 0)
         parts.push([len]);
       else
-        parts.push([len].concat(this.inserted[i >> 1].toJSON()));
+        parts.push([len].concat(this.inserted[i3 >> 1].toJSON()));
     }
     return parts;
   }
@@ -975,10 +1093,10 @@ var ChangeSet = class _ChangeSet extends ChangeDesc {
       inserted = [];
       pos = 0;
     }
-    function process2(spec) {
+    function process(spec) {
       if (Array.isArray(spec)) {
         for (let sub of spec)
-          process2(sub);
+          process(sub);
       } else if (spec instanceof _ChangeSet) {
         if (spec.length != length)
           throw new RangeError(`Mismatched change set length (got ${spec.length}, expected ${length})`);
@@ -1001,7 +1119,7 @@ var ChangeSet = class _ChangeSet extends ChangeDesc {
         pos = to;
       }
     }
-    process2(changes);
+    process(changes);
     flush(!total);
     return total;
   }
@@ -1019,19 +1137,19 @@ var ChangeSet = class _ChangeSet extends ChangeDesc {
     if (!Array.isArray(json))
       throw new RangeError("Invalid JSON representation of ChangeSet");
     let sections = [], inserted = [];
-    for (let i = 0; i < json.length; i++) {
-      let part = json[i];
+    for (let i3 = 0; i3 < json.length; i3++) {
+      let part = json[i3];
       if (typeof part == "number") {
         sections.push(part, -1);
-      } else if (!Array.isArray(part) || typeof part[0] != "number" || part.some((e, i2) => i2 && typeof e != "string")) {
+      } else if (!Array.isArray(part) || typeof part[0] != "number" || part.some((e, i4) => i4 && typeof e != "string")) {
         throw new RangeError("Invalid JSON representation of ChangeSet");
       } else if (part.length == 1) {
         sections.push(part[0], 0);
       } else {
-        while (inserted.length < i)
+        while (inserted.length < i3)
           inserted.push(Text.empty);
-        inserted[i] = Text.of(part.slice(1));
-        sections.push(part[0], inserted[i].length);
+        inserted[i3] = Text.of(part.slice(1));
+        sections.push(part[0], inserted[i3].length);
       }
     }
     return new _ChangeSet(sections, inserted);
@@ -1071,8 +1189,8 @@ function addInsert(values, sections, value) {
 }
 function iterChanges(desc, f, individual) {
   let inserted = desc.inserted;
-  for (let posA = 0, posB = 0, i = 0; i < desc.sections.length; ) {
-    let len = desc.sections[i++], ins = desc.sections[i++];
+  for (let posA = 0, posB = 0, i3 = 0; i3 < desc.sections.length; ) {
+    let len = desc.sections[i3++], ins = desc.sections[i3++];
     if (ins < 0) {
       posA += len;
       posB += len;
@@ -1082,11 +1200,11 @@ function iterChanges(desc, f, individual) {
         endA += len;
         endB += ins;
         if (ins && inserted)
-          text = text.append(inserted[i - 2 >> 1]);
-        if (individual || i == desc.sections.length || desc.sections[i + 1] < 0)
+          text = text.append(inserted[i3 - 2 >> 1]);
+        if (individual || i3 == desc.sections.length || desc.sections[i3 + 1] < 0)
           break;
-        len = desc.sections[i++];
-        ins = desc.sections[i++];
+        len = desc.sections[i3++];
+        ins = desc.sections[i3++];
       }
       f(posA, endA, posB, endB, text);
       posA = endA;
@@ -1363,8 +1481,8 @@ var EditorSelection = class _EditorSelection {
   eq(other, includeAssoc = false) {
     if (this.ranges.length != other.ranges.length || this.mainIndex != other.mainIndex)
       return false;
-    for (let i = 0; i < this.ranges.length; i++)
-      if (!this.ranges[i].eq(other.ranges[i], includeAssoc))
+    for (let i3 = 0; i3 < this.ranges.length; i3++)
+      if (!this.ranges[i3].eq(other.ranges[i3], includeAssoc))
         return false;
     return true;
   }
@@ -1386,8 +1504,8 @@ var EditorSelection = class _EditorSelection {
   /**
   Extend this selection with an extra range.
   */
-  addRange(range, main = true) {
-    return _EditorSelection.create([range].concat(this.ranges), main ? 0 : this.mainIndex + 1);
+  addRange(range, main2 = true) {
+    return _EditorSelection.create([range].concat(this.ranges), main2 ? 0 : this.mainIndex + 1);
   }
   /**
   Replace a given range with another range, and then normalize the
@@ -1426,8 +1544,8 @@ var EditorSelection = class _EditorSelection {
   static create(ranges, mainIndex = 0) {
     if (ranges.length == 0)
       throw new RangeError("A selection needs at least one range");
-    for (let pos = 0, i = 0; i < ranges.length; i++) {
-      let range = ranges[i];
+    for (let pos = 0, i3 = 0; i3 < ranges.length; i3++) {
+      let range = ranges[i3];
       if (range.empty ? range.from <= pos : range.from < pos)
         return _EditorSelection.normalized(ranges.slice(), mainIndex);
       pos = range.to;
@@ -1454,16 +1572,16 @@ var EditorSelection = class _EditorSelection {
   @internal
   */
   static normalized(ranges, mainIndex = 0) {
-    let main = ranges[mainIndex];
+    let main2 = ranges[mainIndex];
     ranges.sort((a, b) => a.from - b.from);
-    mainIndex = ranges.indexOf(main);
-    for (let i = 1; i < ranges.length; i++) {
-      let range = ranges[i], prev = ranges[i - 1];
+    mainIndex = ranges.indexOf(main2);
+    for (let i3 = 1; i3 < ranges.length; i3++) {
+      let range = ranges[i3], prev = ranges[i3 - 1];
       if (range.empty ? range.from <= prev.to : range.from < prev.to) {
         let from = prev.from, to = Math.max(range.to, prev.to);
-        if (i <= mainIndex)
+        if (i3 <= mainIndex)
           mainIndex--;
-        ranges.splice(--i, 2, range.anchor > range.head ? _EditorSelection.range(to, from) : _EditorSelection.range(from, to));
+        ranges.splice(--i3, 2, range.anchor > range.head ? _EditorSelection.range(to, from) : _EditorSelection.range(from, to));
       }
     }
     return new _EditorSelection(ranges, mainIndex);
@@ -1534,7 +1652,7 @@ var Facet = class _Facet {
   }
 };
 function sameArray(a, b) {
-  return a == b || a.length == b.length && a.every((e, i) => e === b[i]);
+  return a == b || a.length == b.length && a.every((e, i3) => e === b[i3]);
 }
 var FacetProvider = class {
   constructor(dependencies, facet, type, value) {
@@ -1595,8 +1713,8 @@ var FacetProvider = class {
 function compareArray(a, b, compare2) {
   if (a.length != b.length)
     return false;
-  for (let i = 0; i < a.length; i++)
-    if (!compare2(a[i], b[i]))
+  for (let i3 = 0; i3 < a.length; i3++)
+    if (!compare2(a[i3], b[i3]))
       return false;
   return true;
 }
@@ -1614,9 +1732,9 @@ function dynamicFacetSlot(addresses, facet, providers) {
   let idx = addresses[facet.id] >> 1;
   function get(state) {
     let values = [];
-    for (let i = 0; i < providerAddrs.length; i++) {
-      let value = getAddr(state, providerAddrs[i]);
-      if (providerTypes[i] == 2)
+    for (let i3 = 0; i3 < providerAddrs.length; i3++) {
+      let value = getAddr(state, providerAddrs[i3]);
+      if (providerTypes[i3] == 2)
         for (let val of value)
           values.push(val);
       else
@@ -1677,7 +1795,7 @@ var StateField = class _StateField {
     return field;
   }
   create(state) {
-    let init = state.facet(initField).find((i) => i.field == this);
+    let init = state.facet(initField).find((i3) => i3.field == this);
     return ((init === null || init === void 0 ? void 0 : init.create) || this.createF)(state);
   }
   /**
@@ -1700,7 +1818,7 @@ var StateField = class _StateField {
       },
       reconfigure: (state, oldState) => {
         let init = state.facet(initField), oldInit = oldState.facet(initField), reInit;
-        if ((reInit = init.find((i) => i.field == this)) && reInit != oldInit.find((i) => i.field == this)) {
+        if ((reInit = init.find((i3) => i3.field == this)) && reInit != oldInit.find((i3) => i3.field == this)) {
           state.values[idx] = reInit.create(state);
           return 1;
         }
@@ -2173,11 +2291,11 @@ function resolveTransaction(state, specs, filter) {
   let s = resolveTransactionInner(state, specs.length ? specs[0] : {}, state.doc.length);
   if (specs.length && specs[0].filter === false)
     filter = false;
-  for (let i = 1; i < specs.length; i++) {
-    if (specs[i].filter === false)
+  for (let i3 = 1; i3 < specs.length; i3++) {
+    if (specs[i3].filter === false)
       filter = false;
-    let seq = !!specs[i].sequential;
-    s = mergeTransaction(s, resolveTransactionInner(state, specs[i], seq ? s.changes.newLength : state.doc.length), seq);
+    let seq = !!specs[i3].sequential;
+    s = mergeTransaction(s, resolveTransactionInner(state, specs[i3], seq ? s.changes.newLength : state.doc.length), seq);
   }
   let tr = Transaction.create(state, s.changes, s.selection, s.effects, s.annotations, s.scrollIntoView);
   return extendTransaction(filter ? filterTransaction(tr) : tr);
@@ -2207,8 +2325,8 @@ function filterTransaction(tr) {
     tr = Transaction.create(state, changes, tr.selection && tr.selection.map(back), StateEffect.mapEffects(tr.effects, back), tr.annotations, tr.scrollIntoView);
   }
   let filters = state.facet(transactionFilter);
-  for (let i = filters.length - 1; i >= 0; i--) {
-    let filtered = filters[i](tr);
+  for (let i3 = filters.length - 1; i3 >= 0; i3--) {
+    let filtered = filters[i3](tr);
     if (filtered instanceof Transaction)
       tr = filtered;
     else if (Array.isArray(filtered) && filtered.length == 1 && filtered[0] instanceof Transaction)
@@ -2220,8 +2338,8 @@ function filterTransaction(tr) {
 }
 function extendTransaction(tr) {
   let state = tr.startState, extenders = state.facet(transactionExtender), spec = tr;
-  for (let i = extenders.length - 1; i >= 0; i--) {
-    let extension = extenders[i](tr);
+  for (let i3 = extenders.length - 1; i3 >= 0; i3--) {
+    let extension = extenders[i3](tr);
     if (extension && Object.keys(extension).length)
       spec = mergeTransaction(spec, resolveTransactionInner(state, extension, tr.changes.newLength), true);
   }
@@ -2246,8 +2364,8 @@ try {
 function hasWordChar(str) {
   if (wordChar)
     return wordChar.test(str);
-  for (let i = 0; i < str.length; i++) {
-    let ch = str[i];
+  for (let i3 = 0; i3 < str.length; i3++) {
+    let ch = str[i3];
     if (/\w/.test(ch) || ch > "\x80" && (ch.toUpperCase() != ch.toLowerCase() || nonASCIISingleCaseWordChar.test(ch)))
       return true;
   }
@@ -2259,8 +2377,8 @@ function makeCategorizer(wordChars) {
       return CharCategory.Space;
     if (hasWordChar(char))
       return CharCategory.Word;
-    for (let i = 0; i < wordChars.length; i++)
-      if (char.indexOf(wordChars[i]) > -1)
+    for (let i3 = 0; i3 < wordChars.length; i3++)
+      if (char.indexOf(wordChars[i3]) > -1)
         return CharCategory.Word;
     return CharCategory.Other;
   };
@@ -2275,8 +2393,8 @@ var EditorState = class _EditorState {
     this.computeSlot = computeSlot;
     if (tr)
       tr._state = this;
-    for (let i = 0; i < this.config.dynamicSlots.length; i++)
-      ensureAddr(this, i << 1);
+    for (let i3 = 0; i3 < this.config.dynamicSlots.length; i3++)
+      ensureAddr(this, i3 << 1);
     this.computeSlot = null;
   }
   field(field, require2 = true) {
@@ -2367,10 +2485,10 @@ var EditorState = class _EditorState {
     let result1 = f(sel.ranges[0]);
     let changes = this.changes(result1.changes), ranges = [result1.range];
     let effects = asArray(result1.effects);
-    for (let i = 1; i < sel.ranges.length; i++) {
-      let result = f(sel.ranges[i]);
+    for (let i3 = 1; i3 < sel.ranges.length; i3++) {
+      let result = f(sel.ranges[i3]);
       let newChanges = this.changes(result.changes), newMapped = newChanges.map(changes);
-      for (let j = 0; j < i; j++)
+      for (let j = 0; j < i3; j++)
         ranges[j] = ranges[j].map(newMapped);
       let mapBy = changes.mapDesc(newChanges, true);
       ranges.push(result.range.map(mapBy));
@@ -2511,10 +2629,10 @@ var EditorState = class _EditorState {
         break;
       }
     if (insert2.length)
-      phrase = phrase.replace(/\$(\$|\d*)/g, (m, i) => {
-        if (i == "$")
+      phrase = phrase.replace(/\$(\$|\d*)/g, (m, i3) => {
+        if (i3 == "$")
           return "$";
-        let n = +(i || 1);
+        let n = +(i3 || 1);
         return !n || n > insert2.length ? m : insert2[n - 1];
       });
     return phrase;
@@ -2688,14 +2806,14 @@ var Chunk = class _Chunk {
     }
   }
   between(offset, from, to, f) {
-    for (let i = this.findIndex(from, -1e9, true), e = this.findIndex(to, 1e9, false, i); i < e; i++)
-      if (f(this.from[i] + offset, this.to[i] + offset, this.value[i]) === false)
+    for (let i3 = this.findIndex(from, -1e9, true), e = this.findIndex(to, 1e9, false, i3); i3 < e; i3++)
+      if (f(this.from[i3] + offset, this.to[i3] + offset, this.value[i3]) === false)
         return false;
   }
   map(offset, changes) {
     let value = [], from = [], to = [], newPos = -1, maxPoint = -1;
-    for (let i = 0; i < this.value.length; i++) {
-      let val = this.value[i], curFrom = this.from[i] + offset, curTo = this.to[i] + offset, newFrom, newTo;
+    for (let i3 = 0; i3 < this.value.length; i3++) {
+      let val = this.value[i3], curFrom = this.from[i3] + offset, curTo = this.to[i3] + offset, newFrom, newTo;
       if (curFrom == curTo) {
         let mapped = changes.mapPos(curFrom, val.startSide, val.mapMode);
         if (mapped == null)
@@ -2780,14 +2898,14 @@ var RangeSet = class _RangeSet {
       add = add.slice().sort(cmpRange);
     if (this.isEmpty)
       return add.length ? _RangeSet.of(add) : this;
-    let cur = new LayerCursor(this, null, -1).goto(0), i = 0, spill = [];
+    let cur = new LayerCursor(this, null, -1).goto(0), i3 = 0, spill = [];
     let builder = new RangeSetBuilder();
-    while (cur.value || i < add.length) {
-      if (i < add.length && (cur.from - add[i].from || cur.startSide - add[i].value.startSide) >= 0) {
-        let range = add[i++];
+    while (cur.value || i3 < add.length) {
+      if (i3 < add.length && (cur.from - add[i3].from || cur.startSide - add[i3].value.startSide) >= 0) {
+        let range = add[i3++];
         if (!builder.addInner(range.from, range.to, range.value))
           spill.push(range);
-      } else if (cur.rangeIndex == 1 && cur.chunkIndex < this.chunk.length && (i == add.length || this.chunkEnd(cur.chunkIndex) < add[i].from) && (!filter || filterFrom > this.chunkEnd(cur.chunkIndex) || filterTo < this.chunkPos[cur.chunkIndex]) && builder.addChunk(this.chunkPos[cur.chunkIndex], this.chunk[cur.chunkIndex])) {
+      } else if (cur.rangeIndex == 1 && cur.chunkIndex < this.chunk.length && (i3 == add.length || this.chunkEnd(cur.chunkIndex) < add[i3].from) && (!filter || filterFrom > this.chunkEnd(cur.chunkIndex) || filterTo < this.chunkPos[cur.chunkIndex]) && builder.addChunk(this.chunkPos[cur.chunkIndex], this.chunk[cur.chunkIndex])) {
         cur.nextChunk();
       } else {
         if (!filter || filterFrom > cur.to || filterTo < cur.from || filter(cur.from, cur.to, cur.value)) {
@@ -2806,8 +2924,8 @@ var RangeSet = class _RangeSet {
     if (changes.empty || this.isEmpty)
       return this;
     let chunks = [], chunkPos = [], maxPoint = -1;
-    for (let i = 0; i < this.chunk.length; i++) {
-      let start = this.chunkPos[i], chunk = this.chunk[i];
+    for (let i3 = 0; i3 < this.chunk.length; i3++) {
+      let start = this.chunkPos[i3], chunk = this.chunk[i3];
       let touch = changes.touchesRange(start, start + chunk.length);
       if (touch === false) {
         maxPoint = Math.max(maxPoint, chunk.maxPoint);
@@ -2834,8 +2952,8 @@ var RangeSet = class _RangeSet {
   between(from, to, f) {
     if (this.isEmpty)
       return;
-    for (let i = 0; i < this.chunk.length; i++) {
-      let start = this.chunkPos[i], chunk = this.chunk[i];
+    for (let i3 = 0; i3 < this.chunk.length; i3++) {
+      let start = this.chunkPos[i3], chunk = this.chunk[i3];
       if (to >= start && from <= start + chunk.length && chunk.between(start, from - start, to - start, f) === false)
         return;
     }
@@ -2946,8 +3064,8 @@ var RangeSet = class _RangeSet {
     if (!sets.length)
       return _RangeSet.empty;
     let result = sets[sets.length - 1];
-    for (let i = sets.length - 2; i >= 0; i--) {
-      for (let layer = sets[i]; layer != _RangeSet.empty; layer = layer.nextLayer)
+    for (let i3 = sets.length - 2; i3 >= 0; i3--) {
+      for (let layer = sets[i3]; layer != _RangeSet.empty; layer = layer.nextLayer)
         result = new _RangeSet(layer.chunkPos, layer.chunk, result, Math.max(layer.maxPoint, result.maxPoint));
     }
     return result;
@@ -2956,8 +3074,8 @@ var RangeSet = class _RangeSet {
 RangeSet.empty = /* @__PURE__ */ new RangeSet([], [], null, -1);
 function lazySort(ranges) {
   if (ranges.length > 1)
-    for (let prev = ranges[0], i = 1; i < ranges.length; i++) {
-      let cur = ranges[i];
+    for (let prev = ranges[0], i3 = 1; i3 < ranges.length; i3++) {
+      let cur = ranges[i3];
       if (cmpRange(prev, cur) > 0)
         return ranges.slice().sort(cmpRange);
       prev = cur;
@@ -3066,15 +3184,15 @@ var RangeSetBuilder = class _RangeSetBuilder {
 function findSharedChunks(a, b, textDiff) {
   let inA = /* @__PURE__ */ new Map();
   for (let set of a)
-    for (let i = 0; i < set.chunk.length; i++)
-      if (set.chunk[i].maxPoint <= 0)
-        inA.set(set.chunk[i], set.chunkPos[i]);
+    for (let i3 = 0; i3 < set.chunk.length; i3++)
+      if (set.chunk[i3].maxPoint <= 0)
+        inA.set(set.chunk[i3], set.chunkPos[i3]);
   let shared = /* @__PURE__ */ new Set();
   for (let set of b)
-    for (let i = 0; i < set.chunk.length; i++) {
-      let known = inA.get(set.chunk[i]);
-      if (known != null && (textDiff ? textDiff.mapPos(known) : known) == set.chunkPos[i] && !(textDiff === null || textDiff === void 0 ? void 0 : textDiff.touchesRange(known, known + set.chunk[i].length)))
-        shared.add(set.chunk[i]);
+    for (let i3 = 0; i3 < set.chunk.length; i3++) {
+      let known = inA.get(set.chunk[i3]);
+      if (known != null && (textDiff ? textDiff.mapPos(known) : known) == set.chunkPos[i3] && !(textDiff === null || textDiff === void 0 ? void 0 : textDiff.touchesRange(known, known + set.chunk[i3].length)))
+        shared.add(set.chunk[i3]);
     }
   return shared;
 }
@@ -3160,10 +3278,10 @@ var HeapCursor = class _HeapCursor {
   }
   static from(sets, skip = null, minPoint = -1) {
     let heap = [];
-    for (let i = 0; i < sets.length; i++) {
-      for (let cur = sets[i]; !cur.isEmpty; cur = cur.nextLayer) {
+    for (let i3 = 0; i3 < sets.length; i3++) {
+      for (let cur = sets[i3]; !cur.isEmpty; cur = cur.nextLayer) {
         if (cur.maxPoint >= minPoint)
-          heap.push(new LayerCursor(cur, skip, minPoint, i));
+          heap.push(new LayerCursor(cur, skip, minPoint, i3));
       }
     }
     return heap.length == 1 ? heap[0] : new _HeapCursor(heap);
@@ -3174,16 +3292,16 @@ var HeapCursor = class _HeapCursor {
   goto(pos, side = -1e9) {
     for (let cur of this.heap)
       cur.goto(pos, side);
-    for (let i = this.heap.length >> 1; i >= 0; i--)
-      heapBubble(this.heap, i);
+    for (let i3 = this.heap.length >> 1; i3 >= 0; i3--)
+      heapBubble(this.heap, i3);
     this.next();
     return this;
   }
   forward(pos, side) {
     for (let cur of this.heap)
       cur.forward(pos, side);
-    for (let i = this.heap.length >> 1; i >= 0; i--)
-      heapBubble(this.heap, i);
+    for (let i3 = this.heap.length >> 1; i3 >= 0; i3--)
+      heapBubble(this.heap, i3);
     if ((this.to - pos || this.value.endSide - side) < 0)
       this.next();
   }
@@ -3258,14 +3376,14 @@ var SpanCursor = class {
     this.minActive = findMinIndex(this.active, this.activeTo);
   }
   addActive(trackOpen) {
-    let i = 0, { value, to, rank } = this.cursor;
-    while (i < this.activeRank.length && (rank - this.activeRank[i] || to - this.activeTo[i]) > 0)
-      i++;
-    insert(this.active, i, value);
-    insert(this.activeTo, i, to);
-    insert(this.activeRank, i, rank);
+    let i3 = 0, { value, to, rank } = this.cursor;
+    while (i3 < this.activeRank.length && (rank - this.activeRank[i3] || to - this.activeTo[i3]) > 0)
+      i3++;
+    insert(this.active, i3, value);
+    insert(this.activeTo, i3, to);
+    insert(this.activeRank, i3, rank);
     if (trackOpen)
-      insert(trackOpen, i, this.cursor.from);
+      insert(trackOpen, i3, this.cursor.from);
     this.minActive = findMinIndex(this.active, this.activeTo);
   }
   // After calling this, if `this.point` != null, the next range is a
@@ -3313,7 +3431,7 @@ var SpanCursor = class {
     }
     if (trackOpen) {
       this.openStart = 0;
-      for (let i = trackOpen.length - 1; i >= 0 && trackOpen[i] < from; i--)
+      for (let i3 = trackOpen.length - 1; i3 >= 0 && trackOpen[i3] < from; i3--)
         this.openStart++;
     }
   }
@@ -3321,17 +3439,17 @@ var SpanCursor = class {
     if (!this.active.length)
       return this.active;
     let active = [];
-    for (let i = this.active.length - 1; i >= 0; i--) {
-      if (this.activeRank[i] < this.pointRank)
+    for (let i3 = this.active.length - 1; i3 >= 0; i3--) {
+      if (this.activeRank[i3] < this.pointRank)
         break;
-      if (this.activeTo[i] > to || this.activeTo[i] == to && this.active[i].endSide >= this.point.endSide)
-        active.push(this.active[i]);
+      if (this.activeTo[i3] > to || this.activeTo[i3] == to && this.active[i3].endSide >= this.point.endSide)
+        active.push(this.active[i3]);
     }
     return active.reverse();
   }
   openEnd(to) {
     let open = 0;
-    for (let i = this.activeTo.length - 1; i >= 0 && this.activeTo[i] > to; i--)
+    for (let i3 = this.activeTo.length - 1; i3 >= 0 && this.activeTo[i3] > to; i3--)
       open++;
     return open;
   }
@@ -3345,8 +3463,8 @@ function compare(a, startA, b, startB, length, comparator) {
   for (let boundChange = false; ; ) {
     let dEnd = a.to + dPos - b.to, diff = dEnd || a.endSide - b.endSide;
     let end = diff < 0 ? a.to + dPos : b.to, clipEnd = Math.min(end, endB);
-    let point = a.point || b.point;
-    if (point) {
+    let point2 = a.point || b.point;
+    if (point2) {
       if (!(a.point && b.point && cmpVal(a.point, b.point) && sameValues(a.activeForPoint(a.to), b.activeForPoint(b.to))))
         comparator.comparePoint(pos, clipEnd, a.point, b.point);
       boundChange = false;
@@ -3370,51 +3488,51 @@ function compare(a, startA, b, startB, length, comparator) {
 function sameValues(a, b) {
   if (a.length != b.length)
     return false;
-  for (let i = 0; i < a.length; i++)
-    if (a[i] != b[i] && !cmpVal(a[i], b[i]))
+  for (let i3 = 0; i3 < a.length; i3++)
+    if (a[i3] != b[i3] && !cmpVal(a[i3], b[i3]))
       return false;
   return true;
 }
 function remove(array, index) {
-  for (let i = index, e = array.length - 1; i < e; i++)
-    array[i] = array[i + 1];
+  for (let i3 = index, e = array.length - 1; i3 < e; i3++)
+    array[i3] = array[i3 + 1];
   array.pop();
 }
 function insert(array, index, value) {
-  for (let i = array.length - 1; i >= index; i--)
-    array[i + 1] = array[i];
+  for (let i3 = array.length - 1; i3 >= index; i3--)
+    array[i3 + 1] = array[i3];
   array[index] = value;
 }
 function findMinIndex(value, array) {
   let found = -1, foundPos = 1e9;
-  for (let i = 0; i < array.length; i++)
-    if ((array[i] - foundPos || value[i].endSide - value[found].endSide) < 0) {
-      found = i;
-      foundPos = array[i];
+  for (let i3 = 0; i3 < array.length; i3++)
+    if ((array[i3] - foundPos || value[i3].endSide - value[found].endSide) < 0) {
+      found = i3;
+      foundPos = array[i3];
     }
   return found;
 }
 function countColumn(string2, tabSize, to = string2.length) {
   let n = 0;
-  for (let i = 0; i < to && i < string2.length; ) {
-    if (string2.charCodeAt(i) == 9) {
+  for (let i3 = 0; i3 < to && i3 < string2.length; ) {
+    if (string2.charCodeAt(i3) == 9) {
       n += tabSize - n % tabSize;
-      i++;
+      i3++;
     } else {
       n++;
-      i = findClusterBreak2(string2, i);
+      i3 = findClusterBreak2(string2, i3);
     }
   }
   return n;
 }
 function findColumn(string2, col, tabSize, strict) {
-  for (let i = 0, n = 0; ; ) {
+  for (let i3 = 0, n = 0; ; ) {
     if (n >= col)
-      return i;
-    if (i == string2.length)
+      return i3;
+    if (i3 == string2.length)
       break;
-    n += string2.charCodeAt(i) == 9 ? tabSize - n % tabSize : 1;
-    i = findClusterBreak2(string2, i);
+    n += string2.charCodeAt(i3) == 9 ? tabSize - n % tabSize : 1;
+    i3 = findClusterBreak2(string2, i3);
   }
   return strict === true ? -1 : string2.length;
 }
@@ -3514,8 +3632,8 @@ var StyleSet = class {
   mount(modules, root) {
     let sheet = this.sheet;
     let pos = 0, j = 0;
-    for (let i = 0; i < modules.length; i++) {
-      let mod = modules[i], index = this.modules.indexOf(mod);
+    for (let i3 = 0; i3 < modules.length; i3++) {
+      let mod = modules[i3], index = this.modules.indexOf(mod);
       if (index < j && index > -1) {
         this.modules.splice(index, 1);
         j--;
@@ -3536,8 +3654,8 @@ var StyleSet = class {
         root.adoptedStyleSheets = [this.sheet, ...root.adoptedStyleSheets];
     } else {
       let text = "";
-      for (let i = 0; i < this.modules.length; i++)
-        text += this.modules[i].getRules() + "\n";
+      for (let i3 = 0; i3 < this.modules.length; i3++)
+        text += this.modules[i3].getRules() + "\n";
       this.styleTag.textContent = text;
       let target = root.head || root;
       if (this.styleTag.parentNode != target)
@@ -3633,15 +3751,15 @@ var shift = {
 };
 var mac = typeof navigator != "undefined" && /Mac/.test(navigator.platform);
 var ie = typeof navigator != "undefined" && /MSIE \d|Trident\/(?:[7-9]|\d{2,})\..*rv:(\d+)/.exec(navigator.userAgent);
-for (i = 0; i < 10; i++) base[48 + i] = base[96 + i] = String(i);
-var i;
-for (i = 1; i <= 24; i++) base[i + 111] = "F" + i;
-var i;
-for (i = 65; i <= 90; i++) {
-  base[i] = String.fromCharCode(i + 32);
-  shift[i] = String.fromCharCode(i);
+for (i3 = 0; i3 < 10; i3++) base[48 + i3] = base[96 + i3] = String(i3);
+var i3;
+for (i3 = 1; i3 <= 24; i3++) base[i3 + 111] = "F" + i3;
+var i3;
+for (i3 = 65; i3 <= 90; i3++) {
+  base[i3] = String.fromCharCode(i3 + 32);
+  shift[i3] = String.fromCharCode(i3);
 }
-var i;
+var i3;
 for (code in base) if (!shift.hasOwnProperty(code)) shift[code] = base[code];
 var code;
 function keyName(event) {
@@ -3908,8 +4026,8 @@ function focusPreventScroll(dom) {
   } : void 0);
   if (!preventScrollSupported) {
     preventScrollSupported = false;
-    for (let i = 0; i < stack.length; ) {
-      let elt = stack[i++], top2 = stack[i++], left = stack[i++];
+    for (let i3 = 0; i3 < stack.length; ) {
+      let elt = stack[i3++], top2 = stack[i3++], left = stack[i3++];
       if (elt.scrollTop != top2)
         elt.scrollTop = top2;
       if (elt.scrollLeft != left)
@@ -4119,8 +4237,8 @@ var ContentView = class _ContentView {
       after = after.nextSibling;
     if (!after)
       return this.length;
-    for (let i = 0, pos = 0; ; i++) {
-      let child = this.children[i];
+    for (let i3 = 0, pos = 0; ; i3++) {
+      let child = this.children[i3];
       if (child.dom == after)
         return pos;
       pos += child.length + child.breakAfter;
@@ -4128,16 +4246,16 @@ var ContentView = class _ContentView {
   }
   domBoundsAround(from, to, offset = 0) {
     let fromI = -1, fromStart = -1, toI = -1, toEnd = -1;
-    for (let i = 0, pos = offset, prevEnd = offset; i < this.children.length; i++) {
-      let child = this.children[i], end = pos + child.length;
+    for (let i3 = 0, pos = offset, prevEnd = offset; i3 < this.children.length; i3++) {
+      let child = this.children[i3], end = pos + child.length;
       if (pos < from && end > to)
         return child.domBoundsAround(from, to, pos);
       if (end >= from && fromI == -1) {
-        fromI = i;
+        fromI = i3;
         fromStart = pos;
       }
       if (pos > to && child.dom.parentNode == this.dom) {
-        toI = i;
+        toI = i3;
         toEnd = prevEnd;
         break;
       }
@@ -4190,14 +4308,14 @@ var ContentView = class _ContentView {
   }
   replaceChildren(from, to, children = noChildren) {
     this.markDirty();
-    for (let i = from; i < to; i++) {
-      let child = this.children[i];
+    for (let i3 = from; i3 < to; i3++) {
+      let child = this.children[i3];
       if (child.parent == this && children.indexOf(child) < 0)
         child.destroy();
     }
     this.children.splice(from, to - from, ...children);
-    for (let i = 0; i < children.length; i++)
-      children[i].setParent(this);
+    for (let i3 = 0; i3 < children.length; i3++)
+      children[i3].setParent(this);
   }
   ignoreMutation(_rec) {
     return false;
@@ -4256,10 +4374,10 @@ function rm$1(dom) {
   return next;
 }
 var ChildCursor = class {
-  constructor(children, pos, i) {
+  constructor(children, pos, i3) {
     this.children = children;
     this.pos = pos;
-    this.i = i;
+    this.i = i3;
     this.off = 0;
   }
   findPos(pos, bias = 1) {
@@ -4463,15 +4581,15 @@ var MarkView = class _MarkView extends ContentView {
     return true;
   }
   split(from) {
-    let result = [], off = 0, detachFrom = -1, i = 0;
+    let result = [], off = 0, detachFrom = -1, i3 = 0;
     for (let elt of this.children) {
       let end = off + elt.length;
       if (end > from)
         result.push(off < from ? elt.split(from - off) : elt);
       if (detachFrom < 0 && off >= from)
-        detachFrom = i;
+        detachFrom = i3;
       off = end;
-      i++;
+      i3++;
     }
     let length = this.length - from;
     this.length = from;
@@ -4593,9 +4711,9 @@ var WidgetView = class _WidgetView extends ContentView {
     if (!rects.length)
       return null;
     let fromBack = this.side ? this.side < 0 : pos > 0;
-    for (let i = fromBack ? rects.length - 1 : 0; ; i += fromBack ? -1 : 1) {
-      rect = rects[i];
-      if (pos > 0 ? i == 0 : i == rects.length - 1 || rect.top < rect.bottom)
+    for (let i3 = fromBack ? rects.length - 1 : 0; ; i3 += fromBack ? -1 : 1) {
+      rect = rects[i3];
+      if (pos > 0 ? i3 == 0 : i3 == rects.length - 1 || rect.top < rect.bottom)
         break;
     }
     return flattenRect(rect, !fromBack);
@@ -4664,9 +4782,9 @@ var WidgetBufferView = class _WidgetBufferView extends ContentView {
 };
 TextView.prototype.children = WidgetView.prototype.children = WidgetBufferView.prototype.children = noChildren;
 function inlineDOMAtPos(parent, pos) {
-  let dom = parent.dom, { children } = parent, i = 0;
-  for (let off = 0; i < children.length; i++) {
-    let child = children[i], end = off + child.length;
+  let dom = parent.dom, { children } = parent, i3 = 0;
+  for (let off = 0; i3 < children.length; i3++) {
+    let child = children[i3], end = off + child.length;
     if (end == off && child.getSide() <= 0)
       continue;
     if (pos > off && pos < end && child.dom.parentNode == dom)
@@ -4675,12 +4793,12 @@ function inlineDOMAtPos(parent, pos) {
       break;
     off = end;
   }
-  for (let j = i; j > 0; j--) {
+  for (let j = i3; j > 0; j--) {
     let prev = children[j - 1];
     if (prev.dom.parentNode == dom)
       return prev.domAtPos(prev.length);
   }
-  for (let j = i; j < children.length; j++) {
+  for (let j = i3; j < children.length; j++) {
     let next = children[j];
     if (next.dom.parentNode == dom)
       return next.domAtPos(0);
@@ -4700,8 +4818,8 @@ function joinInlineInto(parent, view, open) {
 function coordsInChildren(view, pos, side) {
   let before = null, beforePos = -1, after = null, afterPos = -1;
   function scan(view2, pos2) {
-    for (let i = 0, off = 0; i < view2.children.length && off <= pos2; i++) {
-      let child = view2.children[i], end = off + child.length;
+    for (let i3 = 0, off = 0; i3 < view2.children.length && off <= pos2; i3++) {
+      let child = view2.children[i3], end = off + child.length;
       if (end >= pos2) {
         if (child.children.length) {
           scan(child, pos2 - off);
@@ -4783,8 +4901,8 @@ function updateAttrs(dom, prev, attrs) {
 }
 function getAttrs(dom) {
   let attrs = /* @__PURE__ */ Object.create(null);
-  for (let i = 0; i < dom.attributes.length; i++) {
-    let attr = dom.attributes[i];
+  for (let i3 = 0; i3 < dom.attributes.length; i3++) {
+    let attr = dom.attributes[i3];
     attrs[attr.name] = attr.value;
   }
   return attrs;
@@ -4816,17 +4934,17 @@ var LineView = class _LineView extends ContentView {
     end.breakAfter = this.breakAfter;
     if (this.length == 0)
       return end;
-    let { i, off } = this.childPos(at);
+    let { i: i3, off } = this.childPos(at);
     if (off) {
-      end.append(this.children[i].split(off), 0);
-      this.children[i].merge(off, this.children[i].length, null, false, 0, 0);
-      i++;
+      end.append(this.children[i3].split(off), 0);
+      this.children[i3].merge(off, this.children[i3].length, null, false, 0, 0);
+      i3++;
     }
-    for (let j = i; j < this.children.length; j++)
+    for (let j = i3; j < this.children.length; j++)
       end.append(this.children[j], 0);
-    while (i > 0 && this.children[i - 1].length == 0)
-      this.children[--i].destroy();
-    this.children.length = i;
+    while (i3 > 0 && this.children[i3 - 1].length == 0)
+      this.children[--i3].destroy();
+    this.children.length = i3;
     this.markDirty();
     this.length = at;
     return end;
@@ -4932,15 +5050,15 @@ var LineView = class _LineView extends ContentView {
     return true;
   }
   static find(docView, pos) {
-    for (let i = 0, off = 0; i < docView.children.length; i++) {
-      let block = docView.children[i], end = off + block.length;
+    for (let i3 = 0, off = 0; i3 < docView.children.length; i3++) {
+      let block2 = docView.children[i3], end = off + block2.length;
       if (end >= pos) {
-        if (block instanceof _LineView)
-          return block;
+        if (block2 instanceof _LineView)
+          return block2;
         if (end > pos)
           break;
       }
-      off = end + block.breakAfter;
+      off = end + block2.breakAfter;
     }
     return null;
   }
@@ -5150,25 +5268,25 @@ var Decoration = class extends RangeValue {
   given position.
   */
   static widget(spec) {
-    let side = Math.max(-1e4, Math.min(1e4, spec.side || 0)), block = !!spec.block;
-    side += block && !spec.inlineOrder ? side > 0 ? 3e8 : -4e8 : side > 0 ? 1e8 : -1e8;
-    return new PointDecoration(spec, side, side, block, spec.widget || null, false);
+    let side = Math.max(-1e4, Math.min(1e4, spec.side || 0)), block2 = !!spec.block;
+    side += block2 && !spec.inlineOrder ? side > 0 ? 3e8 : -4e8 : side > 0 ? 1e8 : -1e8;
+    return new PointDecoration(spec, side, side, block2, spec.widget || null, false);
   }
   /**
   Create a replace decoration which replaces the given range with
   a widget, or simply hides it.
   */
   static replace(spec) {
-    let block = !!spec.block, startSide, endSide;
+    let block2 = !!spec.block, startSide, endSide;
     if (spec.isBlockGap) {
       startSide = -5e8;
       endSide = 4e8;
     } else {
-      let { start, end } = getInclusive(spec, block);
-      startSide = (start ? block ? -3e8 : -1 : 5e8) - 1;
-      endSide = (end ? block ? 2e8 : 1 : -6e8) + 1;
+      let { start, end } = getInclusive(spec, block2);
+      startSide = (start ? block2 ? -3e8 : -1 : 5e8) - 1;
+      endSide = (end ? block2 ? 2e8 : 1 : -6e8) + 1;
     }
-    return new PointDecoration(spec, startSide, endSide, block, spec.widget || null, true);
+    return new PointDecoration(spec, startSide, endSide, block2, spec.widget || null, true);
   }
   /**
   Create a line decoration, which can add DOM attributes to the
@@ -5228,11 +5346,11 @@ var LineDecoration = class _LineDecoration extends Decoration {
 LineDecoration.prototype.mapMode = MapMode.TrackBefore;
 LineDecoration.prototype.point = true;
 var PointDecoration = class _PointDecoration extends Decoration {
-  constructor(spec, startSide, endSide, block, widget, isReplace) {
+  constructor(spec, startSide, endSide, block2, widget, isReplace) {
     super(startSide, endSide, widget, spec);
-    this.block = block;
+    this.block = block2;
     this.isReplace = isReplace;
-    this.mapMode = !block ? MapMode.TrackDel : startSide <= 0 ? MapMode.TrackBefore : MapMode.TrackAfter;
+    this.mapMode = !block2 ? MapMode.TrackDel : startSide <= 0 ? MapMode.TrackBefore : MapMode.TrackAfter;
   }
   // Only relevant when this.block == true
   get type() {
@@ -5253,13 +5371,13 @@ var PointDecoration = class _PointDecoration extends Decoration {
   }
 };
 PointDecoration.prototype.point = true;
-function getInclusive(spec, block = false) {
+function getInclusive(spec, block2 = false) {
   let { inclusiveStart: start, inclusiveEnd: end } = spec;
   if (start == null)
     start = spec.inclusive;
   if (end == null)
     end = spec.inclusive;
-  return { start: start !== null && start !== void 0 ? start : block, end: end !== null && end !== void 0 ? end : block };
+  return { start: start !== null && start !== void 0 ? start : block2, end: end !== null && end !== void 0 ? end : block2 };
 }
 function widgetsEq(a, b) {
   return a == b || !!(a && b && a.compare(b));
@@ -5456,8 +5574,8 @@ var LTR = Direction.LTR;
 var RTL = Direction.RTL;
 function dec(str) {
   let result = [];
-  for (let i = 0; i < str.length; i++)
-    result.push(1 << +str[i]);
+  for (let i3 = 0; i3 < str.length; i3++)
+    result.push(1 << +str[i3]);
   return result;
 }
 var LowTypes = /* @__PURE__ */ dec("88888888888888888888888888888888888666888888787833333333337888888000000000000000000000000008888880000000000000000000000000088888888888888888888888888888888888887866668888088888663380888308888800000000000000000000000800000000000000000000000000000008");
@@ -5505,13 +5623,13 @@ var BidiSpan = class {
   */
   static find(order, index, level, assoc) {
     let maybe = -1;
-    for (let i = 0; i < order.length; i++) {
-      let span = order[i];
+    for (let i3 = 0; i3 < order.length; i3++) {
+      let span = order[i3];
       if (span.from <= index && span.to >= index) {
         if (span.level == level)
-          return i;
+          return i3;
         if (maybe < 0 || (assoc != 0 ? assoc < 0 ? span.from < index : span.to > index : order[maybe].level > span.level))
-          maybe = i;
+          maybe = i3;
       }
     }
     if (maybe < 0)
@@ -5522,8 +5640,8 @@ var BidiSpan = class {
 function isolatesEq(a, b) {
   if (a.length != b.length)
     return false;
-  for (let i = 0; i < a.length; i++) {
-    let iA = a[i], iB = b[i];
+  for (let i3 = 0; i3 < a.length; i3++) {
+    let iA = a[i3], iB = b[i3];
     if (iA.from != iB.from || iA.to != iB.to || iA.direction != iB.direction || !isolatesEq(iA.inner, iB.inner))
       return false;
   }
@@ -5534,34 +5652,34 @@ function computeCharTypes(line, rFrom, rTo, isolates, outerType) {
   for (let iI = 0; iI <= isolates.length; iI++) {
     let from = iI ? isolates[iI - 1].to : rFrom, to = iI < isolates.length ? isolates[iI].from : rTo;
     let prevType = iI ? 256 : outerType;
-    for (let i = from, prev = prevType, prevStrong = prevType; i < to; i++) {
-      let type = charType(line.charCodeAt(i));
+    for (let i3 = from, prev = prevType, prevStrong = prevType; i3 < to; i3++) {
+      let type = charType(line.charCodeAt(i3));
       if (type == 512)
         type = prev;
       else if (type == 8 && prevStrong == 4)
         type = 16;
-      types[i] = type == 4 ? 2 : type;
+      types[i3] = type == 4 ? 2 : type;
       if (type & 7)
         prevStrong = type;
       prev = type;
     }
-    for (let i = from, prev = prevType, prevStrong = prevType; i < to; i++) {
-      let type = types[i];
+    for (let i3 = from, prev = prevType, prevStrong = prevType; i3 < to; i3++) {
+      let type = types[i3];
       if (type == 128) {
-        if (i < to - 1 && prev == types[i + 1] && prev & 24)
-          type = types[i] = prev;
+        if (i3 < to - 1 && prev == types[i3 + 1] && prev & 24)
+          type = types[i3] = prev;
         else
-          types[i] = 256;
+          types[i3] = 256;
       } else if (type == 64) {
-        let end = i + 1;
+        let end = i3 + 1;
         while (end < to && types[end] == 64)
           end++;
-        let replace = i && prev == 8 || end < rTo && types[end] == 8 ? prevStrong == 1 ? 1 : 8 : 256;
-        for (let j = i; j < end; j++)
+        let replace = i3 && prev == 8 || end < rTo && types[end] == 8 ? prevStrong == 1 ? 1 : 8 : 256;
+        for (let j = i3; j < end; j++)
           types[j] = replace;
-        i = end - 1;
+        i3 = end - 1;
       } else if (type == 8 && prevStrong == 1) {
-        types[i] = 1;
+        types[i3] = 1;
       }
       prev = type;
       if (type & 7)
@@ -5573,15 +5691,15 @@ function processBracketPairs(line, rFrom, rTo, isolates, outerType) {
   let oppositeType = outerType == 1 ? 2 : 1;
   for (let iI = 0, sI = 0, context = 0; iI <= isolates.length; iI++) {
     let from = iI ? isolates[iI - 1].to : rFrom, to = iI < isolates.length ? isolates[iI].from : rTo;
-    for (let i = from, ch, br, type; i < to; i++) {
-      if (br = Brackets[ch = line.charCodeAt(i)]) {
+    for (let i3 = from, ch, br, type; i3 < to; i3++) {
+      if (br = Brackets[ch = line.charCodeAt(i3)]) {
         if (br < 0) {
           for (let sJ = sI - 3; sJ >= 0; sJ -= 3) {
             if (BracketStack[sJ + 1] == -br) {
               let flags = BracketStack[sJ + 2];
               let type2 = flags & 2 ? outerType : !(flags & 4) ? 0 : flags & 1 ? oppositeType : outerType;
               if (type2)
-                types[i] = types[BracketStack[sJ]] = type2;
+                types[i3] = types[BracketStack[sJ]] = type2;
               sI = sJ;
               break;
             }
@@ -5589,11 +5707,11 @@ function processBracketPairs(line, rFrom, rTo, isolates, outerType) {
         } else if (BracketStack.length == 189) {
           break;
         } else {
-          BracketStack[sI++] = i;
+          BracketStack[sI++] = i3;
           BracketStack[sI++] = ch;
           BracketStack[sI++] = context;
         }
-      } else if ((type = types[i]) == 2 || type == 1) {
+      } else if ((type = types[i3]) == 2 || type == 1) {
         let embed = type == outerType;
         context = embed ? 0 : 1;
         for (let sJ = sI - 3; sJ >= 0; sJ -= 3) {
@@ -5615,10 +5733,10 @@ function processBracketPairs(line, rFrom, rTo, isolates, outerType) {
 function processNeutrals(rFrom, rTo, isolates, outerType) {
   for (let iI = 0, prev = outerType; iI <= isolates.length; iI++) {
     let from = iI ? isolates[iI - 1].to : rFrom, to = iI < isolates.length ? isolates[iI].from : rTo;
-    for (let i = from; i < to; ) {
-      let type = types[i];
+    for (let i3 = from; i3 < to; ) {
+      let type = types[i3];
       if (type == 256) {
-        let end = i + 1;
+        let end = i3 + 1;
         for (; ; ) {
           if (end == to) {
             if (iI == isolates.length)
@@ -5634,17 +5752,17 @@ function processNeutrals(rFrom, rTo, isolates, outerType) {
         let beforeL = prev == 1;
         let afterL = (end < rTo ? types[end] : outerType) == 1;
         let replace = beforeL == afterL ? beforeL ? 1 : 2 : outerType;
-        for (let j = end, jI = iI, fromJ = jI ? isolates[jI - 1].to : rFrom; j > i; ) {
+        for (let j = end, jI = iI, fromJ = jI ? isolates[jI - 1].to : rFrom; j > i3; ) {
           if (j == fromJ) {
             j = isolates[--jI].from;
             fromJ = jI ? isolates[jI - 1].to : rFrom;
           }
           types[--j] = replace;
         }
-        i = end;
+        i3 = end;
       } else {
         prev = type;
-        i++;
+        i3++;
       }
     }
   }
@@ -5802,8 +5920,8 @@ function moveVisually(line, order, dir, start, forward) {
   return EditorSelection.cursor(nextIndex + line.from, span.forward(forward, dir) ? -1 : 1, span.level);
 }
 function autoDirection(text, from, to) {
-  for (let i = from; i < to; i++) {
-    let type = charType(text.charCodeAt(i));
+  for (let i3 = from; i3 < to; i3++) {
+    let type = charType(text.charCodeAt(i3));
     if (type == 1)
       return LTR;
     if (type == 2 || type == 4)
@@ -5949,7 +6067,7 @@ function getIsolatedRanges(view, line) {
   let isolates = view.state.facet(bidiIsolatedRanges);
   if (!isolates.length)
     return isolates;
-  let sets = isolates.map((i) => i instanceof Function ? i(view) : i);
+  let sets = isolates.map((i3) => i3 instanceof Function ? i3(view) : i3);
   let result = [];
   RangeSet.spans(sets, line.from, line.to, {
     point() {
@@ -5957,8 +6075,8 @@ function getIsolatedRanges(view, line) {
     span(fromDoc, toDoc, active, open) {
       let from = fromDoc - line.from, to = toDoc - line.from;
       let level = result;
-      for (let i = active.length - 1; i >= 0; i--, open--) {
-        let direction = active[i].spec.bidiIsolate, update;
+      for (let i3 = active.length - 1; i3 >= 0; i3--, open--) {
+        let direction = active[i3].spec.bidiIsolate, update;
         if (direction == null)
           direction = autoDirection(line.text, from, to);
         if (open > 0 && level.length && (update = level[level.length - 1]).to == from && update.direction == direction) {
@@ -6004,17 +6122,17 @@ var ChangedRange = class _ChangedRange {
     return new _ChangedRange(Math.min(this.fromA, other.fromA), Math.max(this.toA, other.toA), Math.min(this.fromB, other.fromB), Math.max(this.toB, other.toB));
   }
   addToSet(set) {
-    let i = set.length, me = this;
-    for (; i > 0; i--) {
-      let range = set[i - 1];
+    let i3 = set.length, me = this;
+    for (; i3 > 0; i3--) {
+      let range = set[i3 - 1];
       if (range.fromA > me.toA)
         continue;
       if (range.toA < me.fromA)
         break;
       me = me.join(range);
-      set.splice(i - 1, 1);
+      set.splice(i3 - 1, 1);
     }
-    set.splice(i, 0, me);
+    set.splice(i3, 0, me);
     return set;
   }
   static extendWithRanges(diff, ranges) {
@@ -6207,8 +6325,8 @@ var DocView = class extends ContentView {
   updateChildren(changes, oldLength, composition) {
     let ranges = composition ? composition.range.addToSet(changes.slice()) : changes;
     let cursor = this.childCursor(oldLength);
-    for (let i = ranges.length - 1; ; i--) {
-      let next = i >= 0 ? ranges[i] : null;
+    for (let i3 = ranges.length - 1; ; i3--) {
+      let next = i3 >= 0 ? ranges[i3] : null;
       if (!next)
         break;
       let { fromA, toA, fromB, toB } = next, content2, breakAtStart, openStart, openEnd;
@@ -6263,10 +6381,10 @@ var DocView = class extends ContentView {
     let pos = this.childPos(composition.range.fromB, 1);
     let cView = this.children[pos.i];
     fix(composition.line, cView);
-    for (let i = composition.marks.length - 1; i >= -1; i--) {
+    for (let i3 = composition.marks.length - 1; i3 >= -1; i3--) {
       pos = cView.childPos(pos.off, 1);
       cView = cView.children[pos.i];
-      fix(i >= 0 ? composition.marks[i].node : composition.text, cView);
+      fix(i3 >= 0 ? composition.marks[i3].node : composition.text, cView);
     }
   }
   // Sync the DOM selection to this.state.selection
@@ -6279,17 +6397,17 @@ var DocView = class extends ContentView {
       return;
     let force = this.forceSelection;
     this.forceSelection = false;
-    let main = this.view.state.selection.main;
-    let anchor = this.moveToLine(this.domAtPos(main.anchor));
-    let head = main.empty ? anchor : this.moveToLine(this.domAtPos(main.head));
-    if (browser.gecko && main.empty && !this.hasComposition && betweenUneditable(anchor)) {
+    let main2 = this.view.state.selection.main;
+    let anchor = this.moveToLine(this.domAtPos(main2.anchor));
+    let head = main2.empty ? anchor : this.moveToLine(this.domAtPos(main2.head));
+    if (browser.gecko && main2.empty && !this.hasComposition && betweenUneditable(anchor)) {
       let dummy = document.createTextNode("");
       this.view.observer.ignore(() => anchor.node.insertBefore(dummy, anchor.node.childNodes[anchor.offset] || null));
       anchor = head = new DOMPos(dummy, 0);
       force = true;
     }
     let domSel = this.view.observer.selectionRange;
-    if (force || !domSel.focusNode || (!isEquivalentPosition(anchor.node, anchor.offset, domSel.anchorNode, domSel.anchorOffset) || !isEquivalentPosition(head.node, head.offset, domSel.focusNode, domSel.focusOffset)) && !this.suppressWidgetCursorChange(domSel, main)) {
+    if (force || !domSel.focusNode || (!isEquivalentPosition(anchor.node, anchor.offset, domSel.anchorNode, domSel.anchorOffset) || !isEquivalentPosition(head.node, head.offset, domSel.focusNode, domSel.focusOffset)) && !this.suppressWidgetCursorChange(domSel, main2)) {
       this.view.observer.ignore(() => {
         if (browser.android && browser.chrome && this.dom.contains(domSel.focusNode) && inUneditable(domSel.focusNode, this.dom)) {
           this.dom.blur();
@@ -6297,7 +6415,7 @@ var DocView = class extends ContentView {
         }
         let rawSel = getSelection(this.view.root);
         if (!rawSel) ;
-        else if (main.empty) {
+        else if (main2.empty) {
           if (browser.gecko) {
             let nextTo = nextToUneditable(anchor.node, anchor.offset);
             if (nextTo && nextTo != (1 | 2)) {
@@ -6307,8 +6425,8 @@ var DocView = class extends ContentView {
             }
           }
           rawSel.collapse(anchor.node, anchor.offset);
-          if (main.bidiLevel != null && rawSel.caretBidiLevel !== void 0)
-            rawSel.caretBidiLevel = main.bidiLevel;
+          if (main2.bidiLevel != null && rawSel.caretBidiLevel !== void 0)
+            rawSel.caretBidiLevel = main2.bidiLevel;
         } else if (rawSel.extend) {
           rawSel.collapse(anchor.node, anchor.offset);
           try {
@@ -6317,7 +6435,7 @@ var DocView = class extends ContentView {
           }
         } else {
           let range = document.createRange();
-          if (main.anchor > main.head)
+          if (main2.anchor > main2.head)
             [anchor, head] = [head, anchor];
           range.setEnd(head.node, head.offset);
           range.setStart(anchor.node, anchor.offset);
@@ -6372,13 +6490,13 @@ var DocView = class extends ContentView {
     let dom = this.dom, newPos;
     if (pos.node != dom)
       return pos;
-    for (let i = pos.offset; !newPos && i < dom.childNodes.length; i++) {
-      let view = ContentView.get(dom.childNodes[i]);
+    for (let i3 = pos.offset; !newPos && i3 < dom.childNodes.length; i3++) {
+      let view = ContentView.get(dom.childNodes[i3]);
       if (view instanceof LineView)
         newPos = view.domAtPos(0);
     }
-    for (let i = pos.offset - 1; !newPos && i >= 0; i--) {
-      let view = ContentView.get(dom.childNodes[i]);
+    for (let i3 = pos.offset - 1; !newPos && i3 >= 0; i3--) {
+      let view = ContentView.get(dom.childNodes[i3]);
       if (view instanceof LineView)
         newPos = view.domAtPos(view.length);
     }
@@ -6400,20 +6518,20 @@ var DocView = class extends ContentView {
     return view.localPosFromDOM(node, offset) + view.posAtStart;
   }
   domAtPos(pos) {
-    let { i, off } = this.childCursor().findPos(pos, -1);
-    for (; i < this.children.length - 1; ) {
-      let child = this.children[i];
+    let { i: i3, off } = this.childCursor().findPos(pos, -1);
+    for (; i3 < this.children.length - 1; ) {
+      let child = this.children[i3];
       if (off < child.length || child instanceof LineView)
         break;
-      i++;
+      i3++;
       off = 0;
     }
-    return this.children[i].domAtPos(off);
+    return this.children[i3].domAtPos(off);
   }
   coordsAt(pos, side) {
     let best = null, bestPos = 0;
-    for (let off = this.length, i = this.children.length - 1; i >= 0; i--) {
-      let child = this.children[i], end = off - child.breakAfter, start = end - child.length;
+    for (let off = this.length, i3 = this.children.length - 1; i3 >= 0; i3--) {
+      let child = this.children[i3], end = off - child.breakAfter, start = end - child.length;
       if (end < pos)
         break;
       if (start <= pos && (start < pos || child.covers(-1)) && (end > pos || child.covers(1)) && (!best || child instanceof LineView && !(best instanceof LineView && side >= 0))) {
@@ -6425,15 +6543,15 @@ var DocView = class extends ContentView {
     return best ? best.coordsAt(pos - bestPos, side) : null;
   }
   coordsForChar(pos) {
-    let { i, off } = this.childPos(pos, 1), child = this.children[i];
+    let { i: i3, off } = this.childPos(pos, 1), child = this.children[i3];
     if (!(child instanceof LineView))
       return null;
     while (child.children.length) {
-      let { i: i2, off: childOff } = child.childPos(off, 1);
-      for (; ; i2++) {
-        if (i2 == child.children.length)
+      let { i: i4, off: childOff } = child.childPos(off, 1);
+      for (; ; i4++) {
+        if (i4 == child.children.length)
           return null;
-        if ((child = child.children[i2]).length)
+        if ((child = child.children[i4]).length)
           break;
       }
       off = childOff;
@@ -6444,9 +6562,9 @@ var DocView = class extends ContentView {
     if (end == off)
       return null;
     let rects = textRange(child.dom, off, end).getClientRects();
-    for (let i2 = 0; i2 < rects.length; i2++) {
-      let rect = rects[i2];
-      if (i2 == rects.length - 1 || rect.top < rect.bottom && rect.left < rect.right)
+    for (let i4 = 0; i4 < rects.length; i4++) {
+      let rect = rects[i4];
+      if (i4 == rects.length - 1 || rect.top < rect.bottom && rect.left < rect.right)
         return rect;
     }
     return null;
@@ -6456,8 +6574,8 @@ var DocView = class extends ContentView {
     let contentWidth = this.view.contentDOM.clientWidth;
     let isWider = contentWidth > Math.max(this.view.scrollDOM.clientWidth, this.minWidth) + 1;
     let widest = -1, ltr = this.view.textDirection == Direction.LTR;
-    for (let pos = 0, i = 0; i < this.children.length; i++) {
-      let child = this.children[i], end = pos + child.length;
+    for (let pos = 0, i3 = 0; i3 < this.children.length; i3++) {
+      let child = this.children[i3], end = pos + child.length;
       if (end > to)
         break;
       if (pos >= from) {
@@ -6483,8 +6601,8 @@ var DocView = class extends ContentView {
     return result;
   }
   textDirectionAt(pos) {
-    let { i } = this.childPos(pos, 1);
-    return getComputedStyle(this.children[i].dom).direction == "rtl" ? Direction.RTL : Direction.LTR;
+    let { i: i3 } = this.childPos(pos, 1);
+    return getComputedStyle(this.children[i3].dom).direction == "rtl" ? Direction.RTL : Direction.LTR;
   }
   measureTextSize() {
     for (let child of this.children) {
@@ -6510,15 +6628,15 @@ var DocView = class extends ContentView {
     return { lineHeight, charWidth, textHeight };
   }
   childCursor(pos = this.length) {
-    let i = this.children.length;
-    if (i)
-      pos -= this.children[--i].length;
-    return new ChildCursor(this.children, pos, i);
+    let i3 = this.children.length;
+    if (i3)
+      pos -= this.children[--i3].length;
+    return new ChildCursor(this.children, pos, i3);
   }
   computeBlockGapDeco() {
     let deco = [], vs = this.view.viewState;
-    for (let pos = 0, i = 0; ; i++) {
-      let next = i == vs.viewports.length ? null : vs.viewports[i];
+    for (let pos = 0, i3 = 0; ; i3++) {
+      let next = i3 == vs.viewports.length ? null : vs.viewports[i3];
       let end = next ? next.from - 1 : this.length;
       if (end > pos) {
         let height = (vs.lineBlockAt(end).bottom - vs.lineBlockAt(pos).top) / this.view.scaleY;
@@ -6536,19 +6654,19 @@ var DocView = class extends ContentView {
     return Decoration.set(deco);
   }
   updateDeco() {
-    let i = 0;
+    let i3 = 0;
     let allDeco = this.view.state.facet(decorations).map((d) => {
-      let dynamic = this.dynamicDecorationMap[i++] = typeof d == "function";
+      let dynamic = this.dynamicDecorationMap[i3++] = typeof d == "function";
       return dynamic ? d(this.view) : d;
     });
-    let dynamicOuter = false, outerDeco = this.view.state.facet(outerDecorations).map((d, i2) => {
+    let dynamicOuter = false, outerDeco = this.view.state.facet(outerDecorations).map((d, i4) => {
       let dynamic = typeof d == "function";
       if (dynamic)
         dynamicOuter = true;
       return dynamic ? d(this.view) : d;
     });
     if (outerDeco.length) {
-      this.dynamicDecorationMap[i++] = dynamicOuter;
+      this.dynamicDecorationMap[i3++] = dynamicOuter;
       allDeco.push(RangeSet.join(outerDeco));
     }
     this.decorations = [
@@ -6556,8 +6674,8 @@ var DocView = class extends ContentView {
       this.computeBlockGapDeco(),
       this.view.viewState.lineGapDeco
     ];
-    while (i < this.decorations.length)
-      this.dynamicDecorationMap[i++] = false;
+    while (i3 < this.decorations.length)
+      this.dynamicDecorationMap[i3++] = false;
     return this.decorations;
   }
   scrollIntoView(target) {
@@ -6662,15 +6780,15 @@ function findCompositionRange(view, changes, headPos) {
     return null;
   let inv = changes.invertedDesc;
   let range = new ChangedRange(inv.mapPos(from), inv.mapPos(to), from, to);
-  let marks = [];
+  let marks2 = [];
   for (let parent = textNode.parentNode; ; parent = parent.parentNode) {
     let parentView = ContentView.get(parent);
     if (parentView instanceof MarkView)
-      marks.push({ node: parent, deco: parentView.mark });
+      marks2.push({ node: parent, deco: parentView.mark });
     else if (parentView instanceof LineView || parent.nodeName == "DIV" && parent.parentNode == view.contentDOM)
-      return { range, text: textNode, marks, line: parent };
+      return { range, text: textNode, marks: marks2, line: parent };
     else if (parent != view.contentDOM)
-      marks.push({ node: parent, deco: new MarkDecoration({
+      marks2.push({ node: parent, deco: new MarkDecoration({
         inclusive: true,
         attributes: getAttrs(parent),
         tagName: parent.tagName.toLowerCase()
@@ -6766,8 +6884,8 @@ function domPosAtCoords(parent, x, y) {
   let above, below, aboveRect, belowRect;
   for (let child = parent.firstChild; child; child = child.nextSibling) {
     let rects = clientRectsFor(child);
-    for (let i = 0; i < rects.length; i++) {
-      let rect = rects[i];
+    for (let i3 = 0; i3 < rects.length; i3++) {
+      let rect = rects[i3];
       if (closestRect && yOverlap(closestRect, rect))
         rect = upTop(upBot(rect, closestRect.bottom), closestRect.top);
       let dx = getdx(x, rect), dy = getdy(y, rect);
@@ -6779,7 +6897,7 @@ function domPosAtCoords(parent, x, y) {
         closestX = dx;
         closestY = dy;
         let side = dy ? y < rect.top ? -1 : 1 : dx ? x < rect.left ? -1 : 1 : 0;
-        closestOverlap = !side || (side > 0 ? i < rects.length - 1 : i > 0);
+        closestOverlap = !side || (side > 0 ? i3 < rects.length - 1 : i3 > 0);
       }
       if (dx == 0) {
         if (y > rect.bottom && (!aboveRect || aboveRect.bottom < rect.bottom)) {
@@ -6816,8 +6934,8 @@ function domPosAtCoords(parent, x, y) {
 function domPosInText(node, x, y) {
   let len = node.nodeValue.length;
   let closestOffset = -1, closestDY = 1e9, generalSide = 0;
-  for (let i = 0; i < len; i++) {
-    let rects = textRange(node, i, i + 1).getClientRects();
+  for (let i3 = 0; i3 < len; i3++) {
+    let rects = textRange(node, i3, i3 + 1).getClientRects();
     for (let j = 0; j < rects.length; j++) {
       let rect = rects[j];
       if (rect.top == rect.bottom)
@@ -6828,13 +6946,13 @@ function domPosInText(node, x, y) {
       if (rect.left - 1 <= x && rect.right + 1 >= x && dy < closestDY) {
         let right = x >= (rect.left + rect.right) / 2, after = right;
         if (browser.chrome || browser.gecko) {
-          let rectBefore = textRange(node, i).getBoundingClientRect();
+          let rectBefore = textRange(node, i3).getBoundingClientRect();
           if (rectBefore.left == rect.right)
             after = !right;
         }
         if (dy <= 0)
-          return { node, offset: i + (after ? 1 : 0) };
-        closestOffset = i + (after ? 1 : 0);
+          return { node, offset: i3 + (after ? 1 : 0) };
+        closestOffset = i3 + (after ? 1 : 0);
         closestDY = dy;
       }
     }
@@ -6844,18 +6962,18 @@ function domPosInText(node, x, y) {
 function posAtCoords(view, coords, precise, bias = -1) {
   var _a2, _b;
   let content2 = view.contentDOM.getBoundingClientRect(), docTop = content2.top + view.viewState.paddingTop;
-  let block, { docHeight } = view.viewState;
+  let block2, { docHeight } = view.viewState;
   let { x, y } = coords, yOffset = y - docTop;
   if (yOffset < 0)
     return 0;
   if (yOffset > docHeight)
     return view.state.doc.length;
   for (let halfLine = view.viewState.heightOracle.textHeight / 2, bounced = false; ; ) {
-    block = view.elementAtHeight(yOffset);
-    if (block.type == BlockType.Text)
+    block2 = view.elementAtHeight(yOffset);
+    if (block2.type == BlockType.Text)
       break;
     for (; ; ) {
-      yOffset = bias > 0 ? block.bottom + halfLine : block.top - halfLine;
+      yOffset = bias > 0 ? block2.bottom + halfLine : block2.top - halfLine;
       if (yOffset >= 0 && yOffset <= docHeight)
         break;
       if (bounced)
@@ -6865,11 +6983,11 @@ function posAtCoords(view, coords, precise, bias = -1) {
     }
   }
   y = docTop + yOffset;
-  let lineStart = block.from;
+  let lineStart = block2.from;
   if (lineStart < view.viewport.from)
-    return view.viewport.from == 0 ? 0 : precise ? null : posAtCoordsImprecise(view, content2, block, x, y);
+    return view.viewport.from == 0 ? 0 : precise ? null : posAtCoordsImprecise(view, content2, block2, x, y);
   if (lineStart > view.viewport.to)
-    return view.viewport.to == view.state.doc.length ? view.state.doc.length : precise ? null : posAtCoordsImprecise(view, content2, block, x, y);
+    return view.viewport.to == view.state.doc.length ? view.state.doc.length : precise ? null : posAtCoordsImprecise(view, content2, block2, x, y);
   let doc2 = view.dom.ownerDocument;
   let root = view.root.elementFromPoint ? view.root : doc2;
   let element = root.elementFromPoint(x, y);
@@ -6899,7 +7017,7 @@ function posAtCoords(view, coords, precise, bias = -1) {
   if (!node || !view.docView.dom.contains(node)) {
     let line = LineView.find(view.docView, lineStart);
     if (!line)
-      return yOffset > block.top + block.height / 2 ? block.to : block.from;
+      return yOffset > block2.top + block2.height / 2 ? block2.to : block2.from;
     ({ node, offset } = domPosAtCoords(line.dom, x, y));
   }
   let nearest = view.docView.nearest(node);
@@ -6912,15 +7030,15 @@ function posAtCoords(view, coords, precise, bias = -1) {
     return nearest.localPosFromDOM(node, offset) + nearest.posAtStart;
   }
 }
-function posAtCoordsImprecise(view, contentRect, block, x, y) {
+function posAtCoordsImprecise(view, contentRect, block2, x, y) {
   let into = Math.round((x - contentRect.left) * view.defaultCharacterWidth);
-  if (view.lineWrapping && block.height > view.defaultLineHeight * 1.5) {
+  if (view.lineWrapping && block2.height > view.defaultLineHeight * 1.5) {
     let textHeight = view.viewState.heightOracle.textHeight;
-    let line = Math.floor((y - block.top - (view.defaultLineHeight - textHeight) * 0.5) / textHeight);
+    let line = Math.floor((y - block2.top - (view.defaultLineHeight - textHeight) * 0.5) / textHeight);
     into += line * view.viewState.heightOracle.lineLength;
   }
-  let content2 = view.state.sliceDoc(block.from, block.to);
-  return block.from + findColumn(content2, into, view.state.tabSize);
+  let content2 = view.state.sliceDoc(block2.from, block2.to);
+  return block2.from + findColumn(content2, into, view.state.tabSize);
 }
 function isSuspiciousSafariCaretResult(node, offset, x) {
   let len;
@@ -7093,11 +7211,11 @@ var InputState = class {
     this.runHandlers(event.type, event);
   }
   runHandlers(type, event) {
-    let handlers2 = this.handlers[type];
-    if (handlers2) {
-      for (let observer of handlers2.observers)
+    let handlers3 = this.handlers[type];
+    if (handlers3) {
+      for (let observer of handlers3.observers)
         observer(this.view, event);
-      for (let handler of handlers2.handlers) {
+      for (let handler of handlers3.handlers) {
         if (event.defaultPrevented)
           break;
         if (handler(this.view, event)) {
@@ -7108,10 +7226,10 @@ var InputState = class {
     }
   }
   ensureHandlers(plugins) {
-    let handlers2 = computeHandlers(plugins), prev = this.handlers, dom = this.view.contentDOM;
-    for (let type in handlers2)
+    let handlers3 = computeHandlers(plugins), prev = this.handlers, dom = this.view.contentDOM;
+    for (let type in handlers3)
       if (type != "scroll") {
-        let passive = !handlers2[type].handlers.length;
+        let passive = !handlers3[type].handlers.length;
         let exists = prev[type];
         if (exists && passive != !exists.handlers.length) {
           dom.removeEventListener(type, this.handleEvent);
@@ -7121,9 +7239,9 @@ var InputState = class {
           dom.addEventListener(type, this.handleEvent, { passive });
       }
     for (let type in prev)
-      if (type != "scroll" && !handlers2[type])
+      if (type != "scroll" && !handlers3[type])
         dom.removeEventListener(type, this.handleEvent);
-    this.handlers = handlers2;
+    this.handlers = handlers3;
   }
   keydown(event) {
     this.lastKeyCode = event.keyCode;
@@ -7312,8 +7430,8 @@ var MouseSelection = class {
   }
   skipAtoms(sel) {
     let ranges = null;
-    for (let i = 0; i < sel.ranges.length; i++) {
-      let range = sel.ranges[i], updated = null;
+    for (let i3 = 0; i3 < sel.ranges.length; i3++) {
+      let range = sel.ranges[i3], updated = null;
       if (range.empty) {
         let pos = skipAtomicRanges(this.atoms, range.from, 0);
         if (pos != range.from)
@@ -7327,7 +7445,7 @@ var MouseSelection = class {
       if (updated) {
         if (!ranges)
           ranges = sel.ranges.slice();
-        ranges[i] = updated;
+        ranges[i3] = updated;
       }
     }
     return ranges ? EditorSelection.create(ranges, sel.mainIndex) : sel;
@@ -7355,15 +7473,15 @@ function dragMovesSelection(view, event) {
   return facet.length ? facet[0](event) : browser.mac ? !event.altKey : !event.ctrlKey;
 }
 function isInPrimarySelection(view, event) {
-  let { main } = view.state.selection;
-  if (main.empty)
+  let { main: main2 } = view.state.selection;
+  if (main2.empty)
     return false;
   let sel = getSelection(view.root);
   if (!sel || sel.rangeCount == 0)
     return true;
   let rects = sel.getRangeAt(0).getClientRects();
-  for (let i = 0; i < rects.length; i++) {
-    let rect = rects[i];
+  for (let i3 = 0; i3 < rects.length; i3++) {
+    let rect = rects[i3];
     if (rect.left <= event.clientX && rect.right >= event.clientX && rect.top <= event.clientY && rect.bottom >= event.clientY)
       return true;
   }
@@ -7396,7 +7514,7 @@ function capturePaste(view) {
   }, 50);
 }
 function doPaste(view, input) {
-  let { state } = view, changes, i = 1, text = state.toText(input);
+  let { state } = view, changes, i3 = 1, text = state.toText(input);
   let byLine = text.lines == state.selection.ranges.length;
   let linewise = lastLinewiseCopy != null && state.selection.ranges.every((r) => r.empty) && lastLinewiseCopy == text.toString();
   if (linewise) {
@@ -7406,7 +7524,7 @@ function doPaste(view, input) {
       if (line.from == lastLine)
         return { range };
       lastLine = line.from;
-      let insert2 = state.toText((byLine ? text.line(i++).text : input) + state.lineBreak);
+      let insert2 = state.toText((byLine ? text.line(i3++).text : input) + state.lineBreak);
       return {
         changes: { from: line.from, insert: insert2 },
         range: EditorSelection.cursor(range.from + insert2.length)
@@ -7414,7 +7532,7 @@ function doPaste(view, input) {
     });
   } else if (byLine) {
     changes = state.changeByRange((range) => {
-      let line = text.line(i++);
+      let line = text.line(i3++);
       return {
         changes: { from: range.from, to: range.to, insert: line.text },
         range: EditorSelection.cursor(range.from + line.length)
@@ -7548,10 +7666,10 @@ function basicMouseSelection(view, event) {
   };
 }
 function removeRangeAround(sel, pos) {
-  for (let i = 0; i < sel.ranges.length; i++) {
-    let { from, to } = sel.ranges[i];
+  for (let i3 = 0; i3 < sel.ranges.length; i3++) {
+    let { from, to } = sel.ranges[i3];
     if (from <= pos && to >= pos)
-      return EditorSelection.create(sel.ranges.slice(0, i).concat(sel.ranges.slice(i + 1)), sel.mainIndex == i ? 0 : sel.mainIndex - (sel.mainIndex > i ? 1 : 0));
+      return EditorSelection.create(sel.ranges.slice(0, i3).concat(sel.ranges.slice(i3 + 1)), sel.mainIndex == i3 ? 0 : sel.mainIndex - (sel.mainIndex > i3 ? 1 : 0));
   }
   return null;
 }
@@ -7602,20 +7720,20 @@ handlers.drop = (view, event) => {
     return true;
   let files = event.dataTransfer.files;
   if (files && files.length) {
-    let text = Array(files.length), read = 0;
+    let text = Array(files.length), read2 = 0;
     let finishFile = () => {
-      if (++read == files.length)
+      if (++read2 == files.length)
         dropText(view, event, text.filter((s) => s != null).join(view.state.lineBreak), false);
     };
-    for (let i = 0; i < files.length; i++) {
-      let reader = new FileReader();
-      reader.onerror = finishFile;
-      reader.onload = () => {
-        if (!/[\x00-\x08\x0e-\x1f]{2}/.test(reader.result))
-          text[i] = reader.result;
+    for (let i3 = 0; i3 < files.length; i3++) {
+      let reader2 = new FileReader();
+      reader2.onerror = finishFile;
+      reader2.onload = () => {
+        if (!/[\x00-\x08\x0e-\x1f]{2}/.test(reader2.result))
+          text[i3] = reader2.result;
         finishFile();
       };
-      reader.readAsText(files[i]);
+      reader2.readAsText(files[i3]);
     }
     return true;
   } else {
@@ -7631,9 +7749,9 @@ handlers.paste = (view, event) => {
   if (view.state.readOnly)
     return true;
   view.observer.flush();
-  let data = brokenClipboardAPI ? null : event.clipboardData;
-  if (data) {
-    doPaste(view, data.getData("text/plain") || data.getData("text/uri-list"));
+  let data2 = brokenClipboardAPI ? null : event.clipboardData;
+  if (data2) {
+    doPaste(view, data2.getData("text/plain") || data2.getData("text/uri-list"));
     return true;
   } else {
     capturePaste(view);
@@ -7688,10 +7806,10 @@ handlers.copy = handlers.cut = (view, event) => {
       scrollIntoView: true,
       userEvent: "delete.cut"
     });
-  let data = brokenClipboardAPI ? null : event.clipboardData;
-  if (data) {
-    data.clearData();
-    data.setData("text/plain", text);
+  let data2 = brokenClipboardAPI ? null : event.clipboardData;
+  if (data2) {
+    data2.clearData();
+    data2.setData("text/plain", text);
     return true;
   } else {
     captureCopy(view, text);
@@ -7826,10 +7944,10 @@ var HeightOracle = class {
   }
   mustRefreshForHeights(lineHeights) {
     let newHeight = false;
-    for (let i = 0; i < lineHeights.length; i++) {
-      let h = lineHeights[i];
+    for (let i3 = 0; i3 < lineHeights.length; i3++) {
+      let h = lineHeights[i3];
       if (h < 0) {
-        i++;
+        i3++;
       } else if (!this.heightSamples[Math.floor(h * 10)]) {
         newHeight = true;
         this.heightSamples[Math.floor(h * 10)] = true;
@@ -7847,10 +7965,10 @@ var HeightOracle = class {
     this.lineLength = lineLength;
     if (changed) {
       this.heightSamples = {};
-      for (let i = 0; i < knownHeights.length; i++) {
-        let h = knownHeights[i];
+      for (let i3 = 0; i3 < knownHeights.length; i3++) {
+        let h = knownHeights[i3];
         if (h < 0)
-          i++;
+          i3++;
         else
           this.heightSamples[Math.floor(h * 10)] = true;
       }
@@ -7949,8 +8067,8 @@ var HeightMap = class _HeightMap {
   // Base case is to replace a leaf node, which simply builds a tree
   // from the new nodes and returns that (HeightMapBranch and
   // HeightMapGap override this to actually use from/to)
-  replace(_from, _to, nodes) {
-    return _HeightMap.of(nodes);
+  replace(_from, _to, nodes2) {
+    return _HeightMap.of(nodes2);
   }
   // Again, these are base cases, and are overridden for branch and gap nodes.
   decomposeLeft(_to, result) {
@@ -7961,23 +8079,23 @@ var HeightMap = class _HeightMap {
   }
   applyChanges(decorations2, oldDoc, oracle, changes) {
     let me = this, doc2 = oracle.doc;
-    for (let i = changes.length - 1; i >= 0; i--) {
-      let { fromA, toA, fromB, toB } = changes[i];
+    for (let i3 = changes.length - 1; i3 >= 0; i3--) {
+      let { fromA, toA, fromB, toB } = changes[i3];
       let start = me.lineAt(fromA, QueryType.ByPosNoHeight, oracle.setDoc(oldDoc), 0, 0);
       let end = start.to >= toA ? start : me.lineAt(toA, QueryType.ByPosNoHeight, oracle, 0, 0);
       toB += end.to - toA;
       toA = end.to;
-      while (i > 0 && start.from <= changes[i - 1].toA) {
-        fromA = changes[i - 1].fromA;
-        fromB = changes[i - 1].fromB;
-        i--;
+      while (i3 > 0 && start.from <= changes[i3 - 1].toA) {
+        fromA = changes[i3 - 1].fromA;
+        fromB = changes[i3 - 1].fromB;
+        i3--;
         if (fromA < start.from)
           start = me.lineAt(fromA, QueryType.ByPosNoHeight, oracle, 0, 0);
       }
       fromB += start.from - fromA;
       fromA = start.from;
-      let nodes = NodeBuilder.build(oracle.setDoc(doc2), decorations2, fromB, toB);
-      me = me.replace(fromA, toA, nodes);
+      let nodes2 = NodeBuilder.build(oracle.setDoc(doc2), decorations2, fromB, toB);
+      me = me.replace(fromA, toA, nodes2);
     }
     return me.updateHeight(oracle, 0);
   }
@@ -7988,50 +8106,50 @@ var HeightMap = class _HeightMap {
   // There are never line breaks at the start or end of the array, or
   // two line breaks next to each other, and the array isn't allowed
   // to be empty (same restrictions as return value from the builder).
-  static of(nodes) {
-    if (nodes.length == 1)
-      return nodes[0];
-    let i = 0, j = nodes.length, before = 0, after = 0;
+  static of(nodes2) {
+    if (nodes2.length == 1)
+      return nodes2[0];
+    let i3 = 0, j = nodes2.length, before = 0, after = 0;
     for (; ; ) {
-      if (i == j) {
+      if (i3 == j) {
         if (before > after * 2) {
-          let split = nodes[i - 1];
+          let split = nodes2[i3 - 1];
           if (split.break)
-            nodes.splice(--i, 1, split.left, null, split.right);
+            nodes2.splice(--i3, 1, split.left, null, split.right);
           else
-            nodes.splice(--i, 1, split.left, split.right);
+            nodes2.splice(--i3, 1, split.left, split.right);
           j += 1 + split.break;
           before -= split.size;
         } else if (after > before * 2) {
-          let split = nodes[j];
+          let split = nodes2[j];
           if (split.break)
-            nodes.splice(j, 1, split.left, null, split.right);
+            nodes2.splice(j, 1, split.left, null, split.right);
           else
-            nodes.splice(j, 1, split.left, split.right);
+            nodes2.splice(j, 1, split.left, split.right);
           j += 2 + split.break;
           after -= split.size;
         } else {
           break;
         }
       } else if (before < after) {
-        let next = nodes[i++];
+        let next = nodes2[i3++];
         if (next)
           before += next.size;
       } else {
-        let next = nodes[--j];
+        let next = nodes2[--j];
         if (next)
           after += next.size;
       }
     }
     let brk = 0;
-    if (nodes[i - 1] == null) {
+    if (nodes2[i3 - 1] == null) {
       brk = 1;
-      i--;
-    } else if (nodes[i] == null) {
+      i3--;
+    } else if (nodes2[i3] == null) {
       brk = 1;
       j++;
     }
-    return new HeightMapBranch(_HeightMap.of(nodes.slice(0, i)), brk, _HeightMap.of(nodes.slice(j)));
+    return new HeightMapBranch(_HeightMap.of(nodes2.slice(0, i3)), brk, _HeightMap.of(nodes2.slice(j)));
   }
 };
 HeightMap.prototype.size = 1;
@@ -8070,9 +8188,9 @@ var HeightMapText = class _HeightMapText extends HeightMapBlock {
   blockAt(_height, _oracle, top2, offset) {
     return new BlockInfo(offset, this.length, top2, this.height, this.breaks);
   }
-  replace(_from, _to, nodes) {
-    let node = nodes[0];
-    if (nodes.length == 1 && (node instanceof _HeightMapText || node instanceof HeightMapGap && node.flags & 4) && Math.abs(this.length - node.length) < 10) {
+  replace(_from, _to, nodes2) {
+    let node = nodes2[0];
+    if (nodes2.length == 1 && (node instanceof _HeightMapText || node instanceof HeightMapGap && node.flags & 4) && Math.abs(this.length - node.length) < 10) {
       if (node instanceof HeightMapGap)
         node = new _HeightMapText(node.length, this.height);
       else
@@ -8081,7 +8199,7 @@ var HeightMapText = class _HeightMapText extends HeightMapBlock {
         node.outdated = false;
       return node;
     } else {
-      return HeightMap.of(nodes);
+      return HeightMap.of(nodes2);
     }
   }
   updateHeight(oracle, offset = 0, force = false, measured) {
@@ -8156,23 +8274,23 @@ var HeightMapGap = class _HeightMapGap extends HeightMap {
       pos = line.to + 1;
     }
   }
-  replace(from, to, nodes) {
+  replace(from, to, nodes2) {
     let after = this.length - to;
     if (after > 0) {
-      let last = nodes[nodes.length - 1];
+      let last = nodes2[nodes2.length - 1];
       if (last instanceof _HeightMapGap)
-        nodes[nodes.length - 1] = new _HeightMapGap(last.length + after);
+        nodes2[nodes2.length - 1] = new _HeightMapGap(last.length + after);
       else
-        nodes.push(null, new _HeightMapGap(after - 1));
+        nodes2.push(null, new _HeightMapGap(after - 1));
     }
     if (from > 0) {
-      let first = nodes[0];
+      let first = nodes2[0];
       if (first instanceof _HeightMapGap)
-        nodes[0] = new _HeightMapGap(from + first.length);
+        nodes2[0] = new _HeightMapGap(from + first.length);
       else
-        nodes.unshift(new _HeightMapGap(from - 1), null);
+        nodes2.unshift(new _HeightMapGap(from - 1), null);
     }
-    return HeightMap.of(nodes);
+    return HeightMap.of(nodes2);
   }
   decomposeLeft(to, result) {
     result.push(new _HeightMapGap(to - 1), null);
@@ -8183,13 +8301,13 @@ var HeightMapGap = class _HeightMapGap extends HeightMap {
   updateHeight(oracle, offset = 0, force = false, measured) {
     let end = offset + this.length;
     if (measured && measured.from <= offset + this.length && measured.more) {
-      let nodes = [], pos = Math.max(offset, measured.from), singleHeight = -1;
+      let nodes2 = [], pos = Math.max(offset, measured.from), singleHeight = -1;
       if (measured.from > offset)
-        nodes.push(new _HeightMapGap(measured.from - offset - 1).updateHeight(oracle, offset));
+        nodes2.push(new _HeightMapGap(measured.from - offset - 1).updateHeight(oracle, offset));
       while (pos <= end && measured.more) {
         let len = oracle.doc.lineAt(pos).length;
-        if (nodes.length)
-          nodes.push(null);
+        if (nodes2.length)
+          nodes2.push(null);
         let height = measured.heights[measured.index++];
         if (singleHeight == -1)
           singleHeight = height;
@@ -8197,12 +8315,12 @@ var HeightMapGap = class _HeightMapGap extends HeightMap {
           singleHeight = -2;
         let line = new HeightMapText(len, height);
         line.outdated = false;
-        nodes.push(line);
+        nodes2.push(line);
         pos += len + 1;
       }
       if (pos <= end)
-        nodes.push(null, new _HeightMapGap(end - pos).updateHeight(oracle, pos));
-      let result = HeightMap.of(nodes);
+        nodes2.push(null, new _HeightMapGap(end - pos).updateHeight(oracle, pos));
+      let result = HeightMap.of(nodes2);
       if (singleHeight < 0 || Math.abs(result.height - this.height) >= Epsilon || Math.abs(singleHeight - this.heightMetrics(oracle, offset).perLine) >= Epsilon)
         oracle.heightChanged = true;
       return result;
@@ -8259,17 +8377,17 @@ var HeightMapBranch = class extends HeightMap {
         this.right.forEachLine(mid.to + 1, to, oracle, rightTop, rightOffset, f);
     }
   }
-  replace(from, to, nodes) {
+  replace(from, to, nodes2) {
     let rightStart = this.left.length + this.break;
     if (to < rightStart)
-      return this.balanced(this.left.replace(from, to, nodes), this.right);
+      return this.balanced(this.left.replace(from, to, nodes2), this.right);
     if (from > this.left.length)
-      return this.balanced(this.left, this.right.replace(from - rightStart, to - rightStart, nodes));
+      return this.balanced(this.left, this.right.replace(from - rightStart, to - rightStart, nodes2));
     let result = [];
     if (from > 0)
       this.decomposeLeft(from, result);
     let left = result.length;
-    for (let node of nodes)
+    for (let node of nodes2)
       result.push(node);
     if (from > 0)
       mergeGaps(result, left - 1);
@@ -8334,10 +8452,10 @@ var HeightMapBranch = class extends HeightMap {
     return this.left + (this.break ? " " : "-") + this.right;
   }
 };
-function mergeGaps(nodes, around) {
+function mergeGaps(nodes2, around) {
   let before, after;
-  if (nodes[around] == null && (before = nodes[around - 1]) instanceof HeightMapGap && (after = nodes[around + 1]) instanceof HeightMapGap)
-    nodes.splice(around - 1, 3, new HeightMapGap(before.length + 1 + after.length));
+  if (nodes2[around] == null && (before = nodes2[around - 1]) instanceof HeightMapGap && (after = nodes2[around + 1]) instanceof HeightMapGap)
+    nodes2.splice(around - 1, 3, new HeightMapGap(before.length + 1 + after.length));
 }
 var relevantWidgetHeight = 5;
 var NodeBuilder = class _NodeBuilder {
@@ -8417,15 +8535,15 @@ var NodeBuilder = class _NodeBuilder {
     this.nodes.push(line);
     return line;
   }
-  addBlock(block) {
+  addBlock(block2) {
     this.enterLine();
-    let deco = block.deco;
+    let deco = block2.deco;
     if (deco && deco.startSide > 0 && !this.isCovered)
       this.ensureLine();
-    this.nodes.push(block);
-    this.writtenTo = this.pos = this.pos + block.length;
+    this.nodes.push(block2);
+    this.writtenTo = this.pos = this.pos + block2.length;
     if (deco && deco.endSide > 0)
-      this.covering = block;
+      this.covering = block2;
   }
   addLineDeco(height, breaks, length) {
     let line = this.ensureLine();
@@ -8524,8 +8642,8 @@ var LineGap = class {
   static same(a, b) {
     if (a.length != b.length)
       return false;
-    for (let i = 0; i < a.length; i++) {
-      let gA = a[i], gB = b[i];
+    for (let i3 = 0; i3 < a.length; i3++) {
+      let gA = a[i3], gB = b[i3];
       if (gA.from != gB.from || gA.to != gB.to || gA.size != gB.size)
         return false;
     }
@@ -8597,9 +8715,9 @@ var ViewState = class {
     this.computeVisibleRanges();
   }
   updateForViewport() {
-    let viewports = [this.viewport], { main } = this.state.selection;
-    for (let i = 0; i <= 1; i++) {
-      let pos = i ? main.head : main.anchor;
+    let viewports = [this.viewport], { main: main2 } = this.state.selection;
+    for (let i3 = 0; i3 <= 1; i3++) {
+      let pos = i3 ? main2.head : main2.anchor;
       if (!viewports.some(({ from, to }) => pos >= from && pos <= to)) {
         let { from, to } = this.lineBlockAt(pos);
         viewports.push(new Viewport(from, to));
@@ -8610,8 +8728,8 @@ var ViewState = class {
   }
   updateViewportLines() {
     this.viewportLines = [];
-    this.heightMap.forEachLine(this.viewport.from, this.viewport.to, this.heightOracle.setDoc(this.state.doc), 0, 0, (block) => {
-      this.viewportLines.push(this.scaler.scale == 1 ? block : scaleBlock(block, this.scaler));
+    this.heightMap.forEachLine(this.viewport.from, this.viewport.to, this.heightOracle.setDoc(this.state.doc), 0, 0, (block2) => {
+      this.viewportLines.push(this.scaler.scale == 1 ? block2 : scaleBlock(block2, this.scaler));
     });
   }
   update(update, scrollTarget = null) {
@@ -8758,13 +8876,13 @@ var ViewState = class {
       let { head } = scrollTarget.range;
       if (head < viewport.from || head > viewport.to) {
         let viewHeight = Math.min(this.editorHeight, this.pixelViewport.bottom - this.pixelViewport.top);
-        let block = map.lineAt(head, QueryType.ByPos, oracle, 0, 0), topPos;
+        let block2 = map.lineAt(head, QueryType.ByPos, oracle, 0, 0), topPos;
         if (scrollTarget.y == "center")
-          topPos = (block.top + block.bottom) / 2 - viewHeight / 2;
+          topPos = (block2.top + block2.bottom) / 2 - viewHeight / 2;
         else if (scrollTarget.y == "start" || scrollTarget.y == "nearest" && head < viewport.from)
-          topPos = block.top;
+          topPos = block2.top;
         else
-          topPos = block.bottom - viewHeight;
+          topPos = block2.bottom - viewHeight;
         viewport = new Viewport(map.lineAt(topPos - 1e3 / 2, QueryType.ByHeight, oracle, 0, 0).from, map.lineAt(topPos + viewHeight + 1e3 / 2, QueryType.ByHeight, oracle, 0, 0).to);
       }
     }
@@ -8909,7 +9027,7 @@ var ViewState = class {
       point() {
       }
     }, 20);
-    let changed = ranges.length != this.visibleRanges.length || this.visibleRanges.some((r, i) => r.from != ranges[i].from || r.to != ranges[i].to);
+    let changed = ranges.length != this.visibleRanges.length || this.visibleRanges.some((r, i3) => r.from != ranges[i3].from || r.to != ranges[i3].to);
     this.visibleRanges = ranges;
     return changed ? 4 : 0;
   }
@@ -8920,8 +9038,8 @@ var ViewState = class {
     return scaleBlock(this.heightMap.lineAt(this.scaler.fromDOM(height), QueryType.ByHeight, this.heightOracle, 0, 0), this.scaler);
   }
   scrollAnchorAt(scrollTop) {
-    let block = this.lineBlockAtHeight(scrollTop + 8);
-    return block.from >= this.viewport.from || this.viewportLines[0].top - scrollTop > 200 ? block : this.viewportLines[0];
+    let block2 = this.lineBlockAtHeight(scrollTop + 8);
+    return block2.from >= this.viewport.from || this.viewportLines[0].top - scrollTop > 200 ? block2 : this.viewportLines[0];
   }
   elementAtHeight(height) {
     return scaleBlock(this.heightMap.blockAt(this.scaler.fromDOM(height), this.heightOracle, 0, 0), this.scaler);
@@ -8964,8 +9082,8 @@ function findPosition({ total, ranges }, ratio) {
   if (ratio >= 1)
     return ranges[ranges.length - 1].to;
   let dist2 = Math.floor(total * ratio);
-  for (let i = 0; ; i++) {
-    let { from, to } = ranges[i], size = to - from;
+  for (let i3 = 0; ; i3++) {
+    let { from, to } = ranges[i3], size = to - from;
     if (dist2 <= size)
       return from + dist2;
     dist2 -= size;
@@ -9014,8 +9132,8 @@ var BigScaler = class {
     }
   }
   toDOM(n) {
-    for (let i = 0, base2 = 0, domBase = 0; ; i++) {
-      let vp = i < this.viewports.length ? this.viewports[i] : null;
+    for (let i3 = 0, base2 = 0, domBase = 0; ; i3++) {
+      let vp = i3 < this.viewports.length ? this.viewports[i3] : null;
       if (!vp || n < vp.top)
         return domBase + (n - base2) * this.scale;
       if (n <= vp.bottom)
@@ -9025,8 +9143,8 @@ var BigScaler = class {
     }
   }
   fromDOM(n) {
-    for (let i = 0, base2 = 0, domBase = 0; ; i++) {
-      let vp = i < this.viewports.length ? this.viewports[i] : null;
+    for (let i3 = 0, base2 = 0, domBase = 0; ; i3++) {
+      let vp = i3 < this.viewports.length ? this.viewports[i3] : null;
       if (!vp || n < vp.domTop)
         return base2 + (n - domBase) / this.scale;
       if (n <= vp.domBottom)
@@ -9036,11 +9154,11 @@ var BigScaler = class {
     }
   }
 };
-function scaleBlock(block, scaler) {
+function scaleBlock(block2, scaler) {
   if (scaler.scale == 1)
-    return block;
-  let bTop = scaler.toDOM(block.top), bBottom = scaler.toDOM(block.bottom);
-  return new BlockInfo(block.from, block.length, bTop, bBottom - bTop, Array.isArray(block._content) ? block._content.map((b) => scaleBlock(b, scaler)) : block._content);
+    return block2;
+  let bTop = scaler.toDOM(block2.top), bBottom = scaler.toDOM(block2.bottom);
+  return new BlockInfo(block2.from, block2.length, bTop, bBottom - bTop, Array.isArray(block2._content) ? block2._content.map((b) => scaleBlock(b, scaler)) : block2._content);
 }
 var theme = /* @__PURE__ */ Facet.define({ combine: (strs) => strs.join(" ") });
 var darkTheme = /* @__PURE__ */ Facet.define({ combine: (values) => values.indexOf(true) > -1 });
@@ -9048,16 +9166,16 @@ var baseThemeID = /* @__PURE__ */ StyleModule.newName();
 var baseLightID = /* @__PURE__ */ StyleModule.newName();
 var baseDarkID = /* @__PURE__ */ StyleModule.newName();
 var lightDarkIDs = { "&light": "." + baseLightID, "&dark": "." + baseDarkID };
-function buildTheme(main, spec, scopes) {
+function buildTheme(main2, spec, scopes) {
   return new StyleModule(spec, {
     finish(sel) {
       return /&/.test(sel) ? sel.replace(/&\w*/, (m) => {
         if (m == "&")
-          return main;
+          return main2;
         if (!scopes || !scopes[m])
           throw new RangeError(`Unsupported selector: ${m}`);
         return scopes[m];
-      }) : main + " " + sel;
+      }) : main2 + " " + sel;
     }
   });
 }
@@ -9345,9 +9463,9 @@ var DOMReader = class {
   }
   readTextNode(node) {
     let text = node.nodeValue;
-    for (let point of this.points)
-      if (point.node == node)
-        point.pos = this.text.length + Math.min(point.offset, text.length);
+    for (let point2 of this.points)
+      if (point2.node == node)
+        point2.pos = this.text.length + Math.min(point2.offset, text.length);
     for (let off = 0, re = this.lineSeparator ? null : /\r\n?|\n/g; ; ) {
       let nextBreak = -1, breakSize = 1, m;
       if (this.lineSeparator) {
@@ -9362,9 +9480,9 @@ var DOMReader = class {
         break;
       this.lineBreak();
       if (breakSize > 1) {
-        for (let point of this.points)
-          if (point.node == node && point.pos > this.text.length)
-            point.pos -= breakSize - 1;
+        for (let point2 of this.points)
+          if (point2.node == node && point2.pos > this.text.length)
+            point2.pos -= breakSize - 1;
       }
       off = nextBreak + breakSize;
     }
@@ -9376,11 +9494,11 @@ var DOMReader = class {
     let fromView = view && view.overrideDOMText;
     if (fromView != null) {
       this.findPointInside(node, fromView.length);
-      for (let i = fromView.iter(); !i.next().done; ) {
-        if (i.lineBreak)
+      for (let i3 = fromView.iter(); !i3.next().done; ) {
+        if (i3.lineBreak)
           this.lineBreak();
         else
-          this.append(i.value);
+          this.append(i3.value);
       }
     } else if (node.nodeType == 3) {
       this.readTextNode(node);
@@ -9392,14 +9510,14 @@ var DOMReader = class {
     }
   }
   findPointBefore(node, next) {
-    for (let point of this.points)
-      if (point.node == node && node.childNodes[point.offset] == next)
-        point.pos = this.text.length;
+    for (let point2 of this.points)
+      if (point2.node == node && node.childNodes[point2.offset] == next)
+        point2.pos = this.text.length;
   }
   findPointInside(node, length) {
-    for (let point of this.points)
-      if (node.nodeType == 3 ? point.node == node : node.contains(point.node))
-        point.pos = this.text.length + (isAtEnd(node, point.node, point.offset) ? length : 0);
+    for (let point2 of this.points)
+      if (node.nodeType == 3 ? point2.node == node : node.contains(point2.node))
+        point2.pos = this.text.length + (isAtEnd(node, point2.node, point2.offset) ? length : 0);
   }
 };
 function isAtEnd(parent, node, offset) {
@@ -9429,9 +9547,9 @@ var DOMChange = class {
       this.newSel = null;
     } else if (start > -1 && (this.bounds = view.docView.domBoundsAround(start, end, 0))) {
       let selPoints = iHead || iAnchor ? [] : selectionPoints(view);
-      let reader = new DOMReader(selPoints, view.state);
-      reader.readRange(this.bounds.startDOM, this.bounds.endDOM);
-      this.text = reader.text;
+      let reader2 = new DOMReader(selPoints, view.state);
+      reader2.readRange(this.bounds.startDOM, this.bounds.endDOM);
+      this.text = reader2.text;
       this.newSel = selectionFromPoints(selPoints, this.bounds.from);
     } else {
       let domSel = view.observer.selectionRange;
@@ -9730,7 +9848,7 @@ var DOMObserver = class {
     }, 500);
   }
   updateGaps(gaps) {
-    if (this.gapIntersection && (gaps.length != this.gaps.length || this.gaps.some((g, i) => g != gaps[i]))) {
+    if (this.gapIntersection && (gaps.length != this.gaps.length || this.gaps.some((g, i3) => g != gaps[i3]))) {
       this.gapIntersection.disconnect();
       for (let gap of gaps)
         this.gapIntersection.observe(gap);
@@ -9784,13 +9902,13 @@ var DOMObserver = class {
   }
   listenForScroll() {
     this.parentCheck = -1;
-    let i = 0, changed = null;
+    let i3 = 0, changed = null;
     for (let dom = this.dom; dom; ) {
       if (dom.nodeType == 1) {
-        if (!changed && i < this.scrollTargets.length && this.scrollTargets[i] == dom)
-          i++;
+        if (!changed && i3 < this.scrollTargets.length && this.scrollTargets[i3] == dom)
+          i3++;
         else if (!changed)
-          changed = this.scrollTargets.slice(0, i);
+          changed = this.scrollTargets.slice(0, i3);
         if (changed)
           changed.push(dom);
         dom = dom.assignedSlot || dom.parentNode;
@@ -9800,8 +9918,8 @@ var DOMObserver = class {
         break;
       }
     }
-    if (i < this.scrollTargets.length && !changed)
-      changed = this.scrollTargets.slice(0, i);
+    if (i3 < this.scrollTargets.length && !changed)
+      changed = this.scrollTargets.slice(0, i3);
     if (changed) {
       for (let dom of this.scrollTargets)
         dom.removeEventListener("scroll", this.onScroll);
@@ -10037,14 +10155,14 @@ function safariSelectionRangeHack(view, selection) {
       return buildSelectionRangeFromRange(view, range);
   }
   let found = null;
-  function read(event) {
+  function read2(event) {
     event.preventDefault();
     event.stopImmediatePropagation();
     found = event.getTargetRanges()[0];
   }
-  view.contentDOM.addEventListener("beforeinput", read, true);
+  view.contentDOM.addEventListener("beforeinput", read2, true);
   view.dom.ownerDocument.execCommand("indent");
-  view.contentDOM.removeEventListener("beforeinput", read, true);
+  view.contentDOM.removeEventListener("beforeinput", read2, true);
   return found ? buildSelectionRangeFromRange(view, found) : null;
 }
 var EditorView = class _EditorView {
@@ -10214,8 +10332,8 @@ var EditorView = class _EditorView {
         if (scrollTarget)
           scrollTarget = scrollTarget.map(tr.changes);
         if (tr.scrollIntoView) {
-          let { main } = tr.state.selection;
-          scrollTarget = new ScrollTarget(main.empty ? main : EditorSelection.cursor(main.head, main.head > main.anchor ? -1 : 1));
+          let { main: main2 } = tr.state.selection;
+          scrollTarget = new ScrollTarget(main2.empty ? main2 : EditorSelection.cursor(main2.head, main2.head > main2.anchor ? -1 : 1));
         }
         for (let e of tr.effects)
           if (e.is(scrollIntoView))
@@ -10320,8 +10438,8 @@ var EditorView = class _EditorView {
       for (let p of this.plugins)
         p.mustUpdate = update;
     }
-    for (let i = 0; i < this.plugins.length; i++)
-      this.plugins[i].update(this);
+    for (let i3 = 0; i3 < this.plugins.length; i3++)
+      this.plugins[i3].update(this);
     if (prevSpecs != specs)
       this.inputState.ensureHandlers(this.plugins);
   }
@@ -10360,22 +10478,22 @@ var EditorView = class _EditorView {
       scrollAnchorHeight = -1;
     this.viewState.scrollAnchorHeight = -1;
     try {
-      for (let i = 0; ; i++) {
+      for (let i3 = 0; ; i3++) {
         if (scrollAnchorHeight < 0) {
           if (isScrolledToBottom(sDOM)) {
             scrollAnchorPos = -1;
             scrollAnchorHeight = this.viewState.heightMap.height;
           } else {
-            let block = this.viewState.scrollAnchorAt(scrollTop);
-            scrollAnchorPos = block.from;
-            scrollAnchorHeight = block.top;
+            let block2 = this.viewState.scrollAnchorAt(scrollTop);
+            scrollAnchorPos = block2.from;
+            scrollAnchorHeight = block2.top;
           }
         }
         this.updateState = 1;
         let changed = this.viewState.measure(this);
         if (!changed && !this.measureRequests.length && this.viewState.scrollTarget == null)
           break;
-        if (i > 5) {
+        if (i3 > 5) {
           console.warn(this.measureRequests.length ? "Measure loop restarted more than 5 times" : "Viewport failed to stabilize");
           break;
         }
@@ -10405,12 +10523,12 @@ var EditorView = class _EditorView {
           if (redrawn)
             this.docViewUpdate();
         }
-        for (let i2 = 0; i2 < measuring.length; i2++)
-          if (measured[i2] != BadMeasure) {
+        for (let i4 = 0; i4 < measuring.length; i4++)
+          if (measured[i4] != BadMeasure) {
             try {
-              let m = measuring[i2];
+              let m = measuring[i4];
               if (m.write)
-                m.write(measured[i2], this);
+                m.write(measured[i4], this);
             } catch (e) {
               logException(this.state, e);
             }
@@ -10517,9 +10635,9 @@ var EditorView = class _EditorView {
       if (this.measureRequests.indexOf(request) > -1)
         return;
       if (request.key != null)
-        for (let i = 0; i < this.measureRequests.length; i++) {
-          if (this.measureRequests[i].key === request.key) {
-            this.measureRequests[i] = request;
+        for (let i3 = 0; i3 < this.measureRequests.length; i3++) {
+          if (this.measureRequests[i3].key === request.key) {
+            this.measureRequests[i3] = request;
             return;
           }
         }
@@ -10879,8 +10997,8 @@ var EditorView = class _EditorView {
   editor's [scroll element](https://codemirror.net/6/docs/ref/#view.EditorView.scrollDOM) or one of
   its parent nodes is scrolled.
   */
-  static domEventHandlers(handlers2) {
-    return ViewPlugin.define(() => ({}), { eventHandlers: handlers2 });
+  static domEventHandlers(handlers3) {
+    return ViewPlugin.define(() => ({}), { eventHandlers: handlers3 });
   }
   /**
   Create an extension that registers DOM event observers. Contrary
@@ -10976,8 +11094,8 @@ var CachedOrder = class _CachedOrder {
     if (changes.empty && !cache.some((c) => c.fresh))
       return cache;
     let result = [], lastDir = cache.length ? cache[cache.length - 1].dir : Direction.LTR;
-    for (let i = Math.max(0, cache.length - 10); i < cache.length; i++) {
-      let entry = cache[i];
+    for (let i3 = Math.max(0, cache.length - 10); i3 < cache.length; i3++) {
+      let entry = cache[i3];
       if (entry.dir == lastDir && !changes.touchesRange(entry.from, entry.to))
         result.push(new _CachedOrder(changes.mapPos(entry.from, 1), changes.mapPos(entry.to, -1), entry.dir, entry.isolates, false, entry.order));
     }
@@ -10985,8 +11103,8 @@ var CachedOrder = class _CachedOrder {
   }
 };
 function attrsFromFacet(view, facet, base2) {
-  for (let sources = view.state.facet(facet), i = sources.length - 1; i >= 0; i--) {
-    let source = sources[i], value = typeof source == "function" ? source(view) : source;
+  for (let sources = view.state.facet(facet), i3 = sources.length - 1; i3 >= 0; i3--) {
+    let source = sources[i3], value = typeof source == "function" ? source(view) : source;
     if (value)
       combineAttrs(value, base2);
   }
@@ -10999,8 +11117,8 @@ function normalizeKeyName(name2, platform) {
   if (result == "Space")
     result = " ";
   let alt, ctrl, shift2, meta2;
-  for (let i = 0; i < parts.length - 1; ++i) {
-    const mod = parts[i];
+  for (let i3 = 0; i3 < parts.length - 1; ++i3) {
+    const mod = parts[i3];
     if (/^(cmd|meta|m)$/i.test(mod))
       meta2 = true;
     else if (/^a(lt)?$/i.test(mod))
@@ -11068,8 +11186,8 @@ function buildKeymap(bindings, platform = currentPlatform) {
     var _a2, _b;
     let scopeObj = bound[scope] || (bound[scope] = /* @__PURE__ */ Object.create(null));
     let parts = key.split(/ (?!$)/).map((k) => normalizeKeyName(k, platform));
-    for (let i = 1; i < parts.length; i++) {
-      let prefix = parts.slice(0, i).join(" ");
+    for (let i3 = 1; i3 < parts.length; i3++) {
+      let prefix = parts.slice(0, i3).join(" ");
       checkPrefix(prefix, true);
       if (!scopeObj[prefix])
         scopeObj[prefix] = {
@@ -11431,8 +11549,8 @@ var UpdateContext = class {
     this.i = 0;
     this.cursor = RangeSet.iter(gutter2.markers, viewport.from);
   }
-  addElement(view, block, markers) {
-    let { gutter: gutter2 } = this, above = (block.top - this.height) / view.scaleY, height = block.height / view.scaleY;
+  addElement(view, block2, markers) {
+    let { gutter: gutter2 } = this, above = (block2.top - this.height) / view.scaleY, height = block2.height / view.scaleY;
     if (this.i == gutter2.elements.length) {
       let newElt = new GutterElement(view, height, above, markers);
       gutter2.elements.push(newElt);
@@ -11440,7 +11558,7 @@ var UpdateContext = class {
     } else {
       gutter2.elements[this.i].update(view, height, above, markers);
     }
-    this.height = block.bottom;
+    this.height = block2.bottom;
     this.i++;
   }
   line(view, line, extraMarkers) {
@@ -11456,10 +11574,10 @@ var UpdateContext = class {
       return;
     this.addElement(view, line, localMarkers);
   }
-  widget(view, block) {
-    let marker = this.gutter.config.widgetMarker(view, block.widget, block);
+  widget(view, block2) {
+    let marker = this.gutter.config.widgetMarker(view, block2.widget, block2);
     if (marker)
-      this.addElement(view, block, [marker]);
+      this.addElement(view, block2, [marker]);
   }
   finish() {
     let gutter2 = this.gutter;
@@ -11544,9 +11662,9 @@ var GutterElement = class {
         let c = marker.elementClass;
         if (c)
           cls += " " + c;
-        for (let i = iOld; i < this.markers.length; i++)
-          if (this.markers[i].compare(marker)) {
-            skipTo = i;
+        for (let i3 = iOld; i3 < this.markers.length; i3++)
+          if (this.markers[i3].compare(marker)) {
+            skipTo = i3;
             matched = true;
             break;
           }
@@ -11583,8 +11701,8 @@ var GutterElement = class {
 function sameMarkers(a, b) {
   if (a.length != b.length)
     return false;
-  for (let i = 0; i < a.length; i++)
-    if (!a[i].compare(b[i]))
+  for (let i3 = 0; i3 < a.length; i3++)
+    if (!a[i3].compare(b[i3]))
       return false;
   return true;
 }
@@ -11642,10 +11760,10 @@ NodeProp.contextHash = new NodeProp({ perNode: true });
 NodeProp.lookAhead = new NodeProp({ perNode: true });
 NodeProp.mounted = new NodeProp({ perNode: true });
 var MountedTree = class {
-  constructor(tree, overlay, parser2, bracketed = false) {
+  constructor(tree, overlay, parser4, bracketed = false) {
     this.tree = tree;
     this.overlay = overlay;
-    this.parser = parser2;
+    this.parser = parser4;
     this.bracketed = bracketed;
   }
   /**
@@ -11744,8 +11862,8 @@ var NodeType = class _NodeType {
       for (let name2 of prop.split(" "))
         direct[name2] = map[prop];
     return (node) => {
-      for (let groups = node.prop(NodeProp.group), i = -1; i < (groups ? groups.length : 0); i++) {
-        let found = direct[i < 0 ? node.name : groups[i]];
+      for (let groups = node.prop(NodeProp.group), i3 = -1; i3 < (groups ? groups.length : 0); i3++) {
+        let found = direct[i3 < 0 ? node.name : groups[i3]];
         if (found)
           return found;
       }
@@ -11766,8 +11884,8 @@ var NodeSet = class _NodeSet {
   */
   constructor(types2) {
     this.types = types2;
-    for (let i = 0; i < types2.length; i++)
-      if (types2[i].id != i)
+    for (let i3 = 0; i3 < types2.length; i3++)
+      if (types2[i3].id != i3)
         throw new RangeError("Node type ids should correspond to array positions when creating a node set");
   }
   /**
@@ -11963,8 +12081,8 @@ var Tree = class _Tree {
   Build a tree from a postfix-ordered buffer of node information,
   or a cursor over such a buffer.
   */
-  static build(data) {
-    return buildTree(data);
+  static build(data2) {
+    return buildTree(data2);
   }
 };
 Tree.empty = new Tree(NodeType.none, [], [], 0);
@@ -12044,9 +12162,9 @@ var TreeBuffer = class _TreeBuffer {
   */
   findChild(startIndex, endIndex, dir, pos, side) {
     let { buffer } = this, pick = -1;
-    for (let i = startIndex; i != endIndex; i = buffer[i + 3]) {
-      if (checkSide(side, pos, buffer[i + 1], buffer[i + 2])) {
-        pick = i;
+    for (let i3 = startIndex; i3 != endIndex; i3 = buffer[i3 + 3]) {
+      if (checkSide(side, pos, buffer[i3 + 1], buffer[i3 + 2])) {
+        pick = i3;
         if (dir > 0)
           break;
       }
@@ -12059,11 +12177,11 @@ var TreeBuffer = class _TreeBuffer {
   slice(startI, endI, from) {
     let b = this.buffer;
     let copy = new Uint16Array(endI - startI), len = 0;
-    for (let i = startI, j = 0; i < endI; ) {
-      copy[j++] = b[i++];
-      copy[j++] = b[i++] - from;
-      let to = copy[j++] = b[i++] - from;
-      copy[j++] = b[i++] - startI;
+    for (let i3 = startI, j = 0; i3 < endI; ) {
+      copy[j++] = b[i3++];
+      copy[j++] = b[i3++] - from;
+      let to = copy[j++] = b[i3++] - from;
+      copy[j++] = b[i3++] - startI;
       len = Math.max(len, to);
     }
     return new _TreeBuffer(copy, len, this.set);
@@ -12165,10 +12283,10 @@ var TreeNode = class _TreeNode extends BaseNode {
   get to() {
     return this.from + this._tree.length;
   }
-  nextChild(i, dir, pos, side, mode = 0) {
+  nextChild(i3, dir, pos, side, mode = 0) {
     for (let parent = this; ; ) {
-      for (let { children, positions } = parent._tree, e = dir > 0 ? children.length : -1; i != e; i += dir) {
-        let next = children[i], start = positions[i] + parent.from, mounted;
+      for (let { children, positions } = parent._tree, e = dir > 0 ? children.length : -1; i3 != e; i3 += dir) {
+        let next = children[i3], start = positions[i3] + parent.from, mounted;
         if (!(mode & IterMode.EnterBracketed && next instanceof Tree && (mounted = MountedTree.get(next)) && !mounted.overlay && mounted.bracketed && pos >= start && pos <= start + next.length) && !checkSide(side, pos, start, start + next.length))
           continue;
         if (next instanceof TreeBuffer) {
@@ -12176,21 +12294,21 @@ var TreeNode = class _TreeNode extends BaseNode {
             continue;
           let index = next.findChild(0, next.buffer.length, dir, pos - start, side);
           if (index > -1)
-            return new BufferNode(new BufferContext(parent, next, i, start), null, index);
+            return new BufferNode(new BufferContext(parent, next, i3, start), null, index);
         } else if (mode & IterMode.IncludeAnonymous || (!next.type.isAnonymous || hasChild(next))) {
           let mounted2;
           if (!(mode & IterMode.IgnoreMounts) && (mounted2 = MountedTree.get(next)) && !mounted2.overlay)
-            return new _TreeNode(mounted2.tree, start, i, parent);
-          let inner = new _TreeNode(next, start, i, parent);
+            return new _TreeNode(mounted2.tree, start, i3, parent);
+          let inner = new _TreeNode(next, start, i3, parent);
           return mode & IterMode.IncludeAnonymous || !inner.type.isAnonymous ? inner : inner.nextChild(dir < 0 ? next.children.length - 1 : 0, dir, pos, side, mode);
         }
       }
       if (mode & IterMode.IncludeAnonymous || !parent.type.isAnonymous)
         return null;
       if (parent.index >= 0)
-        i = parent.index + dir;
+        i3 = parent.index + dir;
       else
-        i = dir < 0 ? -1 : parent._parent._tree.children.length;
+        i3 = dir < 0 ? -1 : parent._parent._tree.children.length;
       parent = parent._parent;
       if (!parent)
         return null;
@@ -12305,14 +12423,14 @@ function getChildren(node, type, before, after) {
       return after == null ? result : [];
   }
 }
-function matchNodeContext(node, context, i = context.length - 1) {
-  for (let p = node; i >= 0; p = p.parent) {
+function matchNodeContext(node, context, i3 = context.length - 1) {
+  for (let p = node; i3 >= 0; p = p.parent) {
     if (!p)
       return false;
     if (!p.type.isAnonymous) {
-      if (context[i] && context[i] != p.name)
+      if (context[i3] && context[i3] != p.name)
         return false;
-      i--;
+      i3--;
     }
   }
   return true;
@@ -12447,11 +12565,11 @@ function iterStack(heads) {
   if (!heads.length)
     return null;
   let pick = 0, picked = heads[0];
-  for (let i = 1; i < heads.length; i++) {
-    let node = heads[i];
+  for (let i3 = 1; i3 < heads.length; i3++) {
+    let node = heads[i3];
     if (node.from > picked.from || node.to < picked.to) {
       picked = node;
-      pick = i;
+      pick = i3;
     }
   }
   let next = picked instanceof TreeNode && picked.index < 0 ? null : picked.parent;
@@ -12677,8 +12795,8 @@ var TreeCursor = class {
         if (this.index < buffer.buffer.buffer.length)
           return false;
       } else {
-        for (let i = 0; i < this.index; i++)
-          if (buffer.buffer.buffer[i + 3] < this.index)
+        for (let i3 = 0; i3 < this.index; i3++)
+          if (buffer.buffer.buffer[i3 + 3] < this.index)
             return false;
       }
       ({ index, parent } = buffer);
@@ -12687,8 +12805,8 @@ var TreeCursor = class {
     }
     for (; parent; { index, _parent: parent } = parent) {
       if (index > -1)
-        for (let i = index + dir, e = dir < 0 ? -1 : parent._tree.children.length; i != e; i += dir) {
-          let child = parent._tree.children[i];
+        for (let i3 = index + dir, e = dir < 0 ? -1 : parent._tree.children.length; i3 != e; i3 += dir) {
+          let child = parent._tree.children[i3];
           if (this.mode & IterMode.IncludeAnonymous || child instanceof TreeBuffer || !child.type.isAnonymous || hasChild(child))
             return false;
         }
@@ -12763,8 +12881,8 @@ var TreeCursor = class {
         index = this.stack[--d];
       }
     }
-    for (let i = depth; i < this.stack.length; i++)
-      result = new BufferNode(this.buffer, result, this.stack[i]);
+    for (let i3 = depth; i3 < this.stack.length; i3++)
+      result = new BufferNode(this.buffer, result, this.stack[i3]);
     return this.bufferNode = new BufferNode(this.buffer, result, this.index);
   }
   /**
@@ -12815,14 +12933,14 @@ var TreeCursor = class {
     if (!this.buffer)
       return matchNodeContext(this.node.parent, context);
     let { buffer } = this.buffer, { types: types2 } = buffer.set;
-    for (let i = context.length - 1, d = this.stack.length - 1; i >= 0; d--) {
+    for (let i3 = context.length - 1, d = this.stack.length - 1; i3 >= 0; d--) {
       if (d < 0)
-        return matchNodeContext(this._tree, context, i);
+        return matchNodeContext(this._tree, context, i3);
       let type = types2[buffer.buffer[this.stack[d]]];
       if (!type.isAnonymous) {
-        if (context[i] && context[i] != type.name)
+        if (context[i3] && context[i3] != type.name)
           return false;
-        i--;
+        i3--;
       }
     }
     return true;
@@ -12831,11 +12949,11 @@ var TreeCursor = class {
 function hasChild(tree) {
   return tree.children.some((ch) => ch instanceof TreeBuffer || !ch.type.isAnonymous || hasChild(ch));
 }
-function buildTree(data) {
+function buildTree(data2) {
   var _a2;
-  let { buffer, nodeSet, maxBufferLength = DefaultBufferLength, reused = [], minRepeatType = nodeSet.types.length } = data;
+  let { buffer, nodeSet: nodeSet2, maxBufferLength = DefaultBufferLength, reused = [], minRepeatType = nodeSet2.types.length } = data2;
   let cursor = Array.isArray(buffer) ? new FlatBufferCursor(buffer, buffer.length) : buffer;
-  let types2 = nodeSet.types;
+  let types2 = nodeSet2.types;
   let contextHash = 0, lookAhead = 0;
   function takeNode(parentStart, minPos, children2, positions2, inRepeat, depth) {
     let { id, start, end, size } = cursor;
@@ -12860,11 +12978,11 @@ function buildTree(data) {
     let type = types2[id], node, buffer2;
     let startPos = start - parentStart;
     if (end - start <= maxBufferLength && (buffer2 = findBufferSize(cursor.pos - minPos, inRepeat))) {
-      let data2 = new Uint16Array(buffer2.size - buffer2.skip);
-      let endPos = cursor.pos - buffer2.size, index = data2.length;
+      let data3 = new Uint16Array(buffer2.size - buffer2.skip);
+      let endPos = cursor.pos - buffer2.size, index = data3.length;
       while (cursor.pos > endPos)
-        index = copyToBuffer(buffer2.start, data2, index);
-      node = new TreeBuffer(data2, end - buffer2.start, nodeSet);
+        index = copyToBuffer(buffer2.start, data3, index);
+      node = new TreeBuffer(data3, end - buffer2.start, nodeSet2);
       startPos = buffer2.start - parentStart;
     } else {
       let endPos = cursor.pos - size;
@@ -12901,7 +13019,7 @@ function buildTree(data) {
     positions2.push(startPos);
   }
   function takeFlatNode(parentStart, minPos, children2, positions2) {
-    let nodes = [];
+    let nodes2 = [];
     let nodeCount = 0, stopAt = -1;
     while (cursor.pos > minPos) {
       let { id, start, end, size } = cursor;
@@ -12912,21 +13030,21 @@ function buildTree(data) {
       } else {
         if (stopAt < 0)
           stopAt = end - maxBufferLength;
-        nodes.push(id, start, end);
+        nodes2.push(id, start, end);
         nodeCount++;
         cursor.next();
       }
     }
     if (nodeCount) {
       let buffer2 = new Uint16Array(nodeCount * 4);
-      let start = nodes[nodes.length - 2];
-      for (let i = nodes.length - 3, j = 0; i >= 0; i -= 3) {
-        buffer2[j++] = nodes[i];
-        buffer2[j++] = nodes[i + 1] - start;
-        buffer2[j++] = nodes[i + 2] - start;
+      let start = nodes2[nodes2.length - 2];
+      for (let i3 = nodes2.length - 3, j = 0; i3 >= 0; i3 -= 3) {
+        buffer2[j++] = nodes2[i3];
+        buffer2[j++] = nodes2[i3 + 1] - start;
+        buffer2[j++] = nodes2[i3 + 2] - start;
         buffer2[j++] = j;
       }
-      children2.push(new TreeBuffer(buffer2, nodes[2] - start, nodeSet));
+      children2.push(new TreeBuffer(buffer2, nodes2[2] - start, nodeSet2));
       positions2.push(start - parentStart);
     }
   }
@@ -12942,23 +13060,23 @@ function buildTree(data) {
       return makeTree(type, children2, positions2, length2, lookAhead2, contextHash2);
     };
   }
-  function makeRepeatLeaf(children2, positions2, base2, i, from, to, type, lookAhead2, contextHash2) {
+  function makeRepeatLeaf(children2, positions2, base2, i3, from, to, type, lookAhead2, contextHash2) {
     let localChildren = [], localPositions = [];
-    while (children2.length > i) {
+    while (children2.length > i3) {
       localChildren.push(children2.pop());
       localPositions.push(positions2.pop() + base2 - from);
     }
-    children2.push(makeTree(nodeSet.types[type], localChildren, localPositions, to - from, lookAhead2 - to, contextHash2));
+    children2.push(makeTree(nodeSet2.types[type], localChildren, localPositions, to - from, lookAhead2 - to, contextHash2));
     positions2.push(from - base2);
   }
   function makeTree(type, children2, positions2, length2, lookAhead2, contextHash2, props) {
     if (contextHash2) {
-      let pair2 = [NodeProp.contextHash, contextHash2];
-      props = props ? [pair2].concat(props) : [pair2];
+      let pair = [NodeProp.contextHash, contextHash2];
+      props = props ? [pair].concat(props) : [pair];
     }
     if (lookAhead2 > 25) {
-      let pair2 = [NodeProp.lookAhead, lookAhead2];
-      props = props ? [pair2].concat(props) : [pair2];
+      let pair = [NodeProp.lookAhead, lookAhead2];
+      props = props ? [pair].concat(props) : [pair];
     }
     return new Tree(type, children2, positions2, length2, props);
   }
@@ -13028,9 +13146,9 @@ function buildTree(data) {
   }
   let children = [], positions = [];
   while (cursor.pos > 0)
-    takeNode(data.start || 0, data.bufferStart || 0, children, positions, -1, 0);
-  let length = (_a2 = data.length) !== null && _a2 !== void 0 ? _a2 : children.length ? positions[0] + children[0].length : 0;
-  return new Tree(types2[data.topID], children.reverse(), positions.reverse(), length);
+    takeNode(data2.start || 0, data2.bufferStart || 0, children, positions, -1, 0);
+  let length = (_a2 = data2.length) !== null && _a2 !== void 0 ? _a2 : children.length ? positions[0] + children[0].length : 0;
+  return new Tree(types2[data2.topID], children.reverse(), positions.reverse(), length);
 }
 var nodeSizeCache = /* @__PURE__ */ new WeakMap();
 function nodeSize(balanceType, node) {
@@ -13052,24 +13170,24 @@ function nodeSize(balanceType, node) {
 }
 function balanceRange(balanceType, children, positions, from, to, start, length, mkTop, mkTree) {
   let total = 0;
-  for (let i = from; i < to; i++)
-    total += nodeSize(balanceType, children[i]);
+  for (let i3 = from; i3 < to; i3++)
+    total += nodeSize(balanceType, children[i3]);
   let maxChild = Math.ceil(
     total * 1.5 / 8
     /* Balance.BranchFactor */
   );
   let localChildren = [], localPositions = [];
   function divide(children2, positions2, from2, to2, offset) {
-    for (let i = from2; i < to2; ) {
-      let groupFrom = i, groupStart = positions2[i], groupSize = nodeSize(balanceType, children2[i]);
-      i++;
-      for (; i < to2; i++) {
-        let nextSize = nodeSize(balanceType, children2[i]);
+    for (let i3 = from2; i3 < to2; ) {
+      let groupFrom = i3, groupStart = positions2[i3], groupSize = nodeSize(balanceType, children2[i3]);
+      i3++;
+      for (; i3 < to2; i3++) {
+        let nextSize = nodeSize(balanceType, children2[i3]);
         if (groupSize + nextSize >= maxChild)
           break;
         groupSize += nextSize;
       }
-      if (i == groupFrom + 1) {
+      if (i3 == groupFrom + 1) {
         if (groupSize > maxChild) {
           let only = children2[groupFrom];
           divide(only.children, only.positions, 0, only.children.length, positions2[groupFrom] + offset);
@@ -13077,8 +13195,8 @@ function balanceRange(balanceType, children, positions, from, to, start, length,
         }
         localChildren.push(children2[groupFrom]);
       } else {
-        let length2 = positions2[i - 1] + children2[i - 1].length - groupStart;
-        localChildren.push(balanceRange(balanceType, children2, positions2, groupFrom, i, groupStart, length2, null, mkTree));
+        let length2 = positions2[i3 - 1] + children2[i3 - 1].length - groupStart;
+        localChildren.push(balanceRange(balanceType, children2, positions2, groupFrom, i3, groupStart, length2, null, mkTree));
       }
       localPositions.push(groupStart + offset - start);
     }
@@ -13186,9 +13304,9 @@ var Parser = class {
   Run a full parse, returning the resulting tree.
   */
   parse(input, fragments, ranges) {
-    let parse = this.startParse(input, fragments, ranges);
+    let parse2 = this.startParse(input, fragments, ranges);
     for (; ; ) {
-      let done = parse.advance();
+      let done = parse2.advance();
       if (done)
         return done;
     }
@@ -13292,13 +13410,13 @@ var Modifier = class _Modifier {
   }
 };
 function sameArray2(a, b) {
-  return a.length == b.length && a.every((x, i) => x == b[i]);
+  return a.length == b.length && a.every((x, i3) => x == b[i3]);
 }
 function powerSet(array) {
   let sets = [[]];
-  for (let i = 0; i < array.length; i++) {
+  for (let i3 = 0; i3 < array.length; i3++) {
     for (let j = 0, e = sets.length; j < e; j++) {
-      sets.push(sets[j].concat(array[i]));
+      sets.push(sets[j].concat(array[i3]));
     }
   }
   return sets.sort((a, b) => b.length - a.length);
@@ -13306,9 +13424,9 @@ function powerSet(array) {
 function styleTags(spec) {
   let byName = /* @__PURE__ */ Object.create(null);
   for (let prop in spec) {
-    let tags2 = spec[prop];
-    if (!Array.isArray(tags2))
-      tags2 = [tags2];
+    let tags3 = spec[prop];
+    if (!Array.isArray(tags3))
+      tags3 = [tags3];
     for (let part of prop.split(" "))
       if (part) {
         let pieces = [], mode = 2, rest = part;
@@ -13336,7 +13454,7 @@ function styleTags(spec) {
         let last = pieces.length - 1, inner = pieces[last];
         if (!inner)
           throw new RangeError("Invalid path: " + part);
-        let rule = new Rule(tags2, mode, last > 0 ? pieces.slice(0, last) : null);
+        let rule = new Rule(tags3, mode, last > 0 ? pieces.slice(0, last) : null);
         byName[inner] = rule.sort(byName[inner]);
       }
   }
@@ -13366,8 +13484,8 @@ var ruleNodeProp = new NodeProp({
   }
 });
 var Rule = class {
-  constructor(tags2, mode, context, next) {
-    this.tags = tags2;
+  constructor(tags3, mode, context, next) {
+    this.tags = tags3;
     this.mode = mode;
     this.context = context;
     this.next = next;
@@ -13391,20 +13509,20 @@ var Rule = class {
   }
 };
 Rule.empty = new Rule([], 2, null);
-function tagHighlighter(tags2, options) {
+function tagHighlighter(tags3, options) {
   let map = /* @__PURE__ */ Object.create(null);
-  for (let style of tags2) {
+  for (let style of tags3) {
     if (!Array.isArray(style.tag))
       map[style.tag.id] = style.class;
     else
       for (let tag of style.tag)
         map[tag.id] = style.class;
   }
-  let { scope, all = null } = options || {};
+  let { scope, all: all2 = null } = options || {};
   return {
-    style: (tags3) => {
-      let cls = all;
-      for (let tag of tags3) {
+    style: (tags4) => {
+      let cls = all2;
+      for (let tag of tags4) {
         for (let sub of tag.set) {
           let tagClass = map[sub.id];
           if (tagClass) {
@@ -13418,10 +13536,10 @@ function tagHighlighter(tags2, options) {
     scope
   };
 }
-function highlightTags(highlighters, tags2) {
+function highlightTags(highlighters, tags3) {
   let result = null;
   for (let highlighter of highlighters) {
-    let value = highlighter.style(tags2);
+    let value = highlighter.style(tags3);
     if (value)
       result = result ? result + " " + value : value;
   }
@@ -13475,8 +13593,8 @@ var HighlightBuilder = class {
       let inner = cursor.node.enter(mounted.overlay[0].from + start, 1);
       let innerHighlighters = this.highlighters.filter((h) => !h.scope || h.scope(mounted.tree.type));
       let hasChild2 = cursor.firstChild();
-      for (let i = 0, pos = start; ; i++) {
-        let next = i < mounted.overlay.length ? mounted.overlay[i] : null;
+      for (let i3 = 0, pos = start; ; i3++) {
+        let next = i3 < mounted.overlay.length ? mounted.overlay[i3] : null;
         let nextPos = next ? next.from + start : end;
         let rangeFrom2 = Math.max(from, pos), rangeTo2 = Math.min(to, nextPos);
         if (rangeFrom2 < rangeTo2 && hasChild2) {
@@ -13954,27 +14072,27 @@ var Language = class {
   configure your parser to [attach](https://codemirror.net/6/docs/ref/#language.languageDataProp) it
   to the language's outer syntax node.
   */
-  constructor(data, parser2, extraExtensions = [], name2 = "") {
-    this.data = data;
+  constructor(data2, parser4, extraExtensions = [], name2 = "") {
+    this.data = data2;
     this.name = name2;
     if (!EditorState.prototype.hasOwnProperty("tree"))
       Object.defineProperty(EditorState.prototype, "tree", { get() {
         return syntaxTree(this);
       } });
-    this.parser = parser2;
+    this.parser = parser4;
     this.extension = [
       language.of(this),
       EditorState.languageData.of((state, pos, side) => {
-        let top2 = topNodeAt(state, pos, side), data2 = top2.type.prop(languageDataProp);
-        if (!data2)
+        let top2 = topNodeAt(state, pos, side), data3 = top2.type.prop(languageDataProp);
+        if (!data3)
           return [];
-        let base2 = state.facet(data2), sub = top2.type.prop(sublanguageProp);
+        let base2 = state.facet(data3), sub = top2.type.prop(sublanguageProp);
         if (sub) {
           let innerNode = top2.resolve(pos - top2.from, side);
           for (let sublang of sub)
             if (sublang.test(innerNode, state)) {
-              let data3 = state.facet(sublang.facet);
-              return sublang.type == "replace" ? data3 : data3.concat(base2);
+              let data4 = state.facet(sublang.facet);
+              return sublang.type == "replace" ? data4 : data4.concat(base2);
             }
         }
         return base2;
@@ -14020,10 +14138,10 @@ var Language = class {
             return;
         }
       }
-      for (let i = 0; i < tree.children.length; i++) {
-        let ch = tree.children[i];
+      for (let i3 = 0; i3 < tree.children.length; i3++) {
+        let ch = tree.children[i3];
         if (ch instanceof Tree)
-          explore(ch, tree.positions[i] + from);
+          explore(ch, tree.positions[i3] + from);
       }
     };
     explore(syntaxTree(state), 0);
@@ -14041,37 +14159,12 @@ Language.setState = /* @__PURE__ */ StateEffect.define();
 function topNodeAt(state, pos, side) {
   let topLang = state.facet(language), tree = syntaxTree(state).topNode;
   if (!topLang || topLang.allowsNesting) {
-    for (let node = tree; node; node = node.enter(pos, side, IterMode.ExcludeBuffers))
+    for (let node = tree; node; node = node.enter(pos, side, IterMode.ExcludeBuffers | IterMode.EnterBracketed))
       if (node.type.isTop)
         tree = node;
   }
   return tree;
 }
-var LRLanguage = class _LRLanguage extends Language {
-  constructor(data, parser2, name2) {
-    super(data, parser2, [], name2);
-    this.parser = parser2;
-  }
-  /**
-  Define a language from a parser.
-  */
-  static define(spec) {
-    let data = defineLanguageFacet(spec.languageData);
-    return new _LRLanguage(data, spec.parser.configure({
-      props: [languageDataProp.add((type) => type.isTop ? data : void 0)]
-    }), spec.name);
-  }
-  /**
-  Create a new instance of this language with a reconfigured
-  version of its parser and optionally a new name.
-  */
-  configure(options, name2) {
-    return new _LRLanguage(this.data, this.parser.configure(options), name2 || this.name);
-  }
-  get allowsNesting() {
-    return this.parser.hasWrappers();
-  }
-};
 function syntaxTree(state) {
   let field = state.field(Language.state, false);
   return field ? field.tree : Tree.empty;
@@ -14111,8 +14204,8 @@ var DocInput = class {
 };
 var currentContext = null;
 var ParseContext = class _ParseContext {
-  constructor(parser2, state, fragments = [], tree, treeLen, viewport, skipped, scheduleOn) {
-    this.parser = parser2;
+  constructor(parser4, state, fragments = [], tree, treeLen, viewport, skipped, scheduleOn) {
+    this.parser = parser4;
     this.state = state;
     this.fragments = fragments;
     this.tree = tree;
@@ -14126,8 +14219,8 @@ var ParseContext = class _ParseContext {
   /**
   @internal
   */
-  static create(parser2, state, viewport) {
-    return new _ParseContext(parser2, state, [], Tree.empty, 0, viewport, [], null);
+  static create(parser4, state, viewport) {
+    return new _ParseContext(parser4, state, [], Tree.empty, 0, viewport, [], null);
   }
   startParse() {
     return this.parser.startParse(new DocInput(this.state.doc), this.fragments);
@@ -14233,11 +14326,11 @@ var ParseContext = class _ParseContext {
       return false;
     this.viewport = viewport;
     let startLen = this.skipped.length;
-    for (let i = 0; i < this.skipped.length; i++) {
-      let { from, to } = this.skipped[i];
+    for (let i3 = 0; i3 < this.skipped.length; i3++) {
+      let { from, to } = this.skipped[i3];
       if (from < viewport.to && to > viewport.from) {
         this.fragments = cutFragments(this.fragments, from, to);
-        this.skipped.splice(i--, 1);
+        this.skipped.splice(i3--, 1);
       }
     }
     if (this.skipped.length >= startLen)
@@ -14275,7 +14368,7 @@ var ParseContext = class _ParseContext {
     return new class extends Parser {
       createParse(input, fragments, ranges) {
         let from = ranges[0].from, to = ranges[ranges.length - 1].to;
-        let parser2 = {
+        let parser4 = {
           parsedPos: from,
           advance() {
             let cx = currentContext;
@@ -14292,7 +14385,7 @@ var ParseContext = class _ParseContext {
           stopAt() {
           }
         };
-        return parser2;
+        return parser4;
       }
     }();
   }
@@ -14451,11 +14544,11 @@ var language = /* @__PURE__ */ Facet.define({
   combine(languages) {
     return languages.length ? languages[0] : null;
   },
-  enables: (language2) => [
+  enables: (language3) => [
     Language.state,
     parseWorker,
-    EditorView.contentAttributes.compute([language2], (state) => {
-      let lang = state.facet(language2);
+    EditorView.contentAttributes.compute([language3], (state) => {
+      let lang = state.facet(language3);
       return lang && lang.name ? { "data-language": lang.name } : {};
     })
   ]
@@ -14464,10 +14557,10 @@ var LanguageSupport = class {
   /**
   Create a language support object.
   */
-  constructor(language2, support = []) {
-    this.language = language2;
+  constructor(language3, support = []) {
+    this.language = language3;
     this.support = support;
-    this.extension = [language2, support];
+    this.extension = [language3, support];
   }
 };
 var indentService = /* @__PURE__ */ Facet.define();
@@ -14494,7 +14587,7 @@ function indentString(state, cols) {
     }
     ch = " ";
   }
-  for (let i = 0; i < cols; i++)
+  for (let i3 = 0; i3 < cols; i3++)
     result += ch;
   return result;
 }
@@ -14592,13 +14685,13 @@ var IndentContext = class {
 var indentNodeProp = /* @__PURE__ */ new NodeProp();
 function syntaxIndentation(cx, ast, pos) {
   let stack = ast.resolveStack(pos);
-  let inner = stack.node.enterUnfinishedNodesBefore(pos);
+  let inner = ast.resolveInner(pos, -1).resolve(pos, 0).enterUnfinishedNodesBefore(pos);
   if (inner != stack.node) {
     let add = [];
-    for (let cur = inner; cur != stack.node; cur = cur.parent)
+    for (let cur = inner; cur && !(cur.from < stack.node.from || cur.to > stack.node.to || cur.from == stack.node.from && cur.type == stack.node.type); cur = cur.parent)
       add.push(cur);
-    for (let i = add.length - 1; i >= 0; i--)
-      stack = { node: add[i], next: stack };
+    for (let i3 = add.length - 1; i3 >= 0; i3--)
+      stack = { node: add[i3], next: stack };
   }
   return indentFor(stack, cx, pos);
 }
@@ -14706,8 +14799,12 @@ function bracketedAligned(context) {
     let next = tree.childAfter(pos);
     if (!next || next == last)
       return null;
-    if (!next.type.isSkipped)
-      return next.from < lineEnd ? openToken : null;
+    if (!next.type.isSkipped) {
+      if (next.from >= lineEnd)
+        return null;
+      let space = /^ */.exec(openLine.text.slice(openToken.to - openLine.from))[0].length;
+      return { from: openToken.from, to: openToken.to + space };
+    }
     pos = next.to;
   }
 }
@@ -14805,12 +14902,13 @@ var foldState = /* @__PURE__ */ StateField.define({
     return Decoration.none;
   },
   update(folded, tr) {
+    if (tr.isUserEvent("delete"))
+      tr.changes.iterChangedRanges((fromA, toA) => folded = clearTouchedFolds(folded, fromA, toA));
     folded = folded.map(tr.changes);
+    let rangesToFold = [];
     for (let e of tr.effects) {
       if (e.is(foldEffect) && !foldExists(folded, e.value.from, e.value.to)) {
-        let { preparePlaceholder } = tr.state.facet(foldConfig);
-        let widget = !preparePlaceholder ? foldWidget : Decoration.replace({ widget: new PreparedFoldWidget(preparePlaceholder(tr.state, e.value)) });
-        folded = folded.update({ add: [widget.range(e.value.from, e.value.to)] });
+        rangesToFold.push(e.value);
       } else if (e.is(unfoldEffect)) {
         folded = folded.update({
           filter: (from, to) => e.value.from != from || e.value.to != to,
@@ -14819,19 +14917,16 @@ var foldState = /* @__PURE__ */ StateField.define({
         });
       }
     }
-    if (tr.selection) {
-      let onSelection = false, { head } = tr.selection.main;
-      folded.between(head, head, (a, b) => {
-        if (a < head && b > head)
-          onSelection = true;
+    if (rangesToFold.length) {
+      let { preparePlaceholder } = tr.state.facet(foldConfig);
+      let decorations2 = rangesToFold.map((value) => {
+        let widget = !preparePlaceholder ? foldWidget : Decoration.replace({ widget: new PreparedFoldWidget(preparePlaceholder(tr.state, value)) });
+        return widget.range(value.from, value.to);
       });
-      if (onSelection)
-        folded = folded.update({
-          filterFrom: head,
-          filterTo: head,
-          filter: (a, b) => b <= head || a >= head
-        });
+      folded = folded.update({ add: decorations2 });
     }
+    if (tr.selection)
+      folded = clearTouchedFolds(folded, tr.selection.main.head);
     return folded;
   },
   provide: (f) => EditorView.decorations.from(f),
@@ -14846,8 +14941,8 @@ var foldState = /* @__PURE__ */ StateField.define({
     if (!Array.isArray(value) || value.length % 2)
       throw new RangeError("Invalid JSON for fold state");
     let ranges = [];
-    for (let i = 0; i < value.length; ) {
-      let from = value[i++], to = value[i++];
+    for (let i3 = 0; i3 < value.length; ) {
+      let from = value[i3++], to = value[i3++];
       if (typeof from != "number" || typeof to != "number")
         throw new RangeError("Invalid JSON for fold state");
       ranges.push(foldWidget.range(from, to));
@@ -14855,6 +14950,18 @@ var foldState = /* @__PURE__ */ StateField.define({
     return Decoration.set(ranges, true);
   }
 });
+function clearTouchedFolds(folded, from, to = from) {
+  let touched = false;
+  folded.between(from, to, (a, b) => {
+    if (a < to && b > from)
+      touched = true;
+  });
+  return !touched ? folded : folded.update({
+    filterFrom: from,
+    filterTo: to,
+    filter: (a, b) => a >= to || b <= from
+  });
+}
 function findFold(state, from, to) {
   var _a2;
   let found = null;
@@ -15009,7 +15116,7 @@ var FoldMarker = class extends GutterMarker {
   }
 };
 function foldGutter(config = {}) {
-  let fullConfig = Object.assign(Object.assign({}, foldGutterDefaults), config);
+  let fullConfig = { ...foldGutterDefaults, ...config };
   let canFold = new FoldMarker(fullConfig, true), canUnfold = new FoldMarker(fullConfig, false);
   let markers = ViewPlugin.fromClass(class {
     constructor(view) {
@@ -15042,21 +15149,24 @@ function foldGutter(config = {}) {
       initialSpacer() {
         return new FoldMarker(fullConfig, false);
       },
-      domEventHandlers: Object.assign(Object.assign({}, domEventHandlers), { click: (view, line, event) => {
-        if (domEventHandlers.click && domEventHandlers.click(view, line, event))
-          return true;
-        let folded = findFold(view.state, line.from, line.to);
-        if (folded) {
-          view.dispatch({ effects: unfoldEffect.of(folded) });
-          return true;
+      domEventHandlers: {
+        ...domEventHandlers,
+        click: (view, line, event) => {
+          if (domEventHandlers.click && domEventHandlers.click(view, line, event))
+            return true;
+          let folded = findFold(view.state, line.from, line.to);
+          if (folded) {
+            view.dispatch({ effects: unfoldEffect.of(folded) });
+            return true;
+          }
+          let range = foldable(view.state, line.from, line.to);
+          if (range) {
+            view.dispatch({ effects: foldEffect.of(range) });
+            return true;
+          }
+          return false;
         }
-        let range = foldable(view.state, line.from, line.to);
-        if (range) {
-          view.dispatch({ effects: foldEffect.of(range) });
-          return true;
-        }
-        return false;
-      } })
+      }
     }),
     codeFolding()
   ];
@@ -15085,14 +15195,14 @@ var HighlightStyle = class _HighlightStyle {
       (modSpec || (modSpec = /* @__PURE__ */ Object.create(null)))["." + cls] = spec;
       return cls;
     }
-    const all = typeof options.all == "string" ? options.all : options.all ? def(options.all) : void 0;
+    const all2 = typeof options.all == "string" ? options.all : options.all ? def(options.all) : void 0;
     const scopeOpt = options.scope;
     this.scope = scopeOpt instanceof Language ? (type) => type.prop(languageDataProp) == scopeOpt.data : scopeOpt ? (type) => type == scopeOpt : void 0;
     this.style = tagHighlighter(specs.map((style) => ({
       tag: style.tag,
       class: style.class || def(Object.assign({}, style, { tag: null }))
     })), {
-      all
+      all: all2
     }).style;
     this.module = modSpec ? new StyleModule(modSpec) : null;
     this.themeType = options.themeType;
@@ -15103,7 +15213,7 @@ var HighlightStyle = class _HighlightStyle {
   or array of tags in their `tag` property, and either a single
   `class` property providing a static CSS class (for highlighter
   that rely on external styling), or a
-  [`style-mod`](https://github.com/marijnh/style-mod#documentation)-style
+  [`style-mod`](https://code.haverbeke.berlin/marijn/style-mod#documentation)-style
   set of CSS properties (which define the styling for those tags).
   
   The CSS rules created for a highlighter will be emitted in the
@@ -15123,8 +15233,8 @@ var fallbackHighlighter = /* @__PURE__ */ Facet.define({
   }
 });
 function getHighlighters(state) {
-  let main = state.facet(highlighterFacet);
-  return main.length ? main : state.facet(fallbackHighlighter);
+  let main2 = state.facet(highlighterFacet);
+  return main2.length ? main2 : state.facet(fallbackHighlighter);
 }
 function syntaxHighlighting(highlighter, options) {
   let ext = [treeHighlighter], themeType;
@@ -15148,15 +15258,19 @@ var TreeHighlighter = class {
     this.markCache = /* @__PURE__ */ Object.create(null);
     this.tree = syntaxTree(view.state);
     this.decorations = this.buildDeco(view, getHighlighters(view.state));
+    this.decoratedTo = view.viewport.to;
   }
   update(update) {
     let tree = syntaxTree(update.state), highlighters = getHighlighters(update.state);
     let styleChange = highlighters != getHighlighters(update.startState);
-    if (tree.length < update.view.viewport.to && !styleChange && tree.type == this.tree.type) {
+    let { viewport } = update.view, decoratedToMapped = update.changes.mapPos(this.decoratedTo, 1);
+    if (tree.length < viewport.to && !styleChange && tree.type == this.tree.type && decoratedToMapped >= viewport.to) {
       this.decorations = this.decorations.map(update.changes);
+      this.decoratedTo = decoratedToMapped;
     } else if (tree != this.tree || update.viewportChanged || styleChange) {
       this.tree = tree;
       this.decorations = this.buildDeco(update.view, highlighters);
+      this.decoratedTo = viewport.to;
     }
   }
   buildDeco(view, highlighters) {
@@ -15311,6 +15425,8 @@ function matchMarkedBrackets(_state, _pos, dir, token, handle, matching, bracket
   return { start: firstToken, matched: false };
 }
 function matchPlainBrackets(state, pos, dir, tree, tokenType, maxScanDistance, brackets) {
+  if (dir < 0 ? !pos : pos == state.doc.length)
+    return null;
   let startCh = dir < 0 ? state.sliceDoc(pos - 1, pos) : state.sliceDoc(pos, pos + 1);
   let bracket2 = brackets.indexOf(startCh);
   if (bracket2 < 0 || bracket2 % 2 == 0 != dir > 0)
@@ -15342,6 +15458,7 @@ function matchPlainBrackets(state, pos, dir, tree, tokenType, maxScanDistance, b
 var noTokens = /* @__PURE__ */ Object.create(null);
 var typeArray = [NodeType.none];
 var warned = [];
+var byTag = /* @__PURE__ */ Object.create(null);
 var defaultTable = /* @__PURE__ */ Object.create(null);
 for (let [legacyName, name2] of [
   ["variable", "variableName"],
@@ -15389,7 +15506,11 @@ function createTokenType(extra, tagStr) {
   }
   if (!tags$1.length)
     return 0;
-  let name2 = tagStr.replace(/ /g, "_"), type = NodeType.define({
+  let name2 = tagStr.replace(/ /g, "_"), key = name2 + " " + tags$1.map((t2) => t2.id);
+  let known = byTag[key];
+  if (known)
+    return known.id;
+  let type = byTag[key] = NodeType.define({
     id: typeArray.length,
     name: name2,
     props: [styleTags({ [name2]: tags$1 })]
@@ -15397,6 +15518,11 @@ function createTokenType(extra, tagStr) {
   typeArray.push(type);
   return type.id;
 }
+var marks = {
+  rtl: /* @__PURE__ */ Decoration.mark({ class: "cm-iso", inclusive: true, attributes: { dir: "rtl" }, bidiIsolate: Direction.RTL }),
+  ltr: /* @__PURE__ */ Decoration.mark({ class: "cm-iso", inclusive: true, attributes: { dir: "ltr" }, bidiIsolate: Direction.LTR }),
+  auto: /* @__PURE__ */ Decoration.mark({ class: "cm-iso", inclusive: true, attributes: { dir: "auto" }, bidiIsolate: null })
+};
 
 // node_modules/@codemirror/commands/dist/index.js
 var toggleComment = (target) => {
@@ -15430,8 +15556,8 @@ var toggleBlockCommentByLine = /* @__PURE__ */ command(
   /* CommentOption.Toggle */
 );
 function getConfig(state, pos) {
-  let data = state.languageDataAt("commentTokens", pos);
-  return data.length ? data[0] : {};
+  let data2 = state.languageDataAt("commentTokens", pos);
+  return data2.length ? data2[0] : {};
 }
 var SearchMargin = 50;
 function findBlockComment(state, { open, close }, from, to) {
@@ -15485,18 +15611,18 @@ function changeBlockComment(option, state, ranges = state.selection.ranges) {
   let tokens = ranges.map((r) => getConfig(state, r.from).block);
   if (!tokens.every((c) => c))
     return null;
-  let comments = ranges.map((r, i) => findBlockComment(state, tokens[i], r.from, r.to));
+  let comments = ranges.map((r, i3) => findBlockComment(state, tokens[i3], r.from, r.to));
   if (option != 2 && !comments.every((c) => c)) {
-    return { changes: state.changes(ranges.map((range, i) => {
-      if (comments[i])
+    return { changes: state.changes(ranges.map((range, i3) => {
+      if (comments[i3])
         return [];
-      return [{ from: range.from, insert: tokens[i].open + " " }, { from: range.to, insert: " " + tokens[i].close }];
+      return [{ from: range.from, insert: tokens[i3].open + " " }, { from: range.to, insert: " " + tokens[i3].close }];
     })) };
   } else if (option != 1 && comments.some((c) => c)) {
     let changes = [];
-    for (let i = 0, comment2; i < comments.length; i++)
-      if (comment2 = comments[i]) {
-        let token = tokens[i], { open, close } = comment2;
+    for (let i3 = 0, comment2; i3 < comments.length; i3++)
+      if (comment2 = comments[i3]) {
+        let token = tokens[i3], { open, close } = comment2;
         changes.push({ from: open.pos - token.open.length, to: open.pos + open.margin }, { from: close.pos - close.margin, to: close.pos + token.close.length });
       }
     return { changes };
@@ -15525,9 +15651,9 @@ function changeLineComment(option, state, ranges = state.selection.ranges) {
       pos = line.to + 1;
     }
     if (minIndent < 1e9) {
-      for (let i = startI; i < lines.length; i++)
-        if (lines[i].indent < lines[i].line.text.length)
-          lines[i].indent = minIndent;
+      for (let i3 = startI; i3 < lines.length; i3++)
+        if (lines[i3].indent < lines[i3].line.text.length)
+          lines[i3].indent = minIndent;
     }
     if (lines.length == startI + 1)
       lines[startI].single = true;
@@ -15690,8 +15816,8 @@ function isAdjacent(a, b) {
   let ranges = [], isAdjacent2 = false;
   a.iterChangedRanges((f, t2) => ranges.push(f, t2));
   b.iterChangedRanges((_f, _t, f, t2) => {
-    for (let i = 0; i < ranges.length; ) {
-      let from = ranges[i++], to = ranges[i++];
+    for (let i3 = 0; i3 < ranges.length; ) {
+      let from = ranges[i3++], to = ranges[i3++];
       if (t2 >= from && f <= to)
         isAdjacent2 = true;
     }
@@ -15699,7 +15825,7 @@ function isAdjacent(a, b) {
   return isAdjacent2;
 }
 function eqSelectionShape(a, b) {
-  return a.ranges.length == b.ranges.length && a.ranges.filter((r, i) => r.empty != b.ranges[i].empty).length === 0;
+  return a.ranges.length == b.ranges.length && a.ranges.filter((r, i3) => r.empty != b.ranges[i3].empty).length === 0;
 }
 function conc(a, b) {
   return !a.length ? b : !b.length ? a : a.concat(b);
@@ -16094,7 +16220,7 @@ var deleteByChar = (target, forward) => deleteBy(target, (range) => {
     if (before[before.length - 1] == "	")
       return pos - 1;
     let col = countColumn(before, state.tabSize), drop = col % getIndentUnit(state) || getIndentUnit(state);
-    for (let i = 0; i < drop && before[before.length - 1 - i] == " "; i++)
+    for (let i3 = 0; i3 < drop && before[before.length - 1 - i3] == " "; i3++)
       pos--;
     targetPos = pos;
   } else {
@@ -16194,18 +16320,18 @@ function moveLine(state, dispatch, forward) {
   if (state.readOnly)
     return false;
   let changes = [], ranges = [];
-  for (let block of selectedLineBlocks(state)) {
-    if (forward ? block.to == state.doc.length : block.from == 0)
+  for (let block2 of selectedLineBlocks(state)) {
+    if (forward ? block2.to == state.doc.length : block2.from == 0)
       continue;
-    let nextLine = state.doc.lineAt(forward ? block.to + 1 : block.from - 1);
+    let nextLine = state.doc.lineAt(forward ? block2.to + 1 : block2.from - 1);
     let size = nextLine.length + 1;
     if (forward) {
-      changes.push({ from: block.to, to: nextLine.to }, { from: block.from, insert: nextLine.text + state.lineBreak });
-      for (let r of block.ranges)
+      changes.push({ from: block2.to, to: nextLine.to }, { from: block2.from, insert: nextLine.text + state.lineBreak });
+      for (let r of block2.ranges)
         ranges.push(EditorSelection.range(Math.min(state.doc.length, r.anchor + size), Math.min(state.doc.length, r.head + size)));
     } else {
-      changes.push({ from: nextLine.from, to: block.from }, { from: block.to, insert: state.lineBreak + nextLine.text });
-      for (let r of block.ranges)
+      changes.push({ from: nextLine.from, to: block2.from }, { from: block2.to, insert: state.lineBreak + nextLine.text });
+      for (let r of block2.ranges)
         ranges.push(EditorSelection.range(r.anchor - size, r.head - size));
     }
   }
@@ -16225,11 +16351,11 @@ function copyLine(state, dispatch, forward) {
   if (state.readOnly)
     return false;
   let changes = [];
-  for (let block of selectedLineBlocks(state)) {
+  for (let block2 of selectedLineBlocks(state)) {
     if (forward)
-      changes.push({ from: block.from, insert: state.doc.slice(block.from, block.to) + state.lineBreak });
+      changes.push({ from: block2.from, insert: state.doc.slice(block2.from, block2.to) + state.lineBreak });
     else
-      changes.push({ from: block.to, insert: state.lineBreak + state.doc.slice(block.from, block.to) });
+      changes.push({ from: block2.to, insert: state.lineBreak + state.doc.slice(block2.from, block2.to) });
   }
   dispatch(state.update({ changes, scrollIntoView: true, userEvent: "input.copyline" }));
   return true;
@@ -16422,1833 +16548,3529 @@ var defaultKeymap = /* @__PURE__ */ [
   { key: "Alt-A", run: toggleBlockComment }
 ].concat(standardKeymap);
 
-// node_modules/@lezer/lr/dist/index.js
-var Stack = class _Stack {
-  /**
-  @internal
-  */
-  constructor(p, stack, state, reducePos, pos, score, buffer, bufferBase, curContext, lookAhead = 0, parent) {
-    this.p = p;
-    this.stack = stack;
-    this.state = state;
-    this.reducePos = reducePos;
-    this.pos = pos;
-    this.score = score;
-    this.buffer = buffer;
-    this.bufferBase = bufferBase;
-    this.curContext = curContext;
-    this.lookAhead = lookAhead;
-    this.parent = parent;
-  }
-  /**
-  @internal
-  */
-  toString() {
-    return `[${this.stack.filter((_, i) => i % 3 == 0).concat(this.state)}]@${this.pos}${this.score ? "!" + this.score : ""}`;
-  }
-  // Start an empty stack
-  /**
-  @internal
-  */
-  static start(p, state, pos = 0) {
-    let cx = p.parser.context;
-    return new _Stack(p, [], state, pos, pos, 0, [], 0, cx ? new StackContext(cx, cx.start) : null, 0, null);
-  }
-  /**
-  The stack's current [context](#lr.ContextTracker) value, if
-  any. Its type will depend on the context tracker's type
-  parameter, or it will be `null` if there is no context
-  tracker.
-  */
-  get context() {
-    return this.curContext ? this.curContext.context : null;
-  }
-  // Push a state onto the stack, tracking its start position as well
-  // as the buffer base at that point.
-  /**
-  @internal
-  */
-  pushState(state, start) {
-    this.stack.push(this.state, start, this.bufferBase + this.buffer.length);
-    this.state = state;
-  }
-  // Apply a reduce action
-  /**
-  @internal
-  */
-  reduce(action) {
-    var _a2;
-    let depth = action >> 19, type = action & 65535;
-    let { parser: parser2 } = this.p;
-    let lookaheadRecord = this.reducePos < this.pos - 25 && this.setLookAhead(this.pos);
-    let dPrec = parser2.dynamicPrecedence(type);
-    if (dPrec)
-      this.score += dPrec;
-    if (depth == 0) {
-      this.pushState(parser2.getGoto(this.state, type, true), this.reducePos);
-      if (type < parser2.minRepeatTerm)
-        this.storeNode(type, this.reducePos, this.reducePos, lookaheadRecord ? 8 : 4, true);
-      this.reduceContext(type, this.reducePos);
-      return;
+// node_modules/orga/dist/todo.js
+var defaultTodoManager = todoManager("TODO DONE");
+function parseTodoKeywords(value) {
+  const keywords = value.trim().split(" ").filter(Boolean);
+  let divider = keywords.indexOf("|");
+  if (divider === -1)
+    divider = keywords.length - 1;
+  return {
+    next,
+    actionable,
+    includes: (v) => keywords.includes(v),
+    get keywords() {
+      return keywords.filter((k) => k !== "|");
     }
-    let base2 = this.stack.length - (depth - 1) * 3 - (action & 262144 ? 6 : 0);
-    let start = base2 ? this.stack[base2 - 2] : this.p.ranges[0].from, size = this.reducePos - start;
-    if (size >= 2e3 && !((_a2 = this.p.parser.nodeSet.types[type]) === null || _a2 === void 0 ? void 0 : _a2.isAnonymous)) {
-      if (start == this.p.lastBigReductionStart) {
-        this.p.bigReductionCount++;
-        this.p.lastBigReductionSize = size;
-      } else if (this.p.lastBigReductionSize < size) {
-        this.p.bigReductionCount = 1;
-        this.p.lastBigReductionStart = start;
-        this.p.lastBigReductionSize = size;
-      }
+  };
+  function next(value2, reverse = false) {
+    const index = keywords.indexOf(value2);
+    if (index === -1)
+      return void 0;
+    const nextIndex = _next(index, reverse);
+    return keywords[nextIndex];
+  }
+  function _next(idx, reverse) {
+    const offset = reverse ? -1 : 1;
+    let nextIndex = idx + offset;
+    if (nextIndex < 0)
+      nextIndex = keywords.length - 1;
+    if (nextIndex >= keywords.length)
+      nextIndex = 0;
+    if (keywords[nextIndex] === "|") {
+      return _next(nextIndex, reverse);
     }
-    let bufferBase = base2 ? this.stack[base2 - 1] : 0, count = this.bufferBase + this.buffer.length - bufferBase;
-    if (type < parser2.minRepeatTerm || action & 131072) {
-      let pos = parser2.stateFlag(
-        this.state,
-        1
-        /* StateFlag.Skipped */
-      ) ? this.pos : this.reducePos;
-      this.storeNode(type, start, pos, count + 4, true);
-    }
-    if (action & 262144) {
-      this.state = this.stack[base2];
-    } else {
-      let baseStateID = this.stack[base2 - 3];
-      this.state = parser2.getGoto(baseStateID, type, true);
-    }
-    while (this.stack.length > base2)
-      this.stack.pop();
-    this.reduceContext(type, start);
-  }
-  // Shift a value into the buffer
-  /**
-  @internal
-  */
-  storeNode(term, start, end, size = 4, mustSink = false) {
-    if (term == 0 && (!this.stack.length || this.stack[this.stack.length - 1] < this.buffer.length + this.bufferBase)) {
-      let cur = this, top2 = this.buffer.length;
-      if (top2 == 0 && cur.parent) {
-        top2 = cur.bufferBase - cur.parent.bufferBase;
-        cur = cur.parent;
-      }
-      if (top2 > 0 && cur.buffer[top2 - 4] == 0 && cur.buffer[top2 - 1] > -1) {
-        if (start == end)
-          return;
-        if (cur.buffer[top2 - 2] >= start) {
-          cur.buffer[top2 - 2] = end;
-          return;
-        }
-      }
-    }
-    if (!mustSink || this.pos == end) {
-      this.buffer.push(term, start, end, size);
-    } else {
-      let index = this.buffer.length;
-      if (index > 0 && (this.buffer[index - 4] != 0 || this.buffer[index - 1] < 0)) {
-        let mustMove = false;
-        for (let scan = index; scan > 0 && this.buffer[scan - 2] > end; scan -= 4) {
-          if (this.buffer[scan - 1] >= 0) {
-            mustMove = true;
-            break;
-          }
-        }
-        if (mustMove)
-          while (index > 0 && this.buffer[index - 2] > end) {
-            this.buffer[index] = this.buffer[index - 4];
-            this.buffer[index + 1] = this.buffer[index - 3];
-            this.buffer[index + 2] = this.buffer[index - 2];
-            this.buffer[index + 3] = this.buffer[index - 1];
-            index -= 4;
-            if (size > 4)
-              size -= 4;
-          }
-      }
-      this.buffer[index] = term;
-      this.buffer[index + 1] = start;
-      this.buffer[index + 2] = end;
-      this.buffer[index + 3] = size;
-    }
-  }
-  // Apply a shift action
-  /**
-  @internal
-  */
-  shift(action, type, start, end) {
-    if (action & 131072) {
-      this.pushState(action & 65535, this.pos);
-    } else if ((action & 262144) == 0) {
-      let nextState = action, { parser: parser2 } = this.p;
-      this.pos = end;
-      let skipped = parser2.stateFlag(
-        nextState,
-        1
-        /* StateFlag.Skipped */
-      );
-      if (!skipped && (end > start || type <= parser2.maxNode))
-        this.reducePos = end;
-      this.pushState(nextState, skipped ? start : Math.min(start, this.reducePos));
-      this.shiftContext(type, start);
-      if (type <= parser2.maxNode)
-        this.buffer.push(type, start, end, 4);
-    } else {
-      this.pos = end;
-      this.shiftContext(type, start);
-      if (type <= this.p.parser.maxNode)
-        this.buffer.push(type, start, end, 4);
-    }
-  }
-  // Apply an action
-  /**
-  @internal
-  */
-  apply(action, next, nextStart, nextEnd) {
-    if (action & 65536)
-      this.reduce(action);
-    else
-      this.shift(action, next, nextStart, nextEnd);
-  }
-  // Add a prebuilt (reused) node into the buffer.
-  /**
-  @internal
-  */
-  useNode(value, next) {
-    let index = this.p.reused.length - 1;
-    if (index < 0 || this.p.reused[index] != value) {
-      this.p.reused.push(value);
-      index++;
-    }
-    let start = this.pos;
-    this.reducePos = this.pos = start + value.length;
-    this.pushState(next, start);
-    this.buffer.push(
-      index,
-      start,
-      this.reducePos,
-      -1
-      /* size == -1 means this is a reused value */
-    );
-    if (this.curContext)
-      this.updateContext(this.curContext.tracker.reuse(this.curContext.context, value, this, this.p.stream.reset(this.pos - value.length)));
-  }
-  // Split the stack. Due to the buffer sharing and the fact
-  // that `this.stack` tends to stay quite shallow, this isn't very
-  // expensive.
-  /**
-  @internal
-  */
-  split() {
-    let parent = this;
-    let off = parent.buffer.length;
-    while (off > 0 && parent.buffer[off - 2] > parent.reducePos)
-      off -= 4;
-    let buffer = parent.buffer.slice(off), base2 = parent.bufferBase + off;
-    while (parent && base2 == parent.bufferBase)
-      parent = parent.parent;
-    return new _Stack(this.p, this.stack.slice(), this.state, this.reducePos, this.pos, this.score, buffer, base2, this.curContext, this.lookAhead, parent);
-  }
-  // Try to recover from an error by 'deleting' (ignoring) one token.
-  /**
-  @internal
-  */
-  recoverByDelete(next, nextEnd) {
-    let isNode = next <= this.p.parser.maxNode;
-    if (isNode)
-      this.storeNode(next, this.pos, nextEnd, 4);
-    this.storeNode(0, this.pos, nextEnd, isNode ? 8 : 4);
-    this.pos = this.reducePos = nextEnd;
-    this.score -= 190;
-  }
-  /**
-  Check if the given term would be able to be shifted (optionally
-  after some reductions) on this stack. This can be useful for
-  external tokenizers that want to make sure they only provide a
-  given token when it applies.
-  */
-  canShift(term) {
-    for (let sim = new SimulatedStack(this); ; ) {
-      let action = this.p.parser.stateSlot(
-        sim.state,
-        4
-        /* ParseState.DefaultReduce */
-      ) || this.p.parser.hasAction(sim.state, term);
-      if (action == 0)
-        return false;
-      if ((action & 65536) == 0)
-        return true;
-      sim.reduce(action);
-    }
-  }
-  // Apply up to Recover.MaxNext recovery actions that conceptually
-  // inserts some missing token or rule.
-  /**
-  @internal
-  */
-  recoverByInsert(next) {
-    if (this.stack.length >= 300)
-      return [];
-    let nextStates = this.p.parser.nextStates(this.state);
-    if (nextStates.length > 4 << 1 || this.stack.length >= 120) {
-      let best = [];
-      for (let i = 0, s; i < nextStates.length; i += 2) {
-        if ((s = nextStates[i + 1]) != this.state && this.p.parser.hasAction(s, next))
-          best.push(nextStates[i], s);
-      }
-      if (this.stack.length < 120)
-        for (let i = 0; best.length < 4 << 1 && i < nextStates.length; i += 2) {
-          let s = nextStates[i + 1];
-          if (!best.some((v, i2) => i2 & 1 && v == s))
-            best.push(nextStates[i], s);
-        }
-      nextStates = best;
-    }
-    let result = [];
-    for (let i = 0; i < nextStates.length && result.length < 4; i += 2) {
-      let s = nextStates[i + 1];
-      if (s == this.state)
-        continue;
-      let stack = this.split();
-      stack.pushState(s, this.pos);
-      stack.storeNode(0, stack.pos, stack.pos, 4, true);
-      stack.shiftContext(nextStates[i], this.pos);
-      stack.reducePos = this.pos;
-      stack.score -= 200;
-      result.push(stack);
-    }
-    return result;
-  }
-  // Force a reduce, if possible. Return false if that can't
-  // be done.
-  /**
-  @internal
-  */
-  forceReduce() {
-    let { parser: parser2 } = this.p;
-    let reduce = parser2.stateSlot(
-      this.state,
-      5
-      /* ParseState.ForcedReduce */
-    );
-    if ((reduce & 65536) == 0)
-      return false;
-    if (!parser2.validAction(this.state, reduce)) {
-      let depth = reduce >> 19, term = reduce & 65535;
-      let target = this.stack.length - depth * 3;
-      if (target < 0 || parser2.getGoto(this.stack[target], term, false) < 0) {
-        let backup = this.findForcedReduction();
-        if (backup == null)
-          return false;
-        reduce = backup;
-      }
-      this.storeNode(0, this.pos, this.pos, 4, true);
-      this.score -= 100;
-    }
-    this.reducePos = this.pos;
-    this.reduce(reduce);
-    return true;
-  }
-  /**
-  Try to scan through the automaton to find some kind of reduction
-  that can be applied. Used when the regular ForcedReduce field
-  isn't a valid action. @internal
-  */
-  findForcedReduction() {
-    let { parser: parser2 } = this.p, seen = [];
-    let explore = (state, depth) => {
-      if (seen.includes(state))
-        return;
-      seen.push(state);
-      return parser2.allActions(state, (action) => {
-        if (action & (262144 | 131072)) ;
-        else if (action & 65536) {
-          let rDepth = (action >> 19) - depth;
-          if (rDepth > 1) {
-            let term = action & 65535, target = this.stack.length - rDepth * 3;
-            if (target >= 0 && parser2.getGoto(this.stack[target], term, false) >= 0)
-              return rDepth << 19 | 65536 | term;
-          }
-        } else {
-          let found = explore(action, depth + 1);
-          if (found != null)
-            return found;
-        }
-      });
-    };
-    return explore(this.state, 0);
-  }
-  /**
-  @internal
-  */
-  forceAll() {
-    while (!this.p.parser.stateFlag(
-      this.state,
-      2
-      /* StateFlag.Accepting */
-    )) {
-      if (!this.forceReduce()) {
-        this.storeNode(0, this.pos, this.pos, 4, true);
-        break;
-      }
-    }
-    return this;
-  }
-  /**
-  Check whether this state has no further actions (assumed to be a direct descendant of the
-  top state, since any other states must be able to continue
-  somehow). @internal
-  */
-  get deadEnd() {
-    if (this.stack.length != 3)
-      return false;
-    let { parser: parser2 } = this.p;
-    return parser2.data[parser2.stateSlot(
-      this.state,
-      1
-      /* ParseState.Actions */
-    )] == 65535 && !parser2.stateSlot(
-      this.state,
-      4
-      /* ParseState.DefaultReduce */
-    );
-  }
-  /**
-  Restart the stack (put it back in its start state). Only safe
-  when this.stack.length == 3 (state is directly below the top
-  state). @internal
-  */
-  restart() {
-    this.storeNode(0, this.pos, this.pos, 4, true);
-    this.state = this.stack[0];
-    this.stack.length = 0;
-  }
-  /**
-  @internal
-  */
-  sameState(other) {
-    if (this.state != other.state || this.stack.length != other.stack.length)
-      return false;
-    for (let i = 0; i < this.stack.length; i += 3)
-      if (this.stack[i] != other.stack[i])
-        return false;
-    return true;
-  }
-  /**
-  Get the parser used by this stack.
-  */
-  get parser() {
-    return this.p.parser;
-  }
-  /**
-  Test whether a given dialect (by numeric ID, as exported from
-  the terms file) is enabled.
-  */
-  dialectEnabled(dialectID) {
-    return this.p.parser.dialect.flags[dialectID];
-  }
-  shiftContext(term, start) {
-    if (this.curContext)
-      this.updateContext(this.curContext.tracker.shift(this.curContext.context, term, this, this.p.stream.reset(start)));
-  }
-  reduceContext(term, start) {
-    if (this.curContext)
-      this.updateContext(this.curContext.tracker.reduce(this.curContext.context, term, this, this.p.stream.reset(start)));
-  }
-  /**
-  @internal
-  */
-  emitContext() {
-    let last = this.buffer.length - 1;
-    if (last < 0 || this.buffer[last] != -3)
-      this.buffer.push(this.curContext.hash, this.pos, this.pos, -3);
-  }
-  /**
-  @internal
-  */
-  emitLookAhead() {
-    let last = this.buffer.length - 1;
-    if (last < 0 || this.buffer[last] != -4)
-      this.buffer.push(this.lookAhead, this.pos, this.pos, -4);
-  }
-  updateContext(context) {
-    if (context != this.curContext.context) {
-      let newCx = new StackContext(this.curContext.tracker, context);
-      if (newCx.hash != this.curContext.hash)
-        this.emitContext();
-      this.curContext = newCx;
-    }
-  }
-  /**
-  @internal
-  */
-  setLookAhead(lookAhead) {
-    if (lookAhead <= this.lookAhead)
-      return false;
-    this.emitLookAhead();
-    this.lookAhead = lookAhead;
-    return true;
-  }
-  /**
-  @internal
-  */
-  close() {
-    if (this.curContext && this.curContext.tracker.strict)
-      this.emitContext();
-    if (this.lookAhead > 0)
-      this.emitLookAhead();
-  }
-};
-var StackContext = class {
-  constructor(tracker, context) {
-    this.tracker = tracker;
-    this.context = context;
-    this.hash = tracker.strict ? tracker.hash(context) : 0;
-  }
-};
-var SimulatedStack = class {
-  constructor(start) {
-    this.start = start;
-    this.state = start.state;
-    this.stack = start.stack;
-    this.base = this.stack.length;
-  }
-  reduce(action) {
-    let term = action & 65535, depth = action >> 19;
-    if (depth == 0) {
-      if (this.stack == this.start.stack)
-        this.stack = this.stack.slice();
-      this.stack.push(this.state, 0, 0);
-      this.base += 3;
-    } else {
-      this.base -= (depth - 1) * 3;
-    }
-    let goto = this.start.p.parser.getGoto(this.stack[this.base - 3], term, true);
-    this.state = goto;
-  }
-};
-var StackBufferCursor = class _StackBufferCursor {
-  constructor(stack, pos, index) {
-    this.stack = stack;
-    this.pos = pos;
-    this.index = index;
-    this.buffer = stack.buffer;
-    if (this.index == 0)
-      this.maybeNext();
-  }
-  static create(stack, pos = stack.bufferBase + stack.buffer.length) {
-    return new _StackBufferCursor(stack, pos, pos - stack.bufferBase);
-  }
-  maybeNext() {
-    let next = this.stack.parent;
-    if (next != null) {
-      this.index = this.stack.bufferBase - next.bufferBase;
-      this.stack = next;
-      this.buffer = next.buffer;
-    }
-  }
-  get id() {
-    return this.buffer[this.index - 4];
-  }
-  get start() {
-    return this.buffer[this.index - 3];
-  }
-  get end() {
-    return this.buffer[this.index - 2];
-  }
-  get size() {
-    return this.buffer[this.index - 1];
-  }
-  next() {
-    this.index -= 4;
-    this.pos -= 4;
-    if (this.index == 0)
-      this.maybeNext();
-  }
-  fork() {
-    return new _StackBufferCursor(this.stack, this.pos, this.index);
-  }
-};
-function decodeArray(input, Type = Uint16Array) {
-  if (typeof input != "string")
-    return input;
-  let array = null;
-  for (let pos = 0, out = 0; pos < input.length; ) {
-    let value = 0;
-    for (; ; ) {
-      let next = input.charCodeAt(pos++), stop = false;
-      if (next == 126) {
-        value = 65535;
-        break;
-      }
-      if (next >= 92)
-        next--;
-      if (next >= 34)
-        next--;
-      let digit = next - 32;
-      if (digit >= 46) {
-        digit -= 46;
-        stop = true;
-      }
-      value += digit;
-      if (stop)
-        break;
-      value *= 46;
-    }
-    if (array)
-      array[out++] = value;
-    else
-      array = new Type(value);
-  }
-  return array;
-}
-var CachedToken = class {
-  constructor() {
-    this.start = -1;
-    this.value = -1;
-    this.end = -1;
-    this.extended = -1;
-    this.lookAhead = 0;
-    this.mask = 0;
-    this.context = 0;
-  }
-};
-var nullToken = new CachedToken();
-var InputStream = class {
-  /**
-  @internal
-  */
-  constructor(input, ranges) {
-    this.input = input;
-    this.ranges = ranges;
-    this.chunk = "";
-    this.chunkOff = 0;
-    this.chunk2 = "";
-    this.chunk2Pos = 0;
-    this.next = -1;
-    this.token = nullToken;
-    this.rangeIndex = 0;
-    this.pos = this.chunkPos = ranges[0].from;
-    this.range = ranges[0];
-    this.end = ranges[ranges.length - 1].to;
-    this.readNext();
-  }
-  /**
-  @internal
-  */
-  resolveOffset(offset, assoc) {
-    let range = this.range, index = this.rangeIndex;
-    let pos = this.pos + offset;
-    while (pos < range.from) {
-      if (!index)
-        return null;
-      let next = this.ranges[--index];
-      pos -= range.from - next.to;
-      range = next;
-    }
-    while (assoc < 0 ? pos > range.to : pos >= range.to) {
-      if (index == this.ranges.length - 1)
-        return null;
-      let next = this.ranges[++index];
-      pos += next.from - range.to;
-      range = next;
-    }
-    return pos;
-  }
-  /**
-  @internal
-  */
-  clipPos(pos) {
-    if (pos >= this.range.from && pos < this.range.to)
-      return pos;
-    for (let range of this.ranges)
-      if (range.to > pos)
-        return Math.max(pos, range.from);
-    return this.end;
-  }
-  /**
-  Look at a code unit near the stream position. `.peek(0)` equals
-  `.next`, `.peek(-1)` gives you the previous character, and so
-  on.
-  
-  Note that looking around during tokenizing creates dependencies
-  on potentially far-away content, which may reduce the
-  effectiveness incremental parsing—when looking forward—or even
-  cause invalid reparses when looking backward more than 25 code
-  units, since the library does not track lookbehind.
-  */
-  peek(offset) {
-    let idx = this.chunkOff + offset, pos, result;
-    if (idx >= 0 && idx < this.chunk.length) {
-      pos = this.pos + offset;
-      result = this.chunk.charCodeAt(idx);
-    } else {
-      let resolved = this.resolveOffset(offset, 1);
-      if (resolved == null)
-        return -1;
-      pos = resolved;
-      if (pos >= this.chunk2Pos && pos < this.chunk2Pos + this.chunk2.length) {
-        result = this.chunk2.charCodeAt(pos - this.chunk2Pos);
-      } else {
-        let i = this.rangeIndex, range = this.range;
-        while (range.to <= pos)
-          range = this.ranges[++i];
-        this.chunk2 = this.input.chunk(this.chunk2Pos = pos);
-        if (pos + this.chunk2.length > range.to)
-          this.chunk2 = this.chunk2.slice(0, range.to - pos);
-        result = this.chunk2.charCodeAt(0);
-      }
-    }
-    if (pos >= this.token.lookAhead)
-      this.token.lookAhead = pos + 1;
-    return result;
-  }
-  /**
-  Accept a token. By default, the end of the token is set to the
-  current stream position, but you can pass an offset (relative to
-  the stream position) to change that.
-  */
-  acceptToken(token, endOffset = 0) {
-    let end = endOffset ? this.resolveOffset(endOffset, -1) : this.pos;
-    if (end == null || end < this.token.start)
-      throw new RangeError("Token end out of bounds");
-    this.token.value = token;
-    this.token.end = end;
-  }
-  /**
-  Accept a token ending at a specific given position.
-  */
-  acceptTokenTo(token, endPos) {
-    this.token.value = token;
-    this.token.end = endPos;
-  }
-  getChunk() {
-    if (this.pos >= this.chunk2Pos && this.pos < this.chunk2Pos + this.chunk2.length) {
-      let { chunk, chunkPos } = this;
-      this.chunk = this.chunk2;
-      this.chunkPos = this.chunk2Pos;
-      this.chunk2 = chunk;
-      this.chunk2Pos = chunkPos;
-      this.chunkOff = this.pos - this.chunkPos;
-    } else {
-      this.chunk2 = this.chunk;
-      this.chunk2Pos = this.chunkPos;
-      let nextChunk = this.input.chunk(this.pos);
-      let end = this.pos + nextChunk.length;
-      this.chunk = end > this.range.to ? nextChunk.slice(0, this.range.to - this.pos) : nextChunk;
-      this.chunkPos = this.pos;
-      this.chunkOff = 0;
-    }
-  }
-  readNext() {
-    if (this.chunkOff >= this.chunk.length) {
-      this.getChunk();
-      if (this.chunkOff == this.chunk.length)
-        return this.next = -1;
-    }
-    return this.next = this.chunk.charCodeAt(this.chunkOff);
-  }
-  /**
-  Move the stream forward N (defaults to 1) code units. Returns
-  the new value of [`next`](#lr.InputStream.next).
-  */
-  advance(n = 1) {
-    this.chunkOff += n;
-    while (this.pos + n >= this.range.to) {
-      if (this.rangeIndex == this.ranges.length - 1)
-        return this.setDone();
-      n -= this.range.to - this.pos;
-      this.range = this.ranges[++this.rangeIndex];
-      this.pos = this.range.from;
-    }
-    this.pos += n;
-    if (this.pos >= this.token.lookAhead)
-      this.token.lookAhead = this.pos + 1;
-    return this.readNext();
-  }
-  setDone() {
-    this.pos = this.chunkPos = this.end;
-    this.range = this.ranges[this.rangeIndex = this.ranges.length - 1];
-    this.chunk = "";
-    return this.next = -1;
-  }
-  /**
-  @internal
-  */
-  reset(pos, token) {
-    if (token) {
-      this.token = token;
-      token.start = pos;
-      token.lookAhead = pos + 1;
-      token.value = token.extended = -1;
-    } else {
-      this.token = nullToken;
-    }
-    if (this.pos != pos) {
-      this.pos = pos;
-      if (pos == this.end) {
-        this.setDone();
-        return this;
-      }
-      while (pos < this.range.from)
-        this.range = this.ranges[--this.rangeIndex];
-      while (pos >= this.range.to)
-        this.range = this.ranges[++this.rangeIndex];
-      if (pos >= this.chunkPos && pos < this.chunkPos + this.chunk.length) {
-        this.chunkOff = pos - this.chunkPos;
-      } else {
-        this.chunk = "";
-        this.chunkOff = 0;
-      }
-      this.readNext();
-    }
-    return this;
-  }
-  /**
-  @internal
-  */
-  read(from, to) {
-    if (from >= this.chunkPos && to <= this.chunkPos + this.chunk.length)
-      return this.chunk.slice(from - this.chunkPos, to - this.chunkPos);
-    if (from >= this.chunk2Pos && to <= this.chunk2Pos + this.chunk2.length)
-      return this.chunk2.slice(from - this.chunk2Pos, to - this.chunk2Pos);
-    if (from >= this.range.from && to <= this.range.to)
-      return this.input.read(from, to);
-    let result = "";
-    for (let r of this.ranges) {
-      if (r.from >= to)
-        break;
-      if (r.to > from)
-        result += this.input.read(Math.max(r.from, from), Math.min(r.to, to));
-    }
-    return result;
-  }
-};
-var TokenGroup = class {
-  constructor(data, id) {
-    this.data = data;
-    this.id = id;
-  }
-  token(input, stack) {
-    let { parser: parser2 } = stack.p;
-    readToken(this.data, input, stack, this.id, parser2.data, parser2.tokenPrecTable);
-  }
-};
-TokenGroup.prototype.contextual = TokenGroup.prototype.fallback = TokenGroup.prototype.extend = false;
-var LocalTokenGroup = class {
-  constructor(data, precTable, elseToken) {
-    this.precTable = precTable;
-    this.elseToken = elseToken;
-    this.data = typeof data == "string" ? decodeArray(data) : data;
-  }
-  token(input, stack) {
-    let start = input.pos, skipped = 0;
-    for (; ; ) {
-      let atEof = input.next < 0, nextPos = input.resolveOffset(1, 1);
-      readToken(this.data, input, stack, 0, this.data, this.precTable);
-      if (input.token.value > -1)
-        break;
-      if (this.elseToken == null)
-        return;
-      if (!atEof)
-        skipped++;
-      if (nextPos == null)
-        break;
-      input.reset(nextPos, input.token);
-    }
-    if (skipped) {
-      input.reset(start, input.token);
-      input.acceptToken(this.elseToken, skipped);
-    }
-  }
-};
-LocalTokenGroup.prototype.contextual = TokenGroup.prototype.fallback = TokenGroup.prototype.extend = false;
-function readToken(data, input, stack, group, precTable, precOffset) {
-  let state = 0, groupMask = 1 << group, { dialect } = stack.p.parser;
-  scan: for (; ; ) {
-    if ((groupMask & data[state]) == 0)
-      break;
-    let accEnd = data[state + 1];
-    for (let i = state + 3; i < accEnd; i += 2)
-      if ((data[i + 1] & groupMask) > 0) {
-        let term = data[i];
-        if (dialect.allows(term) && (input.token.value == -1 || input.token.value == term || overrides(term, input.token.value, precTable, precOffset))) {
-          input.acceptToken(term);
-          break;
-        }
-      }
-    let next = input.next, low = 0, high = data[state + 2];
-    if (input.next < 0 && high > low && data[accEnd + high * 3 - 3] == 65535) {
-      state = data[accEnd + high * 3 - 1];
-      continue scan;
-    }
-    for (; low < high; ) {
-      let mid = low + high >> 1;
-      let index = accEnd + mid + (mid << 1);
-      let from = data[index], to = data[index + 1] || 65536;
-      if (next < from)
-        high = mid;
-      else if (next >= to)
-        low = mid + 1;
-      else {
-        state = data[index + 2];
-        input.advance();
-        continue scan;
-      }
-    }
-    break;
-  }
-}
-function findOffset(data, start, term) {
-  for (let i = start, next; (next = data[i]) != 65535; i++)
-    if (next == term)
-      return i - start;
-  return -1;
-}
-function overrides(token, prev, tableData, tableOffset) {
-  let iPrev = findOffset(tableData, tableOffset, prev);
-  return iPrev < 0 || findOffset(tableData, tableOffset, token) < iPrev;
-}
-var verbose = typeof process != "undefined" && process.env && /\bparse\b/.test(process.env.LOG);
-var stackIDs = null;
-function cutAt(tree, pos, side) {
-  let cursor = tree.cursor(IterMode.IncludeAnonymous);
-  cursor.moveTo(pos);
-  for (; ; ) {
-    if (!(side < 0 ? cursor.childBefore(pos) : cursor.childAfter(pos)))
-      for (; ; ) {
-        if ((side < 0 ? cursor.to < pos : cursor.from > pos) && !cursor.type.isError)
-          return side < 0 ? Math.max(0, Math.min(
-            cursor.to - 1,
-            pos - 25
-            /* Lookahead.Margin */
-          )) : Math.min(tree.length, Math.max(
-            cursor.from + 1,
-            pos + 25
-            /* Lookahead.Margin */
-          ));
-        if (side < 0 ? cursor.prevSibling() : cursor.nextSibling())
-          break;
-        if (!cursor.parent())
-          return side < 0 ? 0 : tree.length;
-      }
-  }
-}
-var FragmentCursor = class {
-  constructor(fragments, nodeSet) {
-    this.fragments = fragments;
-    this.nodeSet = nodeSet;
-    this.i = 0;
-    this.fragment = null;
-    this.safeFrom = -1;
-    this.safeTo = -1;
-    this.trees = [];
-    this.start = [];
-    this.index = [];
-    this.nextFragment();
-  }
-  nextFragment() {
-    let fr = this.fragment = this.i == this.fragments.length ? null : this.fragments[this.i++];
-    if (fr) {
-      this.safeFrom = fr.openStart ? cutAt(fr.tree, fr.from + fr.offset, 1) - fr.offset : fr.from;
-      this.safeTo = fr.openEnd ? cutAt(fr.tree, fr.to + fr.offset, -1) - fr.offset : fr.to;
-      while (this.trees.length) {
-        this.trees.pop();
-        this.start.pop();
-        this.index.pop();
-      }
-      this.trees.push(fr.tree);
-      this.start.push(-fr.offset);
-      this.index.push(0);
-      this.nextStart = this.safeFrom;
-    } else {
-      this.nextStart = 1e9;
-    }
-  }
-  // `pos` must be >= any previously given `pos` for this cursor
-  nodeAt(pos) {
-    if (pos < this.nextStart)
-      return null;
-    while (this.fragment && this.safeTo <= pos)
-      this.nextFragment();
-    if (!this.fragment)
-      return null;
-    for (; ; ) {
-      let last = this.trees.length - 1;
-      if (last < 0) {
-        this.nextFragment();
-        return null;
-      }
-      let top2 = this.trees[last], index = this.index[last];
-      if (index == top2.children.length) {
-        this.trees.pop();
-        this.start.pop();
-        this.index.pop();
-        continue;
-      }
-      let next = top2.children[index];
-      let start = this.start[last] + top2.positions[index];
-      if (start > pos) {
-        this.nextStart = start;
-        return null;
-      }
-      if (next instanceof Tree) {
-        if (start == pos) {
-          if (start < this.safeFrom)
-            return null;
-          let end = start + next.length;
-          if (end <= this.safeTo) {
-            let lookAhead = next.prop(NodeProp.lookAhead);
-            if (!lookAhead || end + lookAhead < this.fragment.to)
-              return next;
-          }
-        }
-        this.index[last]++;
-        if (start + next.length >= Math.max(this.safeFrom, pos)) {
-          this.trees.push(next);
-          this.start.push(start);
-          this.index.push(0);
-        }
-      } else {
-        this.index[last]++;
-        this.nextStart = start + next.length;
-      }
-    }
-  }
-};
-var TokenCache = class {
-  constructor(parser2, stream) {
-    this.stream = stream;
-    this.tokens = [];
-    this.mainToken = null;
-    this.actions = [];
-    this.tokens = parser2.tokenizers.map((_) => new CachedToken());
-  }
-  getActions(stack) {
-    let actionIndex = 0;
-    let main = null;
-    let { parser: parser2 } = stack.p, { tokenizers } = parser2;
-    let mask = parser2.stateSlot(
-      stack.state,
-      3
-      /* ParseState.TokenizerMask */
-    );
-    let context = stack.curContext ? stack.curContext.hash : 0;
-    let lookAhead = 0;
-    for (let i = 0; i < tokenizers.length; i++) {
-      if ((1 << i & mask) == 0)
-        continue;
-      let tokenizer = tokenizers[i], token = this.tokens[i];
-      if (main && !tokenizer.fallback)
-        continue;
-      if (tokenizer.contextual || token.start != stack.pos || token.mask != mask || token.context != context) {
-        this.updateCachedToken(token, tokenizer, stack);
-        token.mask = mask;
-        token.context = context;
-      }
-      if (token.lookAhead > token.end + 25)
-        lookAhead = Math.max(token.lookAhead, lookAhead);
-      if (token.value != 0) {
-        let startIndex = actionIndex;
-        if (token.extended > -1)
-          actionIndex = this.addActions(stack, token.extended, token.end, actionIndex);
-        actionIndex = this.addActions(stack, token.value, token.end, actionIndex);
-        if (!tokenizer.extend) {
-          main = token;
-          if (actionIndex > startIndex)
-            break;
-        }
-      }
-    }
-    while (this.actions.length > actionIndex)
-      this.actions.pop();
-    if (lookAhead)
-      stack.setLookAhead(lookAhead);
-    if (!main && stack.pos == this.stream.end) {
-      main = new CachedToken();
-      main.value = stack.p.parser.eofTerm;
-      main.start = main.end = stack.pos;
-      actionIndex = this.addActions(stack, main.value, main.end, actionIndex);
-    }
-    this.mainToken = main;
-    return this.actions;
-  }
-  getMainToken(stack) {
-    if (this.mainToken)
-      return this.mainToken;
-    let main = new CachedToken(), { pos, p } = stack;
-    main.start = pos;
-    main.end = Math.min(pos + 1, p.stream.end);
-    main.value = pos == p.stream.end ? p.parser.eofTerm : 0;
-    return main;
-  }
-  updateCachedToken(token, tokenizer, stack) {
-    let start = this.stream.clipPos(stack.pos);
-    tokenizer.token(this.stream.reset(start, token), stack);
-    if (token.value > -1) {
-      let { parser: parser2 } = stack.p;
-      for (let i = 0; i < parser2.specialized.length; i++)
-        if (parser2.specialized[i] == token.value) {
-          let result = parser2.specializers[i](this.stream.read(token.start, token.end), stack);
-          if (result >= 0 && stack.p.parser.dialect.allows(result >> 1)) {
-            if ((result & 1) == 0)
-              token.value = result >> 1;
-            else
-              token.extended = result >> 1;
-            break;
-          }
-        }
-    } else {
-      token.value = 0;
-      token.end = this.stream.clipPos(start + 1);
-    }
-  }
-  putAction(action, token, end, index) {
-    for (let i = 0; i < index; i += 3)
-      if (this.actions[i] == action)
-        return index;
-    this.actions[index++] = action;
-    this.actions[index++] = token;
-    this.actions[index++] = end;
-    return index;
-  }
-  addActions(stack, token, end, index) {
-    let { state } = stack, { parser: parser2 } = stack.p, { data } = parser2;
-    for (let set = 0; set < 2; set++) {
-      for (let i = parser2.stateSlot(
-        state,
-        set ? 2 : 1
-        /* ParseState.Actions */
-      ); ; i += 3) {
-        if (data[i] == 65535) {
-          if (data[i + 1] == 1) {
-            i = pair(data, i + 2);
-          } else {
-            if (index == 0 && data[i + 1] == 2)
-              index = this.putAction(pair(data, i + 2), token, end, index);
-            break;
-          }
-        }
-        if (data[i] == token)
-          index = this.putAction(pair(data, i + 1), token, end, index);
-      }
-    }
-    return index;
-  }
-};
-var Parse = class {
-  constructor(parser2, input, fragments, ranges) {
-    this.parser = parser2;
-    this.input = input;
-    this.ranges = ranges;
-    this.recovering = 0;
-    this.nextStackID = 9812;
-    this.minStackPos = 0;
-    this.reused = [];
-    this.stoppedAt = null;
-    this.lastBigReductionStart = -1;
-    this.lastBigReductionSize = 0;
-    this.bigReductionCount = 0;
-    this.stream = new InputStream(input, ranges);
-    this.tokens = new TokenCache(parser2, this.stream);
-    this.topTerm = parser2.top[1];
-    let { from } = ranges[0];
-    this.stacks = [Stack.start(this, parser2.top[0], from)];
-    this.fragments = fragments.length && this.stream.end - from > parser2.bufferLength * 4 ? new FragmentCursor(fragments, parser2.nodeSet) : null;
-  }
-  get parsedPos() {
-    return this.minStackPos;
-  }
-  // Move the parser forward. This will process all parse stacks at
-  // `this.pos` and try to advance them to a further position. If no
-  // stack for such a position is found, it'll start error-recovery.
-  //
-  // When the parse is finished, this will return a syntax tree. When
-  // not, it returns `null`.
-  advance() {
-    let stacks = this.stacks, pos = this.minStackPos;
-    let newStacks = this.stacks = [];
-    let stopped, stoppedTokens;
-    if (this.bigReductionCount > 300 && stacks.length == 1) {
-      let [s] = stacks;
-      while (s.forceReduce() && s.stack.length && s.stack[s.stack.length - 2] >= this.lastBigReductionStart) {
-      }
-      this.bigReductionCount = this.lastBigReductionSize = 0;
-    }
-    for (let i = 0; i < stacks.length; i++) {
-      let stack = stacks[i];
-      for (; ; ) {
-        this.tokens.mainToken = null;
-        if (stack.pos > pos) {
-          newStacks.push(stack);
-        } else if (this.advanceStack(stack, newStacks, stacks)) {
-          continue;
-        } else {
-          if (!stopped) {
-            stopped = [];
-            stoppedTokens = [];
-          }
-          stopped.push(stack);
-          let tok = this.tokens.getMainToken(stack);
-          stoppedTokens.push(tok.value, tok.end);
-        }
-        break;
-      }
-    }
-    if (!newStacks.length) {
-      let finished = stopped && findFinished(stopped);
-      if (finished) {
-        if (verbose)
-          console.log("Finish with " + this.stackID(finished));
-        return this.stackToTree(finished);
-      }
-      if (this.parser.strict) {
-        if (verbose && stopped)
-          console.log("Stuck with token " + (this.tokens.mainToken ? this.parser.getName(this.tokens.mainToken.value) : "none"));
-        throw new SyntaxError("No parse at " + pos);
-      }
-      if (!this.recovering)
-        this.recovering = 5;
-    }
-    if (this.recovering && stopped) {
-      let finished = this.stoppedAt != null && stopped[0].pos > this.stoppedAt ? stopped[0] : this.runRecovery(stopped, stoppedTokens, newStacks);
-      if (finished) {
-        if (verbose)
-          console.log("Force-finish " + this.stackID(finished));
-        return this.stackToTree(finished.forceAll());
-      }
-    }
-    if (this.recovering) {
-      let maxRemaining = this.recovering == 1 ? 1 : this.recovering * 3;
-      if (newStacks.length > maxRemaining) {
-        newStacks.sort((a, b) => b.score - a.score);
-        while (newStacks.length > maxRemaining)
-          newStacks.pop();
-      }
-      if (newStacks.some((s) => s.reducePos > pos))
-        this.recovering--;
-    } else if (newStacks.length > 1) {
-      outer: for (let i = 0; i < newStacks.length - 1; i++) {
-        let stack = newStacks[i];
-        for (let j = i + 1; j < newStacks.length; j++) {
-          let other = newStacks[j];
-          if (stack.sameState(other) || stack.buffer.length > 500 && other.buffer.length > 500) {
-            if ((stack.score - other.score || stack.buffer.length - other.buffer.length) > 0) {
-              newStacks.splice(j--, 1);
-            } else {
-              newStacks.splice(i--, 1);
-              continue outer;
-            }
-          }
-        }
-      }
-      if (newStacks.length > 12) {
-        newStacks.sort((a, b) => b.score - a.score);
-        newStacks.splice(
-          12,
-          newStacks.length - 12
-          /* Rec.MaxStackCount */
-        );
-      }
-    }
-    this.minStackPos = newStacks[0].pos;
-    for (let i = 1; i < newStacks.length; i++)
-      if (newStacks[i].pos < this.minStackPos)
-        this.minStackPos = newStacks[i].pos;
-    return null;
-  }
-  stopAt(pos) {
-    if (this.stoppedAt != null && this.stoppedAt < pos)
-      throw new RangeError("Can't move stoppedAt forward");
-    this.stoppedAt = pos;
-  }
-  // Returns an updated version of the given stack, or null if the
-  // stack can't advance normally. When `split` and `stacks` are
-  // given, stacks split off by ambiguous operations will be pushed to
-  // `split`, or added to `stacks` if they move `pos` forward.
-  advanceStack(stack, stacks, split) {
-    let start = stack.pos, { parser: parser2 } = this;
-    let base2 = verbose ? this.stackID(stack) + " -> " : "";
-    if (this.stoppedAt != null && start > this.stoppedAt)
-      return stack.forceReduce() ? stack : null;
-    if (this.fragments) {
-      let strictCx = stack.curContext && stack.curContext.tracker.strict, cxHash = strictCx ? stack.curContext.hash : 0;
-      for (let cached = this.fragments.nodeAt(start); cached; ) {
-        let match = this.parser.nodeSet.types[cached.type.id] == cached.type ? parser2.getGoto(stack.state, cached.type.id) : -1;
-        if (match > -1 && cached.length && (!strictCx || (cached.prop(NodeProp.contextHash) || 0) == cxHash)) {
-          stack.useNode(cached, match);
-          if (verbose)
-            console.log(base2 + this.stackID(stack) + ` (via reuse of ${parser2.getName(cached.type.id)})`);
-          return true;
-        }
-        if (!(cached instanceof Tree) || cached.children.length == 0 || cached.positions[0] > 0)
-          break;
-        let inner = cached.children[0];
-        if (inner instanceof Tree && cached.positions[0] == 0)
-          cached = inner;
-        else
-          break;
-      }
-    }
-    let defaultReduce = parser2.stateSlot(
-      stack.state,
-      4
-      /* ParseState.DefaultReduce */
-    );
-    if (defaultReduce > 0) {
-      stack.reduce(defaultReduce);
-      if (verbose)
-        console.log(base2 + this.stackID(stack) + ` (via always-reduce ${parser2.getName(
-          defaultReduce & 65535
-          /* Action.ValueMask */
-        )})`);
+    return nextIndex;
+  }
+  function actionable(value2) {
+    const index = keywords.indexOf(value2);
+    if (index !== -1 && index < divider)
       return true;
+    return false;
+  }
+}
+function todoManager(...keywords) {
+  const todos = keywords.map(parseTodoKeywords);
+  return {
+    next,
+    actionable,
+    includes,
+    add,
+    get keywords() {
+      return todos.flatMap((t2) => t2.keywords);
     }
-    if (stack.stack.length >= 8400) {
-      while (stack.stack.length > 6e3 && stack.forceReduce()) {
+  };
+  function next(value, reverse = false) {
+    for (const todoSet of todos) {
+      if (todoSet.includes(value)) {
+        const nextKeyword = todoSet.next(value, reverse);
+        if (nextKeyword)
+          return nextKeyword;
       }
     }
-    let actions = this.tokens.getActions(stack);
-    for (let i = 0; i < actions.length; ) {
-      let action = actions[i++], term = actions[i++], end = actions[i++];
-      let last = i == actions.length || !split;
-      let localStack = last ? stack : stack.split();
-      let main = this.tokens.mainToken;
-      localStack.apply(action, term, main ? main.start : localStack.pos, end);
-      if (verbose)
-        console.log(base2 + this.stackID(localStack) + ` (via ${(action & 65536) == 0 ? "shift" : `reduce of ${parser2.getName(
-          action & 65535
-          /* Action.ValueMask */
-        )}`} for ${parser2.getName(term)} @ ${start}${localStack == stack ? "" : ", split"})`);
-      if (last)
-        return true;
-      else if (localStack.pos > start)
-        stacks.push(localStack);
-      else
-        split.push(localStack);
+    return void 0;
+  }
+  function actionable(value) {
+    for (const todoSet of todos) {
+      if (todoSet.includes(value)) {
+        return todoSet.actionable(value);
+      }
     }
     return false;
   }
-  // Advance a given stack forward as far as it will go. Returns the
-  // (possibly updated) stack if it got stuck, or null if it moved
-  // forward and was given to `pushStackDedup`.
-  advanceFully(stack, newStacks) {
-    let pos = stack.pos;
-    for (; ; ) {
-      if (!this.advanceStack(stack, null, null))
-        return false;
-      if (stack.pos > pos) {
-        pushStackDedup(stack, newStacks);
+  function includes(value) {
+    for (const todoSet of todos) {
+      if (todoSet.includes(value)) {
         return true;
       }
     }
+    return false;
   }
-  runRecovery(stacks, tokens, newStacks) {
-    let finished = null, restarted = false;
-    for (let i = 0; i < stacks.length; i++) {
-      let stack = stacks[i], token = tokens[i << 1], tokenEnd = tokens[(i << 1) + 1];
-      let base2 = verbose ? this.stackID(stack) + " -> " : "";
-      if (stack.deadEnd) {
-        if (restarted)
-          continue;
-        restarted = true;
-        stack.restart();
-        if (verbose)
-          console.log(base2 + this.stackID(stack) + " (restarted)");
-        let done = this.advanceFully(stack, newStacks);
-        if (done)
-          continue;
-      }
-      let force = stack.split(), forceBase = base2;
-      for (let j = 0; j < 10 && force.forceReduce(); j++) {
-        if (verbose)
-          console.log(forceBase + this.stackID(force) + " (via force-reduce)");
-        let done = this.advanceFully(force, newStacks);
-        if (done)
-          break;
-        if (verbose)
-          forceBase = this.stackID(force) + " -> ";
-      }
-      for (let insert2 of stack.recoverByInsert(token)) {
-        if (verbose)
-          console.log(base2 + this.stackID(insert2) + " (via recover-insert)");
-        this.advanceFully(insert2, newStacks);
-      }
-      if (this.stream.end > stack.pos) {
-        if (tokenEnd == stack.pos) {
-          tokenEnd++;
-          token = 0;
-        }
-        stack.recoverByDelete(token, tokenEnd);
-        if (verbose)
-          console.log(base2 + this.stackID(stack) + ` (via recover-delete ${this.parser.getName(token)})`);
-        pushStackDedup(stack, newStacks);
-      } else if (!finished || finished.score < force.score) {
-        finished = force;
-      }
-    }
-    return finished;
+  function add(todo) {
+    todos.push(parseTodoKeywords(todo));
   }
-  // Convert the stack's buffer to a syntax tree.
-  stackToTree(stack) {
-    stack.close();
-    return Tree.build({
-      buffer: StackBufferCursor.create(stack),
-      nodeSet: this.parser.nodeSet,
-      topID: this.topTerm,
-      maxBufferLength: this.parser.bufferLength,
-      reused: this.reused,
-      start: this.ranges[0].from,
-      length: stack.pos - this.ranges[0].from,
-      minRepeatType: this.parser.minRepeatTerm
-    });
-  }
-  stackID(stack) {
-    let id = (stackIDs || (stackIDs = /* @__PURE__ */ new WeakMap())).get(stack);
-    if (!id)
-      stackIDs.set(stack, id = String.fromCodePoint(this.nextStackID++));
-    return id + stack;
-  }
-};
-function pushStackDedup(stack, newStacks) {
-  for (let i = 0; i < newStacks.length; i++) {
-    let other = newStacks[i];
-    if (other.pos == stack.pos && other.sameState(stack)) {
-      if (newStacks[i].score < stack.score)
-        newStacks[i] = stack;
-      return;
-    }
-  }
-  newStacks.push(stack);
 }
-var Dialect = class {
-  constructor(source, flags, disabled) {
-    this.source = source;
-    this.flags = flags;
-    this.disabled = disabled;
-  }
-  allows(term) {
-    return !this.disabled || this.disabled[term] == 0;
-  }
+
+// node_modules/orga/dist/options.js
+var defaultParserOptions = {
+  flat: false
 };
-var LRParser = class _LRParser extends Parser {
-  /**
-  @internal
-  */
-  constructor(spec) {
-    super();
-    this.wrappers = [];
-    if (spec.version != 14)
-      throw new RangeError(`Parser version (${spec.version}) doesn't match runtime version (${14})`);
-    let nodeNames = spec.nodeNames.split(" ");
-    this.minRepeatTerm = nodeNames.length;
-    for (let i = 0; i < spec.repeatNodeCount; i++)
-      nodeNames.push("");
-    let topTerms = Object.keys(spec.topRules).map((r) => spec.topRules[r][1]);
-    let nodeProps = [];
-    for (let i = 0; i < nodeNames.length; i++)
-      nodeProps.push([]);
-    function setProp(nodeID, prop, value) {
-      nodeProps[nodeID].push([prop, prop.deserialize(String(value))]);
-    }
-    if (spec.nodeProps)
-      for (let propSpec of spec.nodeProps) {
-        let prop = propSpec[0];
-        if (typeof prop == "string")
-          prop = NodeProp[prop];
-        for (let i = 1; i < propSpec.length; ) {
-          let next = propSpec[i++];
-          if (next >= 0) {
-            setProp(next, prop, propSpec[i++]);
-          } else {
-            let value = propSpec[i + -next];
-            for (let j = -next; j > 0; j--)
-              setProp(propSpec[i++], prop, value);
-            i++;
-          }
-        }
+var defaultLexerOptions = {
+  timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  todo: defaultTodoManager
+};
+var defaultOptions = {
+  timezone: defaultLexerOptions.timezone,
+  flat: defaultParserOptions.flat
+};
+
+// node_modules/orga/dist/utils.js
+var clone = (obj) => {
+  return JSON.parse(JSON.stringify(obj));
+};
+var isPhrasingContent = (token) => {
+  return token.type === "text" || token.type === "footnote.reference" || token.type === "opening" || token.type === "link" || token.type === "newline";
+};
+
+// node_modules/orga/dist/parse/block.js
+var block = (begin, ctx) => {
+  ctx.save();
+  const contentStart = begin.position.end;
+  const blockName = begin.name.toLowerCase();
+  const block2 = ctx.enter({
+    type: "block",
+    name: begin.name,
+    params: begin.params,
+    value: "",
+    attributes: { ...ctx.attributes },
+    children: []
+  });
+  ctx.lexer.eat();
+  const align = (content2) => {
+    let indent = -1;
+    return content2.trimEnd().split("\n").map((line) => {
+      const _indent = line.search(/\S/);
+      if (indent === -1) {
+        indent = _indent;
       }
-    this.nodeSet = new NodeSet(nodeNames.map((name2, i) => NodeType.define({
-      name: i >= this.minRepeatTerm ? void 0 : name2,
-      id: i,
-      props: nodeProps[i],
-      top: topTerms.indexOf(i) > -1,
-      error: i == 0,
-      skipped: spec.skippedNodes && spec.skippedNodes.indexOf(i) > -1
-    })));
-    if (spec.propSources)
-      this.nodeSet = this.nodeSet.extend(...spec.propSources);
-    this.strict = false;
-    this.bufferLength = DefaultBufferLength;
-    let tokenArray = decodeArray(spec.tokenData);
-    this.context = spec.context;
-    this.specializerSpecs = spec.specialized || [];
-    this.specialized = new Uint16Array(this.specializerSpecs.length);
-    for (let i = 0; i < this.specializerSpecs.length; i++)
-      this.specialized[i] = this.specializerSpecs[i].term;
-    this.specializers = this.specializerSpecs.map(getSpecializer);
-    this.states = decodeArray(spec.states, Uint32Array);
-    this.data = decodeArray(spec.stateData);
-    this.goto = decodeArray(spec.goto);
-    this.maxTerm = spec.maxTerm;
-    this.tokenizers = spec.tokenizers.map((value) => typeof value == "number" ? new TokenGroup(tokenArray, value) : value);
-    this.topRules = spec.topRules;
-    this.dialects = spec.dialects || {};
-    this.dynamicPrecedences = spec.dynamicPrecedences || null;
-    this.tokenPrecTable = spec.tokenPrec;
-    this.termNames = spec.termNames || null;
-    this.maxNode = this.nodeSet.types.length - 1;
-    this.dialect = this.parseDialect();
-    this.top = this.topRules[Object.keys(this.topRules)[0]];
+      if (indent === -1)
+        return "";
+      let result = line.substring(Math.min(_indent, indent));
+      if (block2.name.toLowerCase() === "src" && block2.params[0] === "org") {
+        result = result.replace(/^(\s*),/, "$1");
+      }
+      return result;
+    }).join("\n").trim();
+  };
+  return {
+    name: "block",
+    rules: [
+      {
+        test: "block.end",
+        action: (token, context) => {
+          const lexer = context.lexer;
+          if (token.name.toLowerCase() !== blockName)
+            return "next";
+          block2.value = align(lexer.substring({
+            start: contentStart,
+            end: token.position.start
+          }));
+          lexer.eat();
+          context.exit("block");
+          return "break";
+        }
+      },
+      {
+        test: ["stars", "EOF"],
+        action: (_, context) => {
+          context.restore();
+          context.lexer.modify((t2) => ({
+            type: "text",
+            value: context.lexer.substring(t2.position),
+            position: t2.position
+          }));
+          return "break";
+        }
+      },
+      { test: "newline", action: (_, { discard }) => discard() },
+      { test: /./, action: (_, { consume }) => consume() }
+    ]
+  };
+};
+var block_default = block;
+
+// node_modules/orga/dist/nodes.js
+var i = 0;
+var nodeIdMap = Object.freeze({
+  document: i++,
+  section: i++,
+  footnote: i++,
+  block: i++,
+  latex: i++,
+  drawer: i++,
+  planning: i++,
+  list: i++,
+  table: i++,
+  "table.row": i++,
+  "table.cell": i++,
+  "list.item": i++,
+  headline: i++,
+  paragraph: i++,
+  html: i++,
+  jsx: i++,
+  hr: i++,
+  newline: i++,
+  emptyLine: i++,
+  text: i++,
+  link: i++,
+  "link.path": i++,
+  opening: i++,
+  closing: i++,
+  "footnote.reference": i++,
+  stars: i++,
+  todo: i++,
+  priority: i++,
+  tags: i++,
+  "block.begin": i++,
+  "block.end": i++,
+  "drawer.begin": i++,
+  "drawer.end": i++,
+  "latex.begin": i++,
+  "latex.end": i++,
+  comment: i++,
+  keyword: i++,
+  "footnote.label": i++,
+  "planning.keyword": i++,
+  "planning.timestamp": i++,
+  "list.item.tag": i++,
+  "list.item.checkbox": i++,
+  "list.item.bullet": i++,
+  "table.hr": i++,
+  "table.columnSeparator": i++
+});
+
+// node_modules/orga/dist/types.js
+function isSection(node) {
+  return node.type === "section";
+}
+function isParagraph(node) {
+  return node.type === "paragraph";
+}
+function isLink(node) {
+  return node.type === "link";
+}
+function isFootnoteReference(node) {
+  return node.type === "footnote.reference";
+}
+
+// node_modules/orga/dist/parse/context.js
+function initialProperties(settings) {
+  if (!settings)
+    return {};
+  const { todo, ...rest } = settings;
+  return rest;
+}
+function point(d) {
+  return { ...d };
+}
+function createContext(lexer, options) {
+  let stack = [];
+  let snapshot;
+  function enter(node) {
+    const start = lexer.peek()?.position?.start || lexer.peek(-1)?.position?.end || { line: 1, column: 1, offset: 0 };
+    node.position = { start: point(start) };
+    stack.push(node);
+    return node;
   }
-  createParse(input, fragments, ranges) {
-    let parse = new Parse(this, input, fragments, ranges);
-    for (let w of this.wrappers)
-      parse = w(parse, input, fragments, ranges);
-    return parse;
-  }
-  /**
-  Get a goto table entry @internal
-  */
-  getGoto(state, term, loose = false) {
-    let table = this.goto;
-    if (term >= table[0])
-      return -1;
-    for (let pos = table[term + 1]; ; ) {
-      let groupTag = table[pos++], last = groupTag & 1;
-      let target = table[pos++];
-      if (last && loose)
-        return target;
-      for (let end = pos + (groupTag >> 1); pos < end; pos++)
-        if (table[pos] == state)
-          return target;
-      if (last)
-        return -1;
+  const tree = enter({
+    type: "document",
+    properties: initialProperties(options.settings),
+    children: []
+  });
+  const pop = () => {
+    const node = stack.pop();
+    const end = lexer.peek()?.position?.start || lexer.peek(-1)?.position?.end || { line: 1, column: 1, offset: 0 };
+    node.position.end = point(end);
+    if (!node) {
+      throw new Error("unexpected empty stack");
+    }
+    if (stack.length > 0) {
+      attach(node);
+    }
+    return node;
+  };
+  function exit(predicate, strict = true) {
+    if (stack.length === 0)
+      return;
+    const last = stack[stack.length - 1];
+    if (test(last, predicate)) {
+      return pop();
+    }
+    if (strict) {
+      throw new Error(`
+can not strictly exit ${predicate},
+actual: ${last.type}
+location: line: ${last.position.start.line}, column: ${last.position.start.column}
+`.trim());
     }
   }
-  /**
-  Check if this state has an action for a given terminal @internal
-  */
-  hasAction(state, terminal) {
-    let data = this.data;
-    for (let set = 0; set < 2; set++) {
-      for (let i = this.stateSlot(
-        state,
-        set ? 2 : 1
-        /* ParseState.Actions */
-      ), next; ; i += 3) {
-        if ((next = data[i]) == 65535) {
-          if (data[i + 1] == 1)
-            next = data[i = pair(data, i + 2)];
-          else if (data[i + 1] == 2)
-            return pair(data, i + 2);
-          else
-            break;
-        }
-        if (next == terminal || next == 0)
-          return pair(data, i + 1);
+  function exitTo(predicate) {
+    exitAll(not(predicate));
+  }
+  function exitAll(predicate) {
+    if (exit(predicate, false)) {
+      exitAll(predicate);
+    }
+  }
+  function getLevel() {
+    let index = stack.length - 1;
+    while (index > 0) {
+      const node = stack[index];
+      if (isSection(node)) {
+        return node.level;
       }
+      index -= 1;
     }
     return 0;
   }
-  /**
-  @internal
-  */
-  stateSlot(state, slot) {
-    return this.states[state * 6 + slot];
+  function attach(node) {
+    if (!node)
+      return;
+    if (stack.length === 0) {
+      throw new Error("unexpected empty stack");
+    }
+    const parent = stack[stack.length - 1];
+    node.data = { hash: hash2(node.type) };
+    parent.children.push(node);
   }
-  /**
-  @internal
-  */
-  stateFlag(state, flag) {
-    return (this.stateSlot(
-      state,
-      0
-      /* ParseState.Flags */
-    ) & flag) > 0;
-  }
-  /**
-  @internal
-  */
-  validAction(state, action) {
-    return !!this.allActions(state, (a) => a == action ? true : null);
-  }
-  /**
-  @internal
-  */
-  allActions(state, action) {
-    let deflt = this.stateSlot(
-      state,
-      4
-      /* ParseState.DefaultReduce */
-    );
-    let result = deflt ? action(deflt) : void 0;
-    for (let i = this.stateSlot(
-      state,
-      1
-      /* ParseState.Actions */
-    ); result == null; i += 3) {
-      if (this.data[i] == 65535) {
-        if (this.data[i + 1] == 1)
-          i = pair(this.data, i + 2);
-        else
-          break;
+  return {
+    options,
+    attributes: {},
+    enter,
+    exit,
+    exitAll,
+    exitTo,
+    attach,
+    addProp: function(key, value) {
+      const k = key.toLowerCase().trim();
+      const v = value.trim();
+      const existing = tree.properties[k];
+      if (existing) {
+        if (Array.isArray(existing)) {
+          existing.push(v);
+        }
+        if (typeof existing === "string") {
+          tree.properties[k] = [existing, v];
+        }
+      } else {
+        tree.properties[k] = v;
       }
-      result = action(pair(this.data, i + 1));
+    },
+    consume: function() {
+      attach(lexer.eat());
+    },
+    discard: function() {
+      lexer.eat();
+    },
+    within: function(predicate) {
+      return test(this.parent, predicate);
+    },
+    save: function() {
+      const level = this.level;
+      const attributes = this.attributes;
+      snapshot = {
+        stack: [...stack],
+        level,
+        attributes: { ...attributes },
+        savePoint: lexer.save()
+      };
+    },
+    restore: function() {
+      if (snapshot === void 0)
+        return;
+      this.attributes = { ...snapshot.attributes };
+      stack = [...snapshot.stack];
+      lexer.restore(snapshot.savePoint);
+    },
+    get parent() {
+      return stack[stack.length - 1];
+    },
+    get tree() {
+      return tree;
+    },
+    get lexer() {
+      return lexer;
+    },
+    get level() {
+      return getLevel();
+    },
+    get state() {
+      const token = lexer.peek();
+      const lines = [`lexer: ${lexer.save()}`];
+      lines.push(`token: ${token ? token.type : "EOF"}`);
+      if (token) {
+        lines.push(`content: ${lexer.substring(token.position)}`);
+      }
+      lines.push(`stack:   ${stack.map((n) => n.type).join(" > ")}`);
+      return lines.join("\n");
+    }
+  };
+  function hash2(type, value = 0) {
+    const typeHash = nodeIdMap[type];
+    let baseHash = 0;
+    if (stack.length > 0) {
+      baseHash = stack[stack.length - 1].data?.hash ?? 0;
+    }
+    return baseHash + (baseHash << 8) + typeHash + (value << 4) | 0;
+  }
+}
+
+// node_modules/orga/dist/parse/footnote.js
+var Footnote = (token, { enter, exitTo, consume }) => {
+  exitTo("document");
+  enter({
+    type: "footnote",
+    label: token.label,
+    children: []
+  });
+  consume();
+};
+var footnote_default = Footnote;
+
+// node_modules/orga/dist/parse/_primitive.js
+var primitive_default = (value) => {
+  const num = Number(value);
+  if (!Number.isNaN(num))
+    return num;
+  if (value.toLowerCase() === "true")
+    return true;
+  if (value.toLowerCase() === "false")
+    return false;
+  return value;
+};
+
+// node_modules/orga/dist/parse/_parseSymbols.js
+var parseSymbols_default = (text) => {
+  let t2 = text;
+  const result = {};
+  while (t2.length > 0) {
+    const m = t2.match(/^:\w+/);
+    if (!m)
+      break;
+    const key = m[0].substring(1);
+    t2 = t2.slice(m[0].length);
+    const end = t2.match(/\s(:\w+)/);
+    const index = end ? end.index + 1 : t2.length;
+    const value = t2.substring(0, index).trim();
+    t2 = t2.slice(index);
+    result[key] = primitive_default(value);
+  }
+  return result;
+};
+
+// node_modules/orga/dist/parse/keyword.js
+var AFFILIATED_KEYWORDS = ["caption", "header", "name", "plot", "results"];
+var keyword2 = (token, context) => {
+  const { attach, lexer, addProp } = context;
+  const key = token.key.toLowerCase();
+  const { value } = token;
+  if (key === "html") {
+    attach({ type: "html", value, position: token.position });
+  } else if (key === "jsx") {
+    attach({ type: "jsx", value, position: token.position });
+  } else {
+    if (AFFILIATED_KEYWORDS.includes(key)) {
+      context.attributes[key] = primitive_default(value);
+    } else if (key.startsWith("attr_")) {
+      context.attributes[key] = {
+        ...context.attributes[key],
+        ...parseSymbols_default(value)
+      };
+    } else {
+      addProp(key, value);
+    }
+    if (key === "todo") {
+      lexer.todo.add(value);
+    }
+    attach(token);
+  }
+  lexer.eat();
+};
+var keyword_default = keyword2;
+
+// node_modules/orga/dist/parse/latex.js
+var latex = (begin, context) => {
+  context.save();
+  const contentStart = begin.position.start;
+  const envName = begin.name.toLowerCase();
+  const latexBlock = context.enter({
+    type: "latex",
+    name: begin.name,
+    value: "",
+    children: []
+  });
+  context.attach(context.lexer.eat());
+  const align = (content2) => {
+    let indent = -1;
+    return content2.trimEnd().split("\n").map((line) => {
+      const _indent = line.search(/\S/);
+      if (indent === -1) {
+        indent = _indent;
+      }
+      if (indent === -1)
+        return "";
+      const result = line.substring(Math.min(_indent, indent));
+      return result;
+    }).join("\n").trim();
+  };
+  return {
+    name: "latex",
+    rules: [
+      {
+        test: "latex.end",
+        action: (token, context2) => {
+          if (token.name.toLowerCase() !== envName)
+            return "next";
+          latexBlock.value = align(context2.lexer.substring({
+            start: contentStart,
+            end: token.position.end
+          }));
+          context2.attach(context2.lexer.eat());
+          context2.lexer.eat("newline");
+          context2.exit("latex");
+          return "break";
+        }
+      },
+      {
+        test: ["stars", "EOF"],
+        action: (_, context2) => {
+          context2.restore();
+          context2.lexer.modify((t2) => ({
+            type: "text",
+            value: context2.lexer.substring(t2.position),
+            position: t2.position
+          }));
+          return "break";
+        }
+      },
+      { test: /./, action: (_, context2) => context2.attach(context2.lexer.eat()) }
+    ]
+  };
+};
+var latex_default = latex;
+
+// node_modules/orga/dist/parse/phrasing.js
+var phrasingContent = {
+  name: "inline",
+  rules: [
+    {
+      test: "opening",
+      action: (token, { enter, consume }) => {
+        enter({
+          type: token.element,
+          children: []
+        });
+        consume();
+      }
+    },
+    {
+      test: "closing",
+      action: (token, { exit, consume }) => {
+        consume();
+        exit(token.element);
+      }
+    },
+    {
+      test: "link.path",
+      action: (token, context) => {
+        const { parent, consume, attributes } = context;
+        if (!isLink(parent)) {
+          throw new Error("expect parent to be link");
+        }
+        parent.path = {
+          protocol: token.protocol,
+          value: token.value,
+          search: token.search
+        };
+        parent.attributes = attributes;
+        context.attributes = {};
+        consume();
+      }
+    },
+    {
+      test: "footnote.label",
+      action: (token, { parent, consume }) => {
+        if (!isFootnoteReference(parent)) {
+          throw new Error("expect parent to be footnote reference");
+        }
+        parent.label = token.label;
+        consume();
+      }
+    },
+    {
+      test: "text",
+      action: (_, { consume }) => {
+        consume();
+      }
+    }
+  ]
+};
+var phrasing_default = phrasingContent;
+
+// node_modules/orga/dist/parse/list.js
+var listItem = (token, { enter, consume }) => {
+  const item = enter({
+    type: "list.item",
+    indent: token.indent,
+    children: []
+  });
+  consume();
+  return {
+    name: "list item",
+    rules: [
+      {
+        test: "emptyLine",
+        action: (_, { exit, consume: consume2 }) => {
+          consume2();
+          exit(item.type);
+          return "break";
+        }
+      },
+      { test: "newline", action: (_, { consume: consume2 }) => consume2() },
+      {
+        test: "list.item.tag",
+        action: (token2, { consume: consume2 }) => {
+          item.tag = token2.value;
+          consume2();
+        }
+      },
+      {
+        test: "list.item.checkbox",
+        action: (_, { consume: consume2 }) => {
+          consume2();
+        }
+      },
+      { test: isPhrasingContent, action: phrasing_default },
+      {
+        test: /.*/,
+        action: (_, { exit }) => {
+          exit("list.item");
+          return "break";
+        }
+      }
+    ]
+  };
+};
+var list = (token, context) => {
+  context.enter({
+    type: "list",
+    indent: token.indent,
+    ordered: token.ordered,
+    children: [],
+    attributes: context.attributes
+  });
+  context.attributes = {};
+  const indent = token.indent;
+  const handler = {
+    name: "list",
+    rules: [
+      {
+        test: "stars",
+        action: (_, { exit }) => {
+          exit("list");
+          return "break";
+        }
+      },
+      {
+        test: ["emptyLine", "newline"],
+        action: (_, { exit, consume }) => {
+          consume();
+          exit("list");
+          return "break";
+        }
+      },
+      {
+        test: "list.item.bullet",
+        action: (token2, context2) => {
+          const { exit } = context2;
+          if (indent > token2.indent) {
+            exit("list");
+            return "break";
+          } else if (indent === token2.indent) {
+            return listItem(token2, context2);
+          } else {
+            return list(token2, context2);
+          }
+        }
+      },
+      {
+        test: /.*/,
+        action: (_, { exit }) => {
+          exit("list");
+          return "break";
+        }
+      }
+    ]
+  };
+  return handler;
+};
+var list_default = list;
+
+// node_modules/orga/dist/parse/_utils.js
+var COMMON_IMAGE_EXTENSIONS = [
+  "apng",
+  "avif",
+  "gif",
+  "jpeg",
+  "jpg",
+  "jfif",
+  "pjpeg",
+  "pjp",
+  "png",
+  "svg",
+  "webp",
+  "bmp",
+  "ico",
+  "cur",
+  "tif",
+  "tiff"
+];
+var isImage = (path) => {
+  const ext = path.toLowerCase().split(".").pop();
+  return COMMON_IMAGE_EXTENSIONS.includes(ext);
+};
+
+// node_modules/orga/dist/parse/paragraph.js
+var isWhitespaces = (node) => {
+  return node.type === "text" && node.value.trim().length === 0 || node.type === "newline" || node.type === "emptyLine";
+};
+var paragraph = () => {
+  const makeSureParagraph = (context) => {
+    const parent = context.parent;
+    if (parent.type === "paragraph")
+      return;
+    context.save();
+    context.enter({
+      type: "paragraph",
+      children: [],
+      attributes: clone(context.attributes)
+    });
+    context.attributes = {};
+  };
+  const exitPragraph = (context) => {
+    const paragraph2 = context.parent;
+    if (!isParagraph(paragraph2))
+      return;
+    if (paragraph2.children.length === 0 || paragraph2.children.every(isWhitespaces)) {
+      context.restore();
+    } else {
+      context.exit("paragraph");
+    }
+  };
+  return {
+    name: "paragraph",
+    rules: [
+      {
+        test: "emptyLine",
+        action: (_, context) => {
+          context.consume();
+          exitPragraph(context);
+          return "break";
+        }
+      },
+      {
+        test: "newline",
+        action: (_, { consume }) => consume()
+      },
+      {
+        test: "opening",
+        action: (token, context) => {
+          if (token.element === "link") {
+            const next = context.lexer.peek(1);
+            if (next.type === "link.path" && isImage(next.value)) {
+              exitPragraph(context);
+              return phrasing_default;
+            }
+          }
+          makeSureParagraph(context);
+          return phrasing_default;
+        }
+      },
+      {
+        test: isPhrasingContent,
+        action: (_, context) => {
+          makeSureParagraph(context);
+          return phrasing_default;
+        }
+      },
+      // catch all
+      {
+        test: /.*/,
+        action: (_, context) => {
+          exitPragraph(context);
+          return "break";
+        }
+      }
+    ]
+  };
+};
+var paragraph_default = paragraph;
+
+// node_modules/orga/dist/parse/drawer.js
+var drawer = (begin, context) => {
+  context.save();
+  const drawer2 = context.enter({
+    type: "drawer",
+    name: begin.name,
+    value: "",
+    children: []
+  });
+  context.consume();
+  const contentStart = begin.position.end;
+  return {
+    name: "drawer",
+    rules: [
+      {
+        test: ["stars", "EOF"],
+        action: (_, context2) => {
+          context2.restore();
+          context2.lexer.modify((t2) => ({
+            type: "text",
+            value: context2.lexer.substring(t2.position),
+            position: t2.position
+          }));
+          return "break";
+        }
+      },
+      {
+        test: "drawer.end",
+        action: (token, context2) => {
+          context2.consume();
+          drawer2.value = context2.lexer.substring({
+            start: contentStart,
+            end: token.position.start
+          });
+          context2.exit("drawer");
+          context2.lexer.eat("newline");
+          if (drawer2.name.toLowerCase() === "properties") {
+            const section2 = context2.parent;
+            section2.properties = drawer2.value.split("\n").reduce((accu, current) => {
+              const m = current.match(/\s*:(.+?):\s*(.+)\s*$/);
+              if (m) {
+                return { ...accu, [m[1].toLowerCase()]: m[2] };
+              }
+              return accu;
+            }, section2.properties);
+          }
+          return "break";
+        }
+      },
+      {
+        test: /.*/,
+        action: (_, { consume }) => consume()
+      }
+    ]
+  };
+};
+var drawer_default = drawer;
+
+// node_modules/orga/dist/parse/headline.js
+var headline = (token, context) => {
+  const { enter } = context;
+  const headline2 = enter({
+    type: "headline",
+    actionable: false,
+    children: [],
+    level: token.level || context.level
+  });
+  return {
+    name: "headline",
+    rules: [
+      {
+        test: ["newline", "EOF"],
+        action: (_, { exit, discard }) => {
+          discard();
+          exit(headline2.type);
+          return "break";
+        }
+      },
+      {
+        test: "todo",
+        action: (token2) => {
+          headline2.keyword = token2.keyword;
+          headline2.actionable = token2.actionable;
+          return "next";
+        }
+      },
+      {
+        test: "tags",
+        action: (token2) => {
+          headline2.tags = token2.tags;
+          return "next";
+        }
+      },
+      {
+        test: "priority",
+        action: (token2) => {
+          headline2.priority = token2.value;
+          return "next";
+        }
+      },
+      {
+        test: isPhrasingContent,
+        action: phrasing_default
+      },
+      {
+        test: /.*/,
+        action: (_, { attach, lexer }) => {
+          attach(lexer.eat());
+        }
+      }
+    ]
+  };
+};
+var headline_default = headline;
+
+// node_modules/orga/dist/parse/planning.js
+var planning = {
+  name: "planning",
+  rules: [
+    {
+      test: "planning.keyword",
+      action: (keyword3, context) => {
+        const { lexer, enter, attach, exit } = context;
+        const { eat, eatAll, peek } = lexer;
+        const timestamp = peek(1);
+        if (!timestamp || timestamp.type !== "planning.timestamp") {
+          return "break";
+        }
+        enter({
+          type: "planning",
+          keyword: keyword3.value,
+          timestamp: timestamp.value,
+          children: []
+        });
+        attach(eat());
+        attach(eat());
+        exit("planning");
+        if (eatAll("newline") > 1) {
+          return "break";
+        }
+      }
+    },
+    {
+      test: "drawer.begin",
+      action: (token, context) => {
+        return drawer_default(token, context);
+      }
+    },
+    {
+      test: /.*/,
+      action: () => {
+        return "break";
+      }
+    }
+  ]
+};
+var planning_default = planning;
+
+// node_modules/orga/dist/parse/section.js
+var section = (token, context) => {
+  const { enter, exit, exitTo, options: { flat } } = context;
+  exit("footnote", false);
+  if (!flat) {
+    const level = token.level;
+    if (level <= context.level) {
+      exitTo("section");
+      exit("section");
+      return;
+    }
+    enter({
+      type: "section",
+      level,
+      properties: {},
+      children: []
+    });
+  }
+  let headlineProcessed = false;
+  return {
+    name: "section",
+    rules: [
+      {
+        test: "stars",
+        action: (token2, context2) => {
+          if (headlineProcessed)
+            return "break";
+          headlineProcessed = true;
+          return headline_default(token2, context2);
+        }
+      },
+      {
+        test: "planning.keyword",
+        action: planning_default
+      },
+      {
+        test: "drawer.begin",
+        action: drawer_default
+      }
+    ]
+  };
+};
+var section_default = section;
+
+// node_modules/orga/dist/parse/table.js
+var tableCell = (_, { enter }) => {
+  enter({
+    type: "table.cell",
+    children: []
+  });
+  return {
+    name: "table cell",
+    rules: [
+      {
+        test: ["newline", "table.columnSeparator"],
+        action: (_2, { exit }) => {
+          exit("table.cell");
+          return "break";
+        }
+      },
+      {
+        test: isPhrasingContent,
+        action: phrasing_default
+      },
+      {
+        test: /.*/,
+        action: (_2, { exit }) => {
+          exit("table.cell");
+          return "break";
+        }
+      }
+    ]
+  };
+};
+var tableRow = (_, { enter, lexer }) => {
+  enter({
+    type: "table.row",
+    children: []
+  });
+  lexer.eat();
+  return {
+    name: "table row",
+    rules: [
+      {
+        test: "newline",
+        action: (_2, { exit, discard }) => {
+          discard();
+          exit("table.row");
+          return "break";
+        }
+      },
+      { test: "table.columnSeparator", action: (_2, { consume }) => consume() },
+      { test: isPhrasingContent, action: tableCell }
+    ]
+  };
+};
+var table = (_, context) => {
+  context.enter({
+    type: "table",
+    children: [],
+    attributes: {}
+  });
+  return {
+    name: "table",
+    rules: [
+      { test: "table.columnSeparator", action: tableRow },
+      { test: "table.hr", action: (_2, context2) => context2.consume() },
+      { test: "newline", action: (_2, context2) => context2.discard() },
+      {
+        test: /.*/,
+        action: (_2, context2) => {
+          context2.exitTo("table");
+          context2.exit("table");
+          return "break";
+        }
+      }
+    ]
+  };
+};
+var table_default = table;
+
+// node_modules/orga/dist/parse/index.js
+function test(node, predicate) {
+  return toFunc(predicate)(node);
+}
+function not(test2) {
+  return (token) => !toFunc(test2)(token);
+}
+function toFunc(test2) {
+  if (typeof test2 === "function") {
+    return (token) => token && test2(token);
+  }
+  if (test2 === "EOF") {
+    return (token) => {
+      return token === void 0;
+    };
+  }
+  if (typeof test2 === "string") {
+    return (token) => token && test2 === token.type;
+  }
+  return (token) => token && test2.test(token.type);
+}
+var main = {
+  name: "main",
+  rules: [
+    {
+      test: "emptyLine",
+      action: function(_, context) {
+        const { consume, exit } = context;
+        context.attributes = {};
+        exit("footnote", false);
+        consume();
+      }
+    },
+    { test: "newline", action: (_, { discard }) => discard() },
+    { test: "stars", action: section_default },
+    { test: "keyword", action: keyword_default },
+    { test: "list.item.bullet", action: list_default },
+    { test: "block.begin", action: block_default },
+    { test: "latex.begin", action: latex_default },
+    { test: /^table\./, action: table_default },
+    {
+      test: "hr",
+      action: (token, { lexer, attach }) => {
+        lexer.eat();
+        attach(token);
+      }
+    },
+    { test: isPhrasingContent, action: paragraph_default },
+    { test: "footnote.label", action: footnote_default },
+    // catch all
+    {
+      test: /.*/,
+      action: (_, { lexer }) => {
+        lexer.eat();
+      }
+    },
+    { test: "EOF", action: () => "break" }
+  ]
+};
+function parser(lexer, options) {
+  const context = createContext(lexer, options);
+  const end = lexer.toOffset(options.range?.end || Infinity);
+  const handlerStack = [main];
+  let lexerLocation = lexer.save();
+  let maxStaleIterations = 10;
+  return {
+    advance,
+    parse() {
+      for (; ; ) {
+        const tree = advance();
+        if (typeof tree === "number")
+          continue;
+        return tree;
+      }
+    },
+    finish,
+    get settings() {
+      return context.tree.properties;
+    }
+  };
+  function handler() {
+    return handlerStack.length > 0 ? handlerStack[handlerStack.length - 1] : void 0;
+  }
+  function advance() {
+    if (!handler() && lexer.now >= end) {
+      return finish();
+    }
+    if (maxStaleIterations === 0) {
+      throw new Error(`it's stuck. 
+${context.state}`);
+    }
+    let nothingMatches = true;
+    for (const { test: _test, action } of handler().rules) {
+      const token = lexer.peek();
+      const predicates = Array.isArray(_test) ? _test : [_test];
+      if (!predicates.some((p) => test(token, p)))
+        continue;
+      nothingMatches = false;
+      if (typeof action !== "function") {
+        handlerStack.push(action);
+        return advance();
+      }
+      const control = action(token, context);
+      if (typeof control === "object") {
+        handlerStack.push(control);
+        return advance();
+      }
+      if (control === "break") {
+        handlerStack.pop();
+        if (lexer.peek() && context.parent.type === "document") {
+          return lexer.peek().position.start.offset;
+        }
+        return advance();
+      }
+      if (control === "next") {
+        continue;
+      }
+      break;
+    }
+    if (nothingMatches) {
+      handlerStack.pop();
+      return advance();
+    }
+    if (lexer.save() === lexerLocation) {
+      maxStaleIterations -= 1;
+    } else {
+      lexerLocation = lexer.save();
+      maxStaleIterations = 10;
+    }
+    return advance();
+  }
+  function finish() {
+    context.exitTo("document");
+    context.exit("document");
+    context.tree.position.end = lexer.toPoint(lexer.now);
+    return context.tree;
+  }
+}
+
+// node_modules/date-fns-tz/esm/_lib/tzTokenizeDate/index.js
+function tzTokenizeDate(date, timeZone) {
+  var dtf = getDateTimeFormat(timeZone);
+  return dtf.formatToParts ? partsOffset(dtf, date) : hackyOffset(dtf, date);
+}
+var typeToPos = {
+  year: 0,
+  month: 1,
+  day: 2,
+  hour: 3,
+  minute: 4,
+  second: 5
+};
+function partsOffset(dtf, date) {
+  try {
+    var formatted = dtf.formatToParts(date);
+    var filled = [];
+    for (var i3 = 0; i3 < formatted.length; i3++) {
+      var pos = typeToPos[formatted[i3].type];
+      if (pos >= 0) {
+        filled[pos] = parseInt(formatted[i3].value, 10);
+      }
+    }
+    return filled;
+  } catch (error) {
+    if (error instanceof RangeError) {
+      return [NaN];
+    }
+    throw error;
+  }
+}
+function hackyOffset(dtf, date) {
+  var formatted = dtf.format(date);
+  var parsed = /(\d+)\/(\d+)\/(\d+),? (\d+):(\d+):(\d+)/.exec(formatted);
+  return [parsed[3], parsed[1], parsed[2], parsed[4], parsed[5], parsed[6]];
+}
+var dtfCache = {};
+function getDateTimeFormat(timeZone) {
+  if (!dtfCache[timeZone]) {
+    var testDateFormatted = new Intl.DateTimeFormat("en-US", {
+      hourCycle: "h23",
+      timeZone: "America/New_York",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit"
+    }).format(/* @__PURE__ */ new Date("2014-06-25T04:00:00.123Z"));
+    var hourCycleSupported = testDateFormatted === "06/25/2014, 00:00:00" || testDateFormatted === "\u200E06\u200E/\u200E25\u200E/\u200E2014\u200E \u200E00\u200E:\u200E00\u200E:\u200E00";
+    dtfCache[timeZone] = hourCycleSupported ? new Intl.DateTimeFormat("en-US", {
+      hourCycle: "h23",
+      timeZone,
+      year: "numeric",
+      month: "numeric",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit"
+    }) : new Intl.DateTimeFormat("en-US", {
+      hour12: false,
+      timeZone,
+      year: "numeric",
+      month: "numeric",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit"
+    });
+  }
+  return dtfCache[timeZone];
+}
+
+// node_modules/date-fns-tz/esm/_lib/newDateUTC/index.js
+function newDateUTC(fullYear, month, day, hour, minute, second, millisecond) {
+  var utcDate = /* @__PURE__ */ new Date(0);
+  utcDate.setUTCFullYear(fullYear, month, day);
+  utcDate.setUTCHours(hour, minute, second, millisecond);
+  return utcDate;
+}
+
+// node_modules/date-fns-tz/esm/_lib/tzParseTimezone/index.js
+var MILLISECONDS_IN_HOUR = 36e5;
+var MILLISECONDS_IN_MINUTE = 6e4;
+var patterns = {
+  timezone: /([Z+-].*)$/,
+  timezoneZ: /^(Z)$/,
+  timezoneHH: /^([+-]\d{2})$/,
+  timezoneHHMM: /^([+-])(\d{2}):?(\d{2})$/
+};
+function tzParseTimezone(timezoneString, date, isUtcDate) {
+  var token;
+  var absoluteOffset;
+  if (!timezoneString) {
+    return 0;
+  }
+  token = patterns.timezoneZ.exec(timezoneString);
+  if (token) {
+    return 0;
+  }
+  var hours;
+  token = patterns.timezoneHH.exec(timezoneString);
+  if (token) {
+    hours = parseInt(token[1], 10);
+    if (!validateTimezone(hours)) {
+      return NaN;
+    }
+    return -(hours * MILLISECONDS_IN_HOUR);
+  }
+  token = patterns.timezoneHHMM.exec(timezoneString);
+  if (token) {
+    hours = parseInt(token[2], 10);
+    var minutes = parseInt(token[3], 10);
+    if (!validateTimezone(hours, minutes)) {
+      return NaN;
+    }
+    absoluteOffset = Math.abs(hours) * MILLISECONDS_IN_HOUR + minutes * MILLISECONDS_IN_MINUTE;
+    return token[1] === "+" ? -absoluteOffset : absoluteOffset;
+  }
+  if (isValidTimezoneIANAString(timezoneString)) {
+    date = new Date(date || Date.now());
+    var utcDate = isUtcDate ? date : toUtcDate(date);
+    var offset = calcOffset(utcDate, timezoneString);
+    var fixedOffset = isUtcDate ? offset : fixOffset(date, offset, timezoneString);
+    return -fixedOffset;
+  }
+  return NaN;
+}
+function toUtcDate(date) {
+  return newDateUTC(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate(),
+    date.getHours(),
+    date.getMinutes(),
+    date.getSeconds(),
+    date.getMilliseconds()
+  );
+}
+function calcOffset(date, timezoneString) {
+  var tokens = tzTokenizeDate(date, timezoneString);
+  var asUTC = newDateUTC(
+    tokens[0],
+    tokens[1] - 1,
+    tokens[2],
+    tokens[3] % 24,
+    tokens[4],
+    tokens[5],
+    0
+  ).getTime();
+  var asTS = date.getTime();
+  var over = asTS % 1e3;
+  asTS -= over >= 0 ? over : 1e3 + over;
+  return asUTC - asTS;
+}
+function fixOffset(date, offset, timezoneString) {
+  var localTS = date.getTime();
+  var utcGuess = localTS - offset;
+  var o2 = calcOffset(new Date(utcGuess), timezoneString);
+  if (offset === o2) {
+    return offset;
+  }
+  utcGuess -= o2 - offset;
+  var o3 = calcOffset(new Date(utcGuess), timezoneString);
+  if (o2 === o3) {
+    return o2;
+  }
+  return Math.max(o2, o3);
+}
+function validateTimezone(hours, minutes) {
+  return -23 <= hours && hours <= 23 && (minutes == null || 0 <= minutes && minutes <= 59);
+}
+var validIANATimezoneCache = {};
+function isValidTimezoneIANAString(timeZoneString) {
+  if (validIANATimezoneCache[timeZoneString]) return true;
+  try {
+    new Intl.DateTimeFormat(void 0, { timeZone: timeZoneString });
+    validIANATimezoneCache[timeZoneString] = true;
+    return true;
+  } catch (error) {
+    return false;
+  }
+}
+
+// node_modules/date-fns-tz/esm/toDate/index.js
+var import_toInteger = __toESM(require_toInteger(), 1);
+var import_getTimezoneOffsetInMilliseconds = __toESM(require_getTimezoneOffsetInMilliseconds(), 1);
+
+// node_modules/date-fns-tz/esm/_lib/tzPattern/index.js
+var tzPattern = /(Z|[+-]\d{2}(?::?\d{2})?| UTC| [a-zA-Z]+\/[a-zA-Z_]+(?:\/[a-zA-Z_]+)?)$/;
+var tzPattern_default = tzPattern;
+
+// node_modules/date-fns-tz/esm/toDate/index.js
+var MILLISECONDS_IN_HOUR2 = 36e5;
+var MILLISECONDS_IN_MINUTE2 = 6e4;
+var DEFAULT_ADDITIONAL_DIGITS = 2;
+var patterns2 = {
+  dateTimePattern: /^([0-9W+-]+)(T| )(.*)/,
+  datePattern: /^([0-9W+-]+)(.*)/,
+  plainTime: /:/,
+  // year tokens
+  YY: /^(\d{2})$/,
+  YYY: [
+    /^([+-]\d{2})$/,
+    // 0 additional digits
+    /^([+-]\d{3})$/,
+    // 1 additional digit
+    /^([+-]\d{4})$/
+    // 2 additional digits
+  ],
+  YYYY: /^(\d{4})/,
+  YYYYY: [
+    /^([+-]\d{4})/,
+    // 0 additional digits
+    /^([+-]\d{5})/,
+    // 1 additional digit
+    /^([+-]\d{6})/
+    // 2 additional digits
+  ],
+  // date tokens
+  MM: /^-(\d{2})$/,
+  DDD: /^-?(\d{3})$/,
+  MMDD: /^-?(\d{2})-?(\d{2})$/,
+  Www: /^-?W(\d{2})$/,
+  WwwD: /^-?W(\d{2})-?(\d{1})$/,
+  HH: /^(\d{2}([.,]\d*)?)$/,
+  HHMM: /^(\d{2}):?(\d{2}([.,]\d*)?)$/,
+  HHMMSS: /^(\d{2}):?(\d{2}):?(\d{2}([.,]\d*)?)$/,
+  // time zone tokens (to identify the presence of a tz)
+  timeZone: tzPattern_default
+};
+function toDate(argument, dirtyOptions) {
+  if (arguments.length < 1) {
+    throw new TypeError("1 argument required, but only " + arguments.length + " present");
+  }
+  if (argument === null) {
+    return /* @__PURE__ */ new Date(NaN);
+  }
+  var options = dirtyOptions || {};
+  var additionalDigits = options.additionalDigits == null ? DEFAULT_ADDITIONAL_DIGITS : (0, import_toInteger.default)(options.additionalDigits);
+  if (additionalDigits !== 2 && additionalDigits !== 1 && additionalDigits !== 0) {
+    throw new RangeError("additionalDigits must be 0, 1 or 2");
+  }
+  if (argument instanceof Date || typeof argument === "object" && Object.prototype.toString.call(argument) === "[object Date]") {
+    return new Date(argument.getTime());
+  } else if (typeof argument === "number" || Object.prototype.toString.call(argument) === "[object Number]") {
+    return new Date(argument);
+  } else if (!(typeof argument === "string" || Object.prototype.toString.call(argument) === "[object String]")) {
+    return /* @__PURE__ */ new Date(NaN);
+  }
+  var dateStrings = splitDateString(argument);
+  var parseYearResult = parseYear(dateStrings.date, additionalDigits);
+  var year = parseYearResult.year;
+  var restDateString = parseYearResult.restDateString;
+  var date = parseDate(restDateString, year);
+  if (isNaN(date)) {
+    return /* @__PURE__ */ new Date(NaN);
+  }
+  if (date) {
+    var timestamp = date.getTime();
+    var time = 0;
+    var offset;
+    if (dateStrings.time) {
+      time = parseTime(dateStrings.time);
+      if (isNaN(time)) {
+        return /* @__PURE__ */ new Date(NaN);
+      }
+    }
+    if (dateStrings.timeZone || options.timeZone) {
+      offset = tzParseTimezone(dateStrings.timeZone || options.timeZone, new Date(timestamp + time));
+      if (isNaN(offset)) {
+        return /* @__PURE__ */ new Date(NaN);
+      }
+    } else {
+      offset = (0, import_getTimezoneOffsetInMilliseconds.default)(new Date(timestamp + time));
+      offset = (0, import_getTimezoneOffsetInMilliseconds.default)(new Date(timestamp + time + offset));
+    }
+    return new Date(timestamp + time + offset);
+  } else {
+    return /* @__PURE__ */ new Date(NaN);
+  }
+}
+function splitDateString(dateString) {
+  var dateStrings = {};
+  var parts = patterns2.dateTimePattern.exec(dateString);
+  var timeString;
+  if (!parts) {
+    parts = patterns2.datePattern.exec(dateString);
+    if (parts) {
+      dateStrings.date = parts[1];
+      timeString = parts[2];
+    } else {
+      dateStrings.date = null;
+      timeString = dateString;
+    }
+  } else {
+    dateStrings.date = parts[1];
+    timeString = parts[3];
+  }
+  if (timeString) {
+    var token = patterns2.timeZone.exec(timeString);
+    if (token) {
+      dateStrings.time = timeString.replace(token[1], "");
+      dateStrings.timeZone = token[1].trim();
+    } else {
+      dateStrings.time = timeString;
+    }
+  }
+  return dateStrings;
+}
+function parseYear(dateString, additionalDigits) {
+  var patternYYY = patterns2.YYY[additionalDigits];
+  var patternYYYYY = patterns2.YYYYY[additionalDigits];
+  var token;
+  token = patterns2.YYYY.exec(dateString) || patternYYYYY.exec(dateString);
+  if (token) {
+    var yearString = token[1];
+    return {
+      year: parseInt(yearString, 10),
+      restDateString: dateString.slice(yearString.length)
+    };
+  }
+  token = patterns2.YY.exec(dateString) || patternYYY.exec(dateString);
+  if (token) {
+    var centuryString = token[1];
+    return {
+      year: parseInt(centuryString, 10) * 100,
+      restDateString: dateString.slice(centuryString.length)
+    };
+  }
+  return {
+    year: null
+  };
+}
+function parseDate(dateString, year) {
+  if (year === null) {
+    return null;
+  }
+  var token;
+  var date;
+  var month;
+  var week;
+  if (dateString.length === 0) {
+    date = /* @__PURE__ */ new Date(0);
+    date.setUTCFullYear(year);
+    return date;
+  }
+  token = patterns2.MM.exec(dateString);
+  if (token) {
+    date = /* @__PURE__ */ new Date(0);
+    month = parseInt(token[1], 10) - 1;
+    if (!validateDate(year, month)) {
+      return /* @__PURE__ */ new Date(NaN);
+    }
+    date.setUTCFullYear(year, month);
+    return date;
+  }
+  token = patterns2.DDD.exec(dateString);
+  if (token) {
+    date = /* @__PURE__ */ new Date(0);
+    var dayOfYear = parseInt(token[1], 10);
+    if (!validateDayOfYearDate(year, dayOfYear)) {
+      return /* @__PURE__ */ new Date(NaN);
+    }
+    date.setUTCFullYear(year, 0, dayOfYear);
+    return date;
+  }
+  token = patterns2.MMDD.exec(dateString);
+  if (token) {
+    date = /* @__PURE__ */ new Date(0);
+    month = parseInt(token[1], 10) - 1;
+    var day = parseInt(token[2], 10);
+    if (!validateDate(year, month, day)) {
+      return /* @__PURE__ */ new Date(NaN);
+    }
+    date.setUTCFullYear(year, month, day);
+    return date;
+  }
+  token = patterns2.Www.exec(dateString);
+  if (token) {
+    week = parseInt(token[1], 10) - 1;
+    if (!validateWeekDate(year, week)) {
+      return /* @__PURE__ */ new Date(NaN);
+    }
+    return dayOfISOWeekYear(year, week);
+  }
+  token = patterns2.WwwD.exec(dateString);
+  if (token) {
+    week = parseInt(token[1], 10) - 1;
+    var dayOfWeek = parseInt(token[2], 10) - 1;
+    if (!validateWeekDate(year, week, dayOfWeek)) {
+      return /* @__PURE__ */ new Date(NaN);
+    }
+    return dayOfISOWeekYear(year, week, dayOfWeek);
+  }
+  return null;
+}
+function parseTime(timeString) {
+  var token;
+  var hours;
+  var minutes;
+  token = patterns2.HH.exec(timeString);
+  if (token) {
+    hours = parseFloat(token[1].replace(",", "."));
+    if (!validateTime(hours)) {
+      return NaN;
+    }
+    return hours % 24 * MILLISECONDS_IN_HOUR2;
+  }
+  token = patterns2.HHMM.exec(timeString);
+  if (token) {
+    hours = parseInt(token[1], 10);
+    minutes = parseFloat(token[2].replace(",", "."));
+    if (!validateTime(hours, minutes)) {
+      return NaN;
+    }
+    return hours % 24 * MILLISECONDS_IN_HOUR2 + minutes * MILLISECONDS_IN_MINUTE2;
+  }
+  token = patterns2.HHMMSS.exec(timeString);
+  if (token) {
+    hours = parseInt(token[1], 10);
+    minutes = parseInt(token[2], 10);
+    var seconds = parseFloat(token[3].replace(",", "."));
+    if (!validateTime(hours, minutes, seconds)) {
+      return NaN;
+    }
+    return hours % 24 * MILLISECONDS_IN_HOUR2 + minutes * MILLISECONDS_IN_MINUTE2 + seconds * 1e3;
+  }
+  return null;
+}
+function dayOfISOWeekYear(isoWeekYear, week, day) {
+  week = week || 0;
+  day = day || 0;
+  var date = /* @__PURE__ */ new Date(0);
+  date.setUTCFullYear(isoWeekYear, 0, 4);
+  var fourthOfJanuaryDay = date.getUTCDay() || 7;
+  var diff = week * 7 + day + 1 - fourthOfJanuaryDay;
+  date.setUTCDate(date.getUTCDate() + diff);
+  return date;
+}
+var DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+var DAYS_IN_MONTH_LEAP_YEAR = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+function isLeapYearIndex(year) {
+  return year % 400 === 0 || year % 4 === 0 && year % 100 !== 0;
+}
+function validateDate(year, month, date) {
+  if (month < 0 || month > 11) {
+    return false;
+  }
+  if (date != null) {
+    if (date < 1) {
+      return false;
+    }
+    var isLeapYear = isLeapYearIndex(year);
+    if (isLeapYear && date > DAYS_IN_MONTH_LEAP_YEAR[month]) {
+      return false;
+    }
+    if (!isLeapYear && date > DAYS_IN_MONTH[month]) {
+      return false;
+    }
+  }
+  return true;
+}
+function validateDayOfYearDate(year, dayOfYear) {
+  if (dayOfYear < 1) {
+    return false;
+  }
+  var isLeapYear = isLeapYearIndex(year);
+  if (isLeapYear && dayOfYear > 366) {
+    return false;
+  }
+  if (!isLeapYear && dayOfYear > 365) {
+    return false;
+  }
+  return true;
+}
+function validateWeekDate(year, week, day) {
+  if (week < 0 || week > 52) {
+    return false;
+  }
+  if (day != null && (day < 0 || day > 6)) {
+    return false;
+  }
+  return true;
+}
+function validateTime(hours, minutes, seconds) {
+  if (hours != null && (hours < 0 || hours >= 25)) {
+    return false;
+  }
+  if (minutes != null && (minutes < 0 || minutes >= 60)) {
+    return false;
+  }
+  if (seconds != null && (seconds < 0 || seconds >= 60)) {
+    return false;
+  }
+  return true;
+}
+
+// node_modules/date-fns-tz/esm/zonedTimeToUtc/index.js
+var import_cloneObject = __toESM(require_cloneObject(), 1);
+function zonedTimeToUtc(date, timeZone, options) {
+  if (typeof date === "string" && !date.match(tzPattern_default)) {
+    var extendedOptions = (0, import_cloneObject.default)(options);
+    extendedOptions.timeZone = timeZone;
+    return toDate(date, extendedOptions);
+  }
+  var d = toDate(date, options);
+  var utc = newDateUTC(
+    d.getFullYear(),
+    d.getMonth(),
+    d.getDate(),
+    d.getHours(),
+    d.getMinutes(),
+    d.getSeconds(),
+    d.getMilliseconds()
+  ).getTime();
+  var offsetMilliseconds = tzParseTimezone(timeZone, new Date(utc));
+  return new Date(utc + offsetMilliseconds);
+}
+
+// node_modules/text-kit/lib/core.js
+function clamp(num, min, max) {
+  return num > max ? max : num < min ? min : num;
+}
+function core(text) {
+  const strLines = text.split(/^/gm);
+  const lines = strLines.length > 0 ? [0] : [];
+  strLines.slice(0, strLines.length - 1).forEach((l, i3) => {
+    lines.push(lines[i3] + l.length);
+  });
+  function eof() {
+    if (lines.length === 0) {
+      return { line: 1, column: 1, offset: 0 };
+    }
+    return {
+      line: lines.length,
+      column: text.length - lines[lines.length - 1] + 1,
+      offset: text.length
+    };
+  }
+  function bol(ln) {
+    const lineIndex = ln - 1;
+    if (lineIndex >= lines.length || lineIndex < 0) return null;
+    return { line: ln, column: 1, offset: lines[ln - 1] };
+  }
+  function eol(ln) {
+    if (ln > lines.length || ln < 1) return null;
+    const lastLine = ln === lines.length;
+    return lastLine ? eof() : toPoint(lines[ln] - 1);
+  }
+  function shift2(point2, offset) {
+    return toPoint(toIndex(point2) + offset);
+  }
+  function toPoint(index) {
+    if (index <= 0) return { line: 1, column: 1, offset: 0 };
+    if (index >= text.length) return eof();
+    let lineIndex = lines.findIndex((l) => l > index);
+    if (lineIndex < 0) {
+      lineIndex = lines.length;
+    }
+    return {
+      line: lineIndex,
+      column: index - lines[lineIndex - 1] + 1,
+      offset: index
+    };
+  }
+  function toIndex(point2) {
+    if (typeof point2 === "number") return clamp(point2, 0, text.length);
+    if (point2.offset) return clamp(point2.offset, 0, text.length);
+    const lineIndex = point2.line - 1;
+    if (lineIndex < 0 || lines.length === 0) return 0;
+    if (lineIndex >= lines.length) return text.length;
+    const i3 = lines[lineIndex] + point2.column - 1;
+    return Math.min(i3, text.length);
+  }
+  return {
+    get text() {
+      return text;
+    },
+    get numberOfLines() {
+      return lines.length;
+    },
+    shift: shift2,
+    toPoint,
+    toIndex,
+    bol,
+    eol
+  };
+}
+var core_default = core;
+
+// node_modules/text-kit/lib/utils/lines.js
+function lines_default(core2) {
+  function linePosition(start, end) {
+    let result = null;
+    if (typeof start === "number") {
+      result = linePosition(core2.toPoint(start));
+    } else {
+      const s = core2.bol(start.line);
+      const e = core2.eol(start.line);
+      if (!s || !e) return null;
+      result = {
+        start: s,
+        end: e
+      };
+    }
+    if (end && result) {
+      const endLR = linePosition(end);
+      if (!endLR) return null;
+      result.end = endLR.end;
     }
     return result;
   }
-  /**
-  Get the states that can follow this one through shift actions or
-  goto jumps. @internal
-  */
-  nextStates(state) {
-    let result = [];
-    for (let i = this.stateSlot(
-      state,
-      1
-      /* ParseState.Actions */
-    ); ; i += 3) {
-      if (this.data[i] == 65535) {
-        if (this.data[i + 1] == 1)
-          i = pair(this.data, i + 2);
-        else
-          break;
-      }
-      if ((this.data[i + 2] & 65536 >> 16) == 0) {
-        let value = this.data[i + 1];
-        if (!result.some((v, i2) => i2 & 1 && v == value))
-          result.push(this.data[i], value);
-      }
-    }
-    return result;
+  function endOfLine(ln) {
+    const pos = linePosition(ln);
+    if (!pos) return void 0;
+    return pos.end;
   }
-  /**
-  Configure the parser. Returns a new parser instance that has the
-  given settings modified. Settings not provided in `config` are
-  kept from the original parser.
-  */
-  configure(config) {
-    let copy = Object.assign(Object.create(_LRParser.prototype), this);
-    if (config.props)
-      copy.nodeSet = this.nodeSet.extend(...config.props);
-    if (config.top) {
-      let info = this.topRules[config.top];
-      if (!info)
-        throw new RangeError(`Invalid top rule name ${config.top}`);
-      copy.top = info;
+  const beginOfLine = (ln) => {
+    const pos = linePosition(ln);
+    if (!pos) return void 0;
+    return pos.start;
+  };
+  return {
+    ...core2,
+    linePosition,
+    endOfLine,
+    beginOfLine
+  };
+}
+
+// node_modules/text-kit/lib/utils/substring.js
+function addSubstring(core2) {
+  function substring(start, end) {
+    const { toIndex } = core2;
+    return core2.text.substring(toIndex(start), end && toIndex(end));
+  }
+  return {
+    ...core2,
+    substring
+  };
+}
+
+// node_modules/text-kit/lib/utils/index.js
+function enhance(core2) {
+  return addSubstring(lines_default(core2));
+}
+
+// node_modules/text-kit/lib/reader.js
+var PAIRS = [
+  ["{", "}"],
+  ["[", "]"],
+  ["(", ")"],
+  ["<", ">"]
+].reduce((all2, [l, r]) => {
+  return {
+    ...all2,
+    [l]: r,
+    [r]: l
+  };
+}, {});
+function reader(_core, range = {}) {
+  const core2 = enhance(_core);
+  let cursor = core2.toIndex(range.start || 0);
+  const end = core2.toIndex(range.end || Infinity);
+  const getChar = (offset = 0) => {
+    const index = cursor + offset;
+    if (index >= end || index < 0) return void 0;
+    return core2.text.charAt(index);
+  };
+  function getLine() {
+    const pos = core2.linePosition(cursor);
+    if (!pos) return null;
+    return core2.substring(cursor, pos.end);
+  }
+  function jump(point2) {
+    cursor = Math.min(end, core2.toIndex(point2));
+  }
+  const now = () => core2.toPoint(cursor);
+  function eat(param = "char") {
+    let value;
+    const position = {
+      start: core2.toPoint(cursor),
+      end: core2.toPoint(cursor)
+    };
+    if (cursor >= end) return void 0;
+    if (param === "char") {
+      value = getChar();
+      cursor += 1;
+    } else if (param === "line") {
+      const lineEnd = core2.linePosition(cursor);
+      const e = lineEnd === null ? end : Math.min(end, lineEnd.end.offset ?? end);
+      value = core2.substring(cursor, e);
+      cursor = e;
+    } else if (param === "whitespaces") {
+      return eat(/^[ \t]+/);
+    } else if (param === "newline") {
+      return eat(/^[\n\r]/);
+    } else if (typeof param === "number") {
+      const adv = Math.min(param, end - cursor);
+      value = core2.text.substring(cursor, cursor + adv);
+      cursor += adv;
+    } else {
+      const m = match(param);
+      if (!m) return;
+      if (m.position.end.offset !== void 0) cursor = m.position.end.offset;
+      value = m.result[0];
     }
-    if (config.tokenizers)
-      copy.tokenizers = this.tokenizers.map((t2) => {
-        let found = config.tokenizers.find((r) => r.from == t2);
-        return found ? found.to : t2;
+    position.end = core2.toPoint(cursor);
+    return {
+      position,
+      value: value || ""
+    };
+  }
+  function match(pattern, range2 = {}) {
+    const s = range2.start?.offset || cursor;
+    const e = range2.end?.offset || end;
+    const str = core2.text.substring(s, e);
+    const m = pattern.exec(str);
+    if (!m) return;
+    return {
+      result: m,
+      position: {
+        start: core2.toPoint(cursor + m.index),
+        end: core2.toPoint(cursor + m.index + m[0].length)
+      }
+    };
+  }
+  function findClosing(index = cursor) {
+    let cursor2 = core2.toIndex(index);
+    const opening = core2.text.charAt(cursor2);
+    if (!opening) return;
+    const closing = PAIRS[opening] || opening;
+    let balance = 1;
+    cursor2 += 1;
+    while (cursor2 < end) {
+      const char = core2.text.charAt(cursor2);
+      if (char === opening) {
+        balance += 1;
+      }
+      if (char === closing) {
+        if (opening !== closing) {
+          balance -= 1;
+        } else {
+          balance = 0;
+        }
+      }
+      if (balance === 0) {
+        return core2.toPoint(cursor2);
+      }
+      cursor2 += 1;
+    }
+  }
+  const isStartOfLine = () => {
+    return cursor === 0 || getChar(-1) === "\n";
+  };
+  function indexOf(str, range2 = {}) {
+    const s = range2.start?.offset || cursor;
+    const e = range2.end?.offset || core2.endOfLine(cursor)?.offset || end;
+    const substr = core2.text.substring(s, e);
+    const i3 = substr.indexOf(str);
+    if (i3 === -1) return null;
+    return core2.toPoint(cursor + i3);
+  }
+  return {
+    ...core2,
+    getChar,
+    getLine,
+    eat,
+    jump,
+    match,
+    indexOf,
+    findClosing,
+    isStartOfLine,
+    now: () => {
+      return now();
+    },
+    beginOfLine: () => core2.beginOfLine(cursor),
+    endOfLine: () => core2.endOfLine(cursor),
+    /**
+     * Read a range of text
+     * @param {Partial<Range>} [range={}]
+     */
+    read: (range2 = {}) => {
+      return reader(_core, {
+        start: range2.start || cursor,
+        end: range2.end || end
       });
-    if (config.specializers) {
-      copy.specializers = this.specializers.slice();
-      copy.specializerSpecs = this.specializerSpecs.map((s, i) => {
-        let found = config.specializers.find((r) => r.from == s.external);
-        if (!found)
-          return s;
-        let spec = Object.assign(Object.assign({}, s), { external: found.to });
-        copy.specializers[i] = getSpecializer(spec);
-        return spec;
+    }
+  };
+}
+var reader_default = reader;
+
+// node_modules/text-kit/index.js
+function read(text, range = {}) {
+  return reader_default(core_default(text), range);
+}
+
+// node_modules/orga/dist/timestamp.js
+var parse = (input, { timezone = Intl.DateTimeFormat().resolvedOptions().timeZone } = {}) => {
+  const { match, eat, getChar, jump } = read(input);
+  eat("whitespaces");
+  const timestamp = () => {
+    const opening = eat(/[<[]/g);
+    if (!opening)
+      return;
+    const _active = opening.value === "<";
+    const { value: _date } = eat(/\d{4}-\d{2}-\d{2}/);
+    let date = _date;
+    eat("whitespaces");
+    let end;
+    const { value: _day } = eat(/[a-zA-Z]+/);
+    eat("whitespaces");
+    const time = match(/(\d{2}:\d{2})(?:-(\d{2}:\d{2}))?/);
+    if (time) {
+      date = `${_date} ${time.result[1]}`;
+      if (time.result[2]) {
+        end = `${_date} ${time.result[2]}`;
+      }
+      jump(time.position.end);
+    }
+    const closing = getChar();
+    if (opening.value === "[" && closing === "]" || opening.value === "<" && closing === ">") {
+      eat("char");
+      return {
+        date: zonedTimeToUtc(date, timezone),
+        end: end ? zonedTimeToUtc(end, timezone) : void 0
+      };
+    }
+  };
+  const ts = timestamp();
+  if (!ts)
+    return;
+  if (!ts.end) {
+    const doubleDash = eat(/--/);
+    if (doubleDash) {
+      const end = timestamp();
+      if (end) {
+        ts.end = end.date;
+      }
+    }
+  }
+  return ts;
+};
+
+// node_modules/orga/dist/tokenize/block.js
+var block_default2 = (reader2) => {
+  const { match, eat, endOfLine, jump } = reader2;
+  const ws = eat("whitespaces");
+  const b = match(/#\+begin_([^\s\n]+)\s*(.*)$/imy, { end: endOfLine() });
+  if (b) {
+    eat("line");
+    const params = b.result[2].split(" ").map((p) => p.trim()).filter(String);
+    return [
+      {
+        type: "block.begin",
+        name: b.result[1],
+        params,
+        position: { ...b.position }
+      }
+    ];
+  }
+  const e = match(/#\+end_([^\s\n]+)\s*$/imy, { end: endOfLine() });
+  if (e) {
+    reader2.eat("line");
+    return [
+      {
+        type: "block.end",
+        name: e.result[1],
+        position: { ...e.position }
+      }
+    ];
+  }
+  ws && jump(ws.position.start);
+};
+
+// node_modules/orga/dist/tokenize/comment.js
+var comment_default = ({ match, eat, jump }) => {
+  const ws = eat("whitespaces");
+  if (match(/^#\s/y)) {
+    const comment2 = match(/^#\s+(.*)$/my);
+    if (comment2) {
+      eat("line");
+      return {
+        type: "comment",
+        position: comment2.position,
+        value: comment2.result[1]
+      };
+    }
+  }
+  ws && jump(ws.position.start);
+};
+
+// node_modules/orga/dist/tokenize/drawer.js
+var drawer_default2 = (reader2) => {
+  const { match, jump, eat } = reader2;
+  const ws = eat("whitespaces");
+  const drawerReg = /:(\w+):(?=[ \t]*$)/my;
+  const m = match(drawerReg);
+  if (m) {
+    jump(m.position.end);
+    const name2 = m.result[1];
+    eat("whitespaces");
+    if (name2.toLowerCase() === "end") {
+      return [
+        {
+          type: "drawer.end",
+          position: m.position
+        }
+      ];
+    } else {
+      return [
+        {
+          type: "drawer.begin",
+          name: name2,
+          position: m.position
+        }
+      ];
+    }
+  }
+  ws && jump(ws.position.start);
+  return [];
+};
+
+// node_modules/orga/dist/tokenize/empty.js
+function empty_default({ isStartOfLine, getLine, eat }) {
+  const tokens = [];
+  while (isStartOfLine()) {
+    const l = getLine();
+    if (l === null || l.replace(/\s/g, "").length > 0)
+      break;
+    const line = eat("line");
+    if (!line)
+      break;
+    tokens.push({
+      type: "emptyLine",
+      position: line.position
+    });
+    const nl = eat("newline");
+    if (!nl)
+      break;
+    tokens.push({
+      type: "newline",
+      position: nl.position
+    });
+  }
+  return tokens;
+}
+
+// node_modules/orga/dist/tokenize/inline/footnote.js
+var tokFootnoteRefernece = (reader2) => {
+  const tokens = [];
+  const { eat, now, jump } = reader2;
+  const fnb = eat(/^\[fn:/);
+  if (!fnb)
+    return;
+  tokens.push({
+    type: "opening",
+    element: "footnote.reference",
+    position: fnb.position
+  });
+  const closing = reader2.findClosing(fnb.position.start);
+  if (!closing)
+    return;
+  const label = eat(/^[\w_-]+/);
+  if (label) {
+    tokens.push({
+      type: "footnote.label",
+      label: label.value,
+      position: label.position
+    });
+  }
+  if (label && now().offset === closing.offset) {
+    tokens.push({
+      type: "closing",
+      element: "footnote.reference",
+      position: eat().position
+    });
+    return tokens;
+  }
+  if (!eat(/^:/))
+    return;
+  const defRange = {
+    start: now(),
+    end: closing
+  };
+  const more = tokenize(reader2.read(defRange));
+  tokens.push(...more);
+  jump(closing);
+  tokens.push({
+    type: "closing",
+    element: "footnote.reference",
+    position: eat().position
+  });
+  return tokens;
+};
+var footnote_default2 = tokFootnoteRefernece;
+
+// node_modules/orga/dist/uri.js
+var URL_PATTERN = /(?:([a-z][a-z0-9+.-]*):)?(.*)/i;
+var isFilePath = (str) => {
+  return str && /^\.{0,2}\//.test(str);
+};
+var uri_default = (link) => {
+  const m = URL_PATTERN.exec(link);
+  if (!m)
+    return void 0;
+  const protocol = (m[1] || (isFilePath(m[2]) ? `file` : `internal`)).toLowerCase();
+  let value = m[2];
+  if (/https?/.test(protocol)) {
+    value = `${protocol}:${value}`;
+  }
+  let search;
+  if (protocol === "file") {
+    const m2 = /(.*?)::(.*)/.exec(value);
+    if (m2?.[1] && m2[2]) {
+      value = m2[1];
+      search = parseInt(m2[2], 10);
+      search = Number.isInteger(search) ? search : m2[2];
+    }
+  }
+  return { protocol, value, search };
+};
+
+// node_modules/orga/dist/tokenize/inline/text.js
+var MARKERS = {
+  "*": "bold",
+  "=": "verbatim",
+  "/": "italic",
+  "+": "strikeThrough",
+  _: "underline",
+  "~": "code"
+};
+var tokenizeText = (bol = void 0) => (reader2) => {
+  const tokens = [];
+  const { now, eat, jump, getChar, findClosing, substring } = reader2;
+  const marker = getChar();
+  const style = MARKERS[marker];
+  if (!style)
+    return;
+  const pre = getChar(-1);
+  const isBOL = bol && bol.offset === now().offset || now().column === 1;
+  if (!isBOL && !/[\s({'"]/.test(pre))
+    return;
+  const tokenStart = now();
+  const closing = findClosing(now());
+  if (!closing)
+    return;
+  eat();
+  const valueStart = now();
+  if (getChar().match(/\s/))
+    return;
+  jump(closing);
+  if (getChar(-1).match(/\s/))
+    return;
+  const post = getChar(1);
+  if (post && ` 	
+-.,;:!?')}["`.indexOf(post) === -1)
+    return;
+  const valueEnd = now();
+  eat();
+  tokens.push({
+    type: "text",
+    style,
+    value: substring(valueStart, valueEnd),
+    position: { start: tokenStart, end: now() }
+  });
+  return tokens;
+};
+var text_default = tokenizeText;
+
+// node_modules/orga/dist/tokenize/inline/link.js
+var tokenizeLink = (reader2) => {
+  const tokens = [];
+  const { eat, findClosing, jump, getChar, now } = reader2;
+  if (getChar() !== "[") {
+    return;
+  }
+  const linkOpening = eat("char");
+  tokens.push({
+    type: "opening",
+    element: "link",
+    position: linkOpening.position
+  });
+  const linkClosing = findClosing(linkOpening.position.start);
+  if (!linkClosing)
+    return;
+  if (getChar() !== "[") {
+    return;
+  }
+  const pathOpening = eat("char");
+  const pathClosing = findClosing(pathOpening.position.start);
+  if (!pathClosing)
+    return;
+  const linkInfo = uri_default(reader2.substring(pathOpening.position.end, pathClosing));
+  if (!linkInfo)
+    return;
+  jump(pathClosing);
+  eat("char");
+  tokens.push({
+    type: "link.path",
+    ...linkInfo,
+    position: {
+      start: pathOpening.position.start,
+      end: now()
+    }
+  });
+  if (getChar() === "[") {
+    const descClosing = findClosing();
+    if (!descClosing) {
+      return;
+    }
+    eat();
+    const desc = tokenize(reader2.read({ end: descClosing }), [
+      text_default(now())
+    ]);
+    tokens.push(...desc);
+  }
+  jump(linkClosing);
+  tokens.push({
+    type: "closing",
+    element: "link",
+    position: eat().position
+  });
+  return tokens;
+};
+var link_default = tokenizeLink;
+
+// node_modules/orga/dist/tokenize/inline/math.js
+var tokenizeMath = (reader2) => {
+  const { now, eat, getChar, jump, substring, match } = reader2;
+  const tokens = [];
+  const tokenStart = now();
+  let closingMatch;
+  if (getChar() === "\\") {
+    eat();
+    const opening = getChar();
+    if (opening === "(") {
+      closingMatch = /\\\)/;
+    } else if (opening === "[") {
+      closingMatch = /\\]/;
+    } else
+      return;
+    eat();
+  } else if (getChar() === "$") {
+    eat();
+    if (getChar() === "$") {
+      eat();
+      closingMatch = /\$\$/;
+    } else
+      return;
+  }
+  if (!closingMatch)
+    return;
+  const valueStart = now();
+  const m = match(closingMatch);
+  if (!m)
+    return;
+  const valueEnd = m.position.start;
+  jump(m.position.end);
+  const tokenEnd = now();
+  tokens.push({
+    type: "text",
+    style: "math",
+    value: substring(valueStart, valueEnd),
+    position: { start: tokenStart, end: tokenEnd }
+  });
+  return tokens;
+};
+var math_default = tokenizeMath;
+
+// node_modules/orga/dist/tokenize/inline/index.js
+var ALL = [
+  footnote_default2,
+  link_default,
+  math_default,
+  text_default()
+];
+var tokenize = (reader2, tokenizers = ALL, { ignoring } = { ignoring: [] }) => {
+  const { now, eat, jump, substring, getChar, toPoint } = reader2;
+  const _tokens = [];
+  let cursor = now().offset;
+  const push = (...tokens) => {
+    if (tokens.length === 0)
+      return;
+    const textEnd = tokens[0].position.start;
+    if (cursor < textEnd.offset) {
+      _tokens.push({
+        type: "text",
+        value: substring(cursor, textEnd),
+        position: { start: toPoint(cursor), end: { ...textEnd } }
       });
     }
-    if (config.contextTracker)
-      copy.context = config.contextTracker;
-    if (config.dialect)
-      copy.dialect = this.parseDialect(config.dialect);
-    if (config.strict != null)
-      copy.strict = config.strict;
-    if (config.wrap)
-      copy.wrappers = copy.wrappers.concat(config.wrap);
-    if (config.bufferLength != null)
-      copy.bufferLength = config.bufferLength;
-    return copy;
-  }
-  /**
-  Tells you whether any [parse wrappers](#lr.ParserConfig.wrap)
-  are registered for this parser.
-  */
-  hasWrappers() {
-    return this.wrappers.length > 0;
-  }
-  /**
-  Returns the name associated with a given term. This will only
-  work for all terms when the parser was generated with the
-  `--names` option. By default, only the names of tagged terms are
-  stored.
-  */
-  getName(term) {
-    return this.termNames ? this.termNames[term] : String(term <= this.maxNode && this.nodeSet.types[term].name || term);
-  }
-  /**
-  The eof term id is always allocated directly after the node
-  types. @internal
-  */
-  get eofTerm() {
-    return this.maxNode + 1;
-  }
-  /**
-  The type of top node produced by the parser.
-  */
-  get topNode() {
-    return this.nodeSet.types[this.top[1]];
-  }
-  /**
-  @internal
-  */
-  dynamicPrecedence(term) {
-    let prec2 = this.dynamicPrecedences;
-    return prec2 == null ? 0 : prec2[term] || 0;
-  }
-  /**
-  @internal
-  */
-  parseDialect(dialect) {
-    let values = Object.keys(this.dialects), flags = values.map(() => false);
-    if (dialect)
-      for (let part of dialect.split(" ")) {
-        let id = values.indexOf(part);
-        if (id >= 0)
-          flags[id] = true;
+    cursor = tokens[tokens.length - 1].position.end.offset;
+    _tokens.push(...tokens);
+  };
+  main: while (getChar()) {
+    const newline = eat("newline");
+    if (newline) {
+      push({
+        type: "newline",
+        position: newline.position
+      });
+      break;
+    }
+    for (const t2 of tokenizers) {
+      const r = reader2.read();
+      const tokens = t2(r);
+      if (tokens) {
+        push(...Array.isArray(tokens) ? tokens : [tokens]);
+        jump(r.now());
+        continue main;
       }
-    let disabled = null;
-    for (let i = 0; i < values.length; i++)
-      if (!flags[i]) {
-        for (let j = this.dialects[values[i]], id; (id = this.data[j++]) != 65535; )
-          (disabled || (disabled = new Uint8Array(this.maxTerm + 1)))[id] = 1;
-      }
-    return new Dialect(dialect, flags, disabled);
+    }
+    eat();
   }
-  /**
-  Used by the output of the parser generator. Not available to
-  user code. @hide
-  */
-  static deserialize(spec) {
-    return new _LRParser(spec);
+  if (cursor < now().offset) {
+    const value = substring(cursor, reader2.now());
+    _tokens.push({
+      type: "text",
+      value,
+      position: { start: toPoint(cursor), end: reader2.now() }
+    });
+  }
+  return _tokens;
+};
+
+// node_modules/orga/dist/tokenize/footnote.js
+var footnote_default3 = (reader2) => {
+  const { isStartOfLine, match, jump, eat } = reader2;
+  if (!isStartOfLine())
+    return;
+  let tokens = [];
+  const m = match(/^\[fn:([^\]]+)\](?=\s)/y);
+  if (!m)
+    return [];
+  tokens.push({
+    type: "footnote.label",
+    label: m.result[1],
+    position: m.position
+  });
+  jump(m.position.end);
+  eat("whitespaces");
+  tokens = tokens.concat(tokenize(reader2));
+  return tokens;
+};
+
+// node_modules/orga/dist/tokenize/headline.js
+var headline_default2 = (todo) => (reader2) => {
+  const { isStartOfLine, match, now, eol, eat, jump, substring, endOfLine } = reader2;
+  if (!isStartOfLine() || !match(/^\*+[ \t]+/my))
+    return;
+  const todos = todo.keywords;
+  let buffer = [];
+  const stars = eat(/^\*+(?=[ \t])/);
+  if (!stars)
+    throw Error("not gonna happen");
+  buffer.push({
+    type: "stars",
+    level: stars.value.length,
+    position: {
+      start: stars.position.start,
+      end: eat("whitespaces").position.start
+    }
+  });
+  const keyword3 = eat(RegExp(`${todos.map(encodeURIComponent).join("|")}(?=[ 	])`, "y"));
+  if (keyword3) {
+    buffer.push({
+      type: "todo",
+      keyword: keyword3.value,
+      actionable: todo.actionable(keyword3.value),
+      position: {
+        start: keyword3.position.start,
+        end: eat("whitespaces").position.start
+      }
+    });
+  }
+  const priority = eat(/^\[#(A|B|C)\](?=[ \t])/y);
+  if (priority) {
+    buffer.push({
+      type: "priority",
+      ...priority,
+      position: {
+        start: priority.position.start,
+        end: eat("whitespaces").position.start
+      }
+    });
+  }
+  const tags3 = match(/[ \t]+(:(?:[\w@_#%-]+:)+)[ \t]*$/m, {
+    end: endOfLine()
+  });
+  let contentEnd = eol(now().line);
+  if (tags3) {
+    contentEnd = tags3.position.start;
+  }
+  const r = reader2.read({ end: contentEnd });
+  const tokens = tokenize(r);
+  jump(r.now());
+  buffer = buffer.concat(tokens);
+  if (tags3) {
+    eat("whitespaces");
+    const tagsPosition = { start: now(), end: tags3.position.end };
+    const s = substring(tagsPosition.start, tagsPosition.end);
+    buffer.push({
+      type: "tags",
+      tags: s.split(":").map((t2) => t2.trim()).filter(Boolean),
+      position: { start: now(), end: tags3.position.end }
+    });
+    jump(tags3.position.end);
+  }
+  return buffer;
+};
+
+// node_modules/orga/dist/tokenize/hr.js
+var hr_default = ({ eat }) => {
+  const hr = eat(/^\s*-{5,}\s*$/my);
+  if (hr) {
+    return {
+      type: "hr",
+      position: hr.position
+    };
   }
 };
-function pair(data, off) {
-  return data[off] | data[off + 1] << 16;
-}
-function findFinished(stacks) {
-  let best = null;
-  for (let stack of stacks) {
-    let stopped = stack.p.stoppedAt;
-    if ((stack.pos == stack.p.stream.end || stopped != null && stack.pos > stopped) && stack.p.parser.stateFlag(
-      stack.state,
-      2
-      /* StateFlag.Accepting */
-    ) && (!best || best.score < stack.score))
-      best = stack;
+
+// node_modules/orga/dist/tokenize/keyword.js
+var keyword_default2 = (reader2) => {
+  const keyword3 = reader2.match(/^#\+(\w+):(?:[ \t]+(.*))?$/my);
+  if (keyword3) {
+    reader2.eat("line");
+    const tokens = [
+      {
+        type: "keyword",
+        key: keyword3.result[1],
+        value: keyword3.result[2] ?? "",
+        position: keyword3.position
+      }
+    ];
+    const nl = reader2.eat("newline");
+    if (nl) {
+      tokens.push({
+        type: "newline",
+        position: nl.position
+      });
+    }
+    return tokens;
   }
-  return best;
-}
-function getSpecializer(spec) {
-  if (spec.external) {
-    let mask = spec.extend ? 1 : 0;
-    return (value, stack) => spec.external(value, stack) << 1 | mask;
+};
+
+// node_modules/orga/dist/tokenize/latex.js
+var latex_default2 = (reader2) => {
+  const { match, eat, endOfLine } = reader2;
+  const b = match(/\\begin\{([a-zA-Z0-9*]+)\}\s*$/imy, { end: endOfLine() });
+  if (b) {
+    eat("line");
+    return [
+      {
+        type: "latex.begin",
+        name: b.result[1],
+        position: { ...b.position }
+      }
+    ];
   }
-  return spec.get;
+  const e = match(/\\end\{([a-zA-Z0-9*]+)\}\s*$/imy, { end: endOfLine() });
+  if (e) {
+    reader2.eat("line");
+    return [
+      {
+        type: "latex.end",
+        name: e.result[1],
+        position: { ...e.position }
+      }
+    ];
+  }
+};
+
+// node_modules/orga/dist/tokenize/list.js
+var list_default2 = (reader2) => {
+  const { now, match, eat, jump, substring, endOfLine } = reader2;
+  const ws = eat("whitespaces");
+  let tokens = [];
+  const indent = now().column - 1;
+  const bullet = match(/^([-+]|\d+[.)])(?=\s)/y);
+  if (!bullet) {
+    ws && jump(ws.position.start);
+    return [];
+  }
+  tokens.push({
+    type: "list.item.bullet",
+    indent,
+    ordered: /^\d/.test(bullet.result[1]),
+    position: bullet.position
+  });
+  jump(bullet.position.end);
+  eat("whitespaces");
+  const checkbox = match(/^\[(x|X|-| )\](?=\s)/y);
+  if (checkbox) {
+    tokens.push({
+      type: "list.item.checkbox",
+      checked: checkbox.result[1] !== " ",
+      position: checkbox.position
+    });
+    jump(checkbox.position.end);
+  }
+  eat("whitespaces");
+  const tagMark = match(/\s+::\s+/, { end: endOfLine() });
+  if (tagMark) {
+    const pos = { start: now(), end: tagMark.position.start };
+    tokens.push({
+      type: "list.item.tag",
+      value: substring(pos.start, pos.end),
+      position: pos
+    });
+    jump(tagMark.position.end);
+  }
+  tokens = tokens.concat(tokenize(reader2));
+  return tokens;
+};
+
+// node_modules/orga/dist/tokenize/planning.js
+var planning_default2 = ({ keywords, timezone }) => (reader2) => {
+  const { now, match, eat, substring, getLine, jump } = reader2;
+  const ws = eat("whitespaces");
+  const pattern = `(${keywords.join("|")}):`;
+  if (!match(RegExp(pattern, "y"))) {
+    ws && jump(ws.position.start);
+    return;
+  }
+  const currentLine = getLine();
+  const { line, column, offset } = now();
+  const getLocation = (_offset) => ({
+    line,
+    column: column + _offset,
+    offset: offset + _offset
+  });
+  const all2 = [];
+  const parseLastTimestamp = (end) => {
+    if (all2.length === 0)
+      return;
+    const { type, position } = all2[all2.length - 1];
+    if (!position)
+      throw Error(`position is ${position}`);
+    if (type !== "planning.keyword")
+      return;
+    const endLocation = getLocation(end);
+    const timestampPosition = { start: position.end, end: endLocation };
+    const value = substring(timestampPosition.start, timestampPosition.end);
+    all2.push({
+      type: "planning.timestamp",
+      value: parse(value, { timezone }),
+      position: timestampPosition
+    });
+  };
+  const p = RegExp(pattern, "g");
+  for (; ; ) {
+    const m = p.exec(currentLine);
+    if (m === null)
+      break;
+    parseLastTimestamp(m.index);
+    all2.push({
+      type: "planning.keyword",
+      value: m[1],
+      position: {
+        start: getLocation(m.index),
+        end: getLocation(p.lastIndex)
+      }
+    });
+  }
+  parseLastTimestamp(currentLine.length);
+  eat("line");
+  return all2;
+};
+
+// node_modules/orga/dist/tokenize/table.js
+var table_default2 = (reader2) => {
+  const { eat, getChar, jump, endOfLine, indexOf } = reader2;
+  const ws = eat("whitespaces");
+  const char = getChar();
+  if (char !== "|") {
+    ws && jump(ws.position.start);
+    return [];
+  }
+  if (getChar(1) === "-") {
+    const hr = eat("line");
+    const tokens2 = [{ type: "table.hr", position: hr.position }];
+    const nl = eat("newline");
+    if (nl)
+      tokens2.push({ type: "newline", position: nl.position });
+    return tokens2;
+  }
+  const startColumnSeparator = {
+    type: "table.columnSeparator",
+    position: eat().position
+  };
+  const tokens = [];
+  const tokCells = () => {
+    const pipe = indexOf("|");
+    const end = pipe || endOfLine();
+    if (!end)
+      throw new Error(`what is happening: ${end}`);
+    const inline = tokenize(reader2.read({ end }));
+    tokens.push(...inline);
+    jump(end);
+    if (pipe) {
+      const c = eat("char");
+      tokens.push({
+        type: "table.columnSeparator",
+        position: c.position
+      });
+      tokCells();
+    }
+    const nl = eat("newline");
+    if (nl) {
+      tokens.push({
+        type: "newline",
+        position: nl.position
+      });
+    }
+  };
+  tokCells();
+  return [startColumnSeparator, ...tokens];
+};
+
+// node_modules/orga/dist/tokenize/index.js
+var PLANNING_KEYWORDS = ["DEADLINE", "SCHEDULED", "CLOSED"];
+var tokenize2 = (text, options) => {
+  const { timezone, range, todo } = options;
+  const reader2 = read(text, range);
+  const { getChar } = reader2;
+  let tokens = [];
+  let cursor = 0;
+  const tokenizers = [
+    ({ getChar: getChar2, eat }) => getChar2() === "\n" && {
+      type: "newline",
+      position: eat("char").position
+    },
+    headline_default2(todo),
+    drawer_default2,
+    planning_default2({ keywords: PLANNING_KEYWORDS, timezone }),
+    keyword_default2,
+    block_default2,
+    latex_default2,
+    list_default2,
+    comment_default,
+    table_default2,
+    hr_default,
+    footnote_default3
+  ];
+  function tok() {
+    const all2 = empty_default(reader2);
+    if (!getChar())
+      return all2;
+    for (const t2 of tokenizers) {
+      const result = t2(reader2);
+      if (!result)
+        continue;
+      const tokens2 = Array.isArray(result) ? result : [result];
+      if (tokens2.length > 0) {
+        return [...all2, ...tokens2];
+      }
+    }
+    const currentLine = reader2.read({ end: reader2.endOfLine() });
+    const inlineTokens = tokenize(currentLine);
+    reader2.jump(currentLine.now());
+    return [...all2, ...inlineTokens];
+  }
+  const peek = (offset = 0) => {
+    const pos = cursor + offset;
+    if (pos >= tokens.length) {
+      tokens = tokens.concat(tok());
+    }
+    return tokens[pos];
+  };
+  const modify = (f, offset = 0) => {
+    const pos = cursor + offset;
+    const token = peek(offset);
+    if (token !== void 0) {
+      tokens[pos] = f(token);
+    }
+  };
+  const _eat = (type = void 0) => {
+    const t2 = peek();
+    if (!t2)
+      return void 0;
+    if (!type || type === t2.type) {
+      cursor += 1;
+      return t2;
+    }
+    return void 0;
+  };
+  return {
+    peek,
+    eat: _eat,
+    eatAll(type) {
+      let count = 0;
+      while (_eat(type)) {
+        count += 1;
+      }
+      return count;
+    },
+    match(cond, _offset = 0) {
+      const token = peek();
+      if (!token)
+        return false;
+      if (typeof cond === "string") {
+        return token.type === cond;
+      }
+      return cond.test(token.type);
+    },
+    all(_max = void 0) {
+      let _all = [];
+      let tokens2 = tok();
+      while (tokens2.length > 0) {
+        _all = _all.concat(tokens2);
+        tokens2 = tok();
+      }
+      return _all;
+    },
+    save: () => cursor,
+    restore(point2) {
+      cursor = point2;
+    },
+    substring: (pos) => reader2.substring(pos.start, pos.end),
+    modify,
+    get now() {
+      const token = peek();
+      return reader2.toIndex(token?.position.start ?? Infinity);
+    },
+    toOffset: (point2) => reader2.toIndex(point2),
+    toPoint: (offset) => reader2.toPoint(offset),
+    get todo() {
+      return todo;
+    }
+  };
+};
+
+// node_modules/orga/dist/index.js
+var tokenize3 = (text, options = {}) => {
+  return tokenize2(text, { ...defaultLexerOptions, ...options });
+};
+function makeParser(text, options = {}) {
+  const { range, ..._options } = { ...defaultParserOptions, ...options };
+  const todo = todoManager(...getTodo(options.settings));
+  const start = range?.start;
+  const lexer = tokenize3(text, {
+    ..._options,
+    todo,
+    range: start ? { start, end: Infinity } : void 0
+  });
+  return parser(lexer, { ..._options, range });
+}
+function getSettings(text) {
+  const settings = {};
+  const lexer = tokenize3(text);
+  let token = lexer.peek();
+  while (token) {
+    if (token.type === "keyword") {
+      const k = token.key.toLowerCase();
+      const v = token.value.trim();
+      const existing = settings[k];
+      if (existing) {
+        if (Array.isArray(existing)) {
+          existing.push(v);
+        } else if (typeof existing === "string") {
+          settings[k] = [existing, v];
+        }
+      } else {
+        settings[k] = v;
+      }
+      lexer.eat();
+    } else if (token.type === "newline" || token.type === "emptyLine") {
+      lexer.eat();
+    } else {
+      break;
+    }
+    token = lexer.peek();
+  }
+  return settings;
+}
+function getTodo(settings) {
+  const todo = settings?.todo;
+  if (Array.isArray(todo))
+    return todo;
+  if (typeof todo === "string")
+    return [todo];
+  return ["TODO DONE"];
 }
 
-// srv/static/js/editor-demo/lang/orgSubsetParser.js
-var parser = LRParser.deserialize({
-  version: 14,
-  states: "!^QQOPOOOOOO'#C^'#C^OOOO'#C_'#C_OOOO'#C`'#C`OOOO'#Ca'#CaOOOO'#Cb'#CbOOOO'#Cc'#CcOOOO'#Cd'#CdQQOPOOOOOO-E6b-E6b",
-  stateData: "n~OYPOZQO[RO]SO^TO_UO~OYZ[]_^]~",
-  goto: "dXPPYYYYYY^TVOWQWORXW",
-  nodeNames: "\u26A0 OrgDocument HeadingLine BlockBeginLine BlockEndLine ListItemLine ParagraphLine BlankLine",
-  maxTerm: 15,
-  skippedNodes: [0],
-  repeatNodeCount: 1,
-  tokenData: "5X~RaOX!WXY#TYZ4|Z]!W]^5R^p!Wpq#Tqs!Wst$ltz!Wz{2W{|3{|}!W}!O3{!O;'S!W;'S;=`!}<%lO!W~!]V^~OY!WYZ!rZ]!W]^!w^;'S!W;'S;=`!}<%lO!W~!wO^~~!zPYZ!r~#QP;=`<%l!W~#Ya^~OX!WXY#TYZ$_Z]!W]^$f^p!Wpq#Tqs!Wst$ltz!Wz{2W{|3{|}!W}!O3{!O;'S!W;'S;=`!}<%lO!W~$fO_~^~~$iPYZ$_~$qX^~OY!WYZ!rZ]!W]^!w^{!W{|%^|;'S!W;'S;=`!}<%lO!W~%c_^~OY!WYZ!rZ]!W]^!w^!d!W!d!e&b!e!g!W!g!h*y!h#U!W#U#V.O#V#X!W#X#Y0t#Y;'S!W;'S;=`!}<%lO!W~&gX^~OY!WYZ!rZ]!W]^!w^!g!W!g!h'S!h;'S!W;'S;=`!}<%lO!W~'XX^~OY!WYZ!rZ]!W]^!w^!i!W!i!j't!j;'S!W;'S;=`!}<%lO!W~'yX^~OY!WYZ!rZ]!W]^!w^!k!W!k!l(f!l;'S!W;'S;=`!}<%lO!W~(kX^~OY!WYZ!rZ]!W]^!w^!p!W!p!q)W!q;'S!W;'S;=`!}<%lO!W~)]X^~OY!WYZ!rZ]!W]^!w^#R!W#R#S)x#S;'S!W;'S;=`!}<%lO!W~*PVZ~^~OY)xYZ*fZ])x]^*m^;'S)x;'S;=`*s<%lO)x~*mOZ~^~~*pPYZ*f~*vP;=`<%l)x~+OX^~OY!WYZ!rZ]!W]^!w^!p!W!p!q+k!q;'S!W;'S;=`!}<%lO!W~+pX^~OY!WYZ!rZ]!W]^!w^!f!W!f!g,]!g;'S!W;'S;=`!}<%lO!W~,bX^~OY!WYZ!rZ]!W]^!w^#R!W#R#S,}#S;'S!W;'S;=`!}<%lO!W~-UV[~^~OY,}YZ-kZ],}]^-r^;'S,};'S;=`-x<%lO,}~-rO[~^~~-uPYZ-k~-{P;=`<%l,}~.TX^~OY!WYZ!rZ]!W]^!w^#X!W#X#Y.p#Y;'S!W;'S;=`!}<%lO!W~.uX^~OY!WYZ!rZ]!W]^!w^#Z!W#Z#[/b#[;'S!W;'S;=`!}<%lO!W~/gX^~OY!WYZ!rZ]!W]^!w^#]!W#]#^0S#^;'S!W;'S;=`!}<%lO!W~0XX^~OY!WYZ!rZ]!W]^!w^#b!W#b#c)W#c;'S!W;'S;=`!}<%lO!W~0yX^~OY!WYZ!rZ]!W]^!w^#b!W#b#c1f#c;'S!W;'S;=`!}<%lO!W~1kX^~OY!WYZ!rZ]!W]^!w^#W!W#W#X,]#X;'S!W;'S;=`!}<%lO!W~2_XY~^~OY2zYZ3hZ]2z]^3o^z2zz{2W{;'S2z;'S;=`3u<%lO2z~3RVY~^~OY2zYZ3hZ]2z]^3o^;'S2z;'S;=`3u<%lO2z~3oOY~^~~3rPYZ3h~3xP;=`<%l2z~4SV]~^~OY3{YZ4iZ]3{]^4p^;'S3{;'S;=`4v<%lO3{~4pO]~^~~4sPYZ4i~4yP;=`<%l3{~5RO_~~5UPYZ4|",
-  tokenizers: [0],
-  topRules: { "OrgDocument": [0, 1] },
-  tokenPrec: 22
+// node_modules/@orgajs/lezer/lib/nodes.js
+var i2 = 0;
+var nodes = Object.freeze({
+  none: i2++,
+  // block
+  document: i2++,
+  headline: i2++,
+  paragraph: i2++,
+  keyword: i2++,
+  block: i2++,
+  list: i2++,
+  html: i2++,
+  jsx: i2++,
+  // inline
+  stars: i2++,
+  todo: i2++,
+  done: i2++,
+  link: i2++,
+  marker: i2++,
+  bold: i2++,
+  italic: i2++,
+  code: i2++,
+  strikeThrough: i2++,
+  underline: i2++,
+  url: i2++,
+  blockBegin: i2++,
+  blockEnd: i2++,
+  // smaller
+  mark: i2++
 });
+var headlineProp = new NodeProp();
+var nodeTypes = Object.entries(nodes).map(
+  ([name2, id]) => NodeType.define({
+    id,
+    name: name2,
+    props: id >= nodes.stars ? [] : [[NodeProp.group, ["Block"]]],
+    top: name2 === "document"
+  })
+);
+var underline = Tag.define(tags.content);
+var orgHighlighting = styleTags({
+  "headline/...": tags.heading,
+  keyword: tags.attributeName,
+  link: tags.link,
+  "stars mark blockBegin blockEnd": tags.processingInstruction,
+  italic: tags.emphasis,
+  bold: tags.strong,
+  strikeThrough: tags.strikethrough,
+  paragraph: tags.content,
+  list: tags.list,
+  underline,
+  "html jsx code block": tags.monospace
+});
+var tags2 = {
+  ...tags,
+  underline
+};
+var nodeSet = new NodeSet(nodeTypes).extend(orgHighlighting);
+
+// node_modules/@orgajs/lezer/lib/fragments.js
+function fragmentCursor({ log, nodeSet: nodeSet2 }, fragments, input) {
+  let i3 = 0;
+  let cursor = null;
+  let fragment = fragments.length ? fragments[i3++] : null;
+  let fragmentEnd = -1;
+  return {
+    moveTo,
+    matches,
+    takeNodes
+  };
+  function nextFragment() {
+    fragment = i3 < fragments.length ? fragments[i3++] : null;
+    cursor = null;
+    fragmentEnd = -1;
+  }
+  function moveTo(pos, lineStart) {
+    while (fragment && fragment.to < pos) nextFragment();
+    if (!fragment || fragment.from > (pos ? pos - 1 : 0)) {
+      return false;
+    }
+    fragmentEnd = fragment.to;
+    if (fragmentEnd < 0) {
+      let end = fragment.to;
+      while (end > 0 && input.read(end - 1, end) !== "\n") end--;
+      fragmentEnd = end ? end - 1 : 0;
+    }
+    const c = cursor || fragment.tree.cursor();
+    if (!cursor) {
+      cursor = c;
+      c.firstChild();
+    }
+    const rPos = pos + fragment.offset;
+    while (c.to <= rPos) if (!c.parent()) return false;
+    for (; ; ) {
+      if (c.from >= rPos) return fragment.from <= lineStart;
+      if (!c.childAfter(rPos)) return false;
+    }
+  }
+  function matches(hash2) {
+    const tree = cursor?.tree;
+    const result = tree ? tree.prop(NodeProp.contextHash) === hash2 : false;
+    if (result) {
+      log("\u2705 fragment matches, reusing", {
+        hash: hash2,
+        np: tree?.prop(NodeProp.contextHash)
+      });
+    } else {
+      log("\u274C fragment does not match, not reusing", {
+        hash: hash2,
+        np: tree?.prop(NodeProp.contextHash)
+      });
+    }
+    return result;
+  }
+  function takeNodes(start, ranges, rangeI) {
+    const result = {
+      nodes: [],
+      positions: [],
+      taken: 0
+    };
+    log("takeNodes", start, ranges, rangeI);
+    if (!cursor || !fragment) return result;
+    const cur = cursor;
+    const off = fragment.offset;
+    let end = start;
+    let blockI = 0;
+    const fragEnd = fragmentEnd - (fragment.openEnd ? 1 : 0);
+    for (; ; ) {
+      if (cur.to - off > fragEnd) {
+        if (cur.type.isAnonymous && cur.firstChild()) continue;
+        log(
+          `stop takeNodes from ${cur.name}: fe: ${fragEnd} | ${fragmentEnd}, cur: ${cur.name}, cur.from: ${cur.from}, cur.to: ${cur.to}, off: ${off}`
+        );
+        break;
+      }
+      const pos = toRelative(cur.from - off, ranges);
+      if (cur.to - off <= ranges[rangeI].to) {
+        log(
+          `Fits in current range, name: ${cur.name}, pos: ${pos}, cur.from: ${cur.from}, cur.to: ${cur.to}`
+        );
+        const tree = cur.tree;
+        if (tree) {
+          result.nodes.push(tree);
+          result.positions.push(pos);
+        }
+      } else {
+        log("create dummy");
+        const dummy = new Tree(
+          nodeSet2.types[nodes.paragraph],
+          [],
+          [],
+          0
+          // cx.block.hashProp
+        );
+        result.nodes.push(dummy);
+        result.positions.push(pos);
+      }
+      if (cur.type.is("Block")) {
+        log("got block:", cur.type.name);
+        end = cur.to - off;
+        blockI = result.nodes.length;
+      }
+      if (!cur.nextSibling()) break;
+    }
+    log(`>> popping: ${blockI} / ${result.nodes.length}`);
+    log("node:", result.nodes.map((n) => n.type.name).join(","));
+    while (result.nodes.length > blockI) {
+      const n = result.nodes.pop();
+      log(".. pop non blocks", n?.type.name);
+      result.positions.pop();
+    }
+    result.taken = end - start;
+    return result;
+  }
+}
+function toRelative(abs, ranges) {
+  let pos = abs;
+  for (let i3 = 1; i3 < ranges.length; i3++) {
+    const gapFrom = ranges[i3 - 1].to, gapTo = ranges[i3].from;
+    if (gapFrom < abs) pos -= gapTo - gapFrom;
+  }
+  return pos;
+}
+
+// node_modules/@orgajs/lezer/lib/handlers.js
+var headlineProp2 = new NodeProp({ perNode: true });
+var documentProp = new NodeProp({
+  perNode: true
+  // deserialize: (str) => {
+  // 	console.log('deserialize', str)
+  // 	return str
+  // }
+});
+var handlers2 = {
+  document: (_s, doc2) => {
+    if (doc2.type !== "document") {
+      return false;
+    }
+    return {
+      id: nodes.document,
+      props: [[documentProp, doc2.properties]]
+    };
+  },
+  headline: (_s, node) => {
+    if (node.type === "headline") {
+      return {
+        id: nodes.headline,
+        props: [[headlineProp2, { level: node.level }]]
+      };
+    }
+    return false;
+  },
+  stars: () => nodes.stars,
+  todo: (_s, node) => {
+    if (node.type !== "todo") {
+      return false;
+    }
+    return nodes.todo;
+  },
+  "link.path": () => nodes.url,
+  // 'link.description': () => nodes.linkDescription,
+  link: () => nodes.link,
+  opening: () => nodes.mark,
+  closing: () => nodes.mark,
+  block: () => nodes.block,
+  html: () => nodes.html,
+  jsx: () => nodes.jsx,
+  "block.begin": () => nodes.blockBegin,
+  "block.end": () => nodes.blockEnd,
+  tags: () => nodes.marker,
+  keyword: () => nodes.keyword,
+  paragraph: () => nodes.paragraph,
+  list: () => nodes.list,
+  "list.item.bullet": () => nodes.marker,
+  text: (_, node) => {
+    if (node.type !== "text") {
+      return false;
+    }
+    switch (node.style) {
+      case "bold":
+        return nodes.bold;
+      case "italic":
+        return nodes.italic;
+      case "strikeThrough":
+        return nodes.strikeThrough;
+      case "code":
+        return nodes.code;
+      case "verbatim":
+        return nodes.code;
+      case "underline":
+        return nodes.underline;
+    }
+    return false;
+  }
+};
+
+// node_modules/@orgajs/lezer/lib/oast-to-lezer.js
+function createParseState(file, nodeSet2) {
+  const state = {
+    file,
+    ignore: ["newline", "emptyLine"],
+    nodeSet: nodeSet2,
+    handlers: handlers2,
+    one(node, parent, base2 = 0) {
+      return one(this, node, parent, base2);
+    },
+    all(parent, base2) {
+      return all(this, parent, base2);
+    }
+  };
+  return state;
+}
+function toLezer(tree, nodeSet2, file = null) {
+  const state = createParseState(file, nodeSet2);
+  const result = state.one(tree);
+  if (!result) {
+    throw new Error("no result");
+  }
+  const t2 = result.nodes[0];
+  const _props = tree.properties;
+  return t2;
+}
+function defaultUnknownHandler() {
+  return true;
+}
+function getRange(node) {
+  const start = node.position?.start.offset || 0;
+  const end = node.position?.end.offset || 0;
+  return [start, end - start];
+}
+function one(state, node, parent, base2 = 0) {
+  if (state.ignore.includes(node.type)) {
+    return state.all(node, base2);
+  }
+  const handler = state.handlers[node.type] || defaultUnknownHandler;
+  const seed = handler(state, node, parent);
+  if (typeof seed === "boolean") {
+    if (seed) {
+      return state.all(node, base2);
+    }
+    return null;
+  }
+  let [id, skip, props] = typeof seed === "number" ? [seed, false] : [seed.id, seed.skip, seed.props];
+  const [loc, len] = getRange(node);
+  const pos = loc - base2;
+  let nodes2 = [];
+  let positions = [];
+  if (!skip) {
+    const result2 = state.all(node, loc);
+    nodes2 = result2.nodes;
+    positions = result2.positions;
+  }
+  if (node.data?.hash !== void 0) {
+    if (!props) {
+      props = [];
+    }
+    props.push([NodeProp.contextHash, node.data.hash]);
+  }
+  const tree = new Tree(state.nodeSet.types[id], nodes2, positions, len, props);
+  const result = { nodes: [tree], positions: [pos] };
+  return result;
+}
+function all(state, parent, base2) {
+  const _nodes = [];
+  const _positions = [];
+  if ("children" in parent) {
+    let index = -1;
+    while (++index < parent.children.length) {
+      const node = parent.children[index];
+      const { nodes: nodes2, positions } = state.one(node, parent, base2) || {
+        nodes: [],
+        positions: []
+      };
+      _nodes.push(...nodes2);
+      _positions.push(...positions);
+    }
+  }
+  return {
+    nodes: _nodes,
+    positions: _positions
+  };
+}
+
+// node_modules/@orgajs/lezer/lib/tree.js
+function hash(type, value, parentHash = 0) {
+  return parentHash + (parentHash << 8) + type + (value << 4) | 0;
+}
+function treeBuilder(nodeSet2, type, value, from, parentHash, originalEnd) {
+  const children = [];
+  const positions = [];
+  const _hash = hash(type, value, parentHash);
+  const props = [[NodeProp.contextHash, _hash]];
+  return {
+    addChild,
+    addChildren,
+    takeChildren,
+    takeProps,
+    addProps: (p) => props.push(...p),
+    build,
+    hash: _hash
+  };
+  function addChild(child, pos) {
+    if (child.prop(NodeProp.contextHash) !== _hash)
+      child = new Tree(
+        child.type,
+        child.children,
+        child.positions,
+        child.length,
+        props
+      );
+    children.push(child);
+    positions.push(pos);
+  }
+  function addChildren(children2, positions2) {
+    for (let i3 = 0; i3 < children2.length; i3++)
+      addChild(children2[i3], positions2[i3]);
+  }
+  function takeChildren(tree, offset = 0) {
+    const cursor = tree.cursor();
+    if (!cursor.firstChild()) return;
+    do {
+      const child = cursor.tree;
+      if (!child) continue;
+      addChild(child, cursor.from + offset);
+    } while (cursor.nextSibling());
+  }
+  function takeProps(tree) {
+    const doc2 = tree.prop(documentProp);
+    if (doc2) {
+      props.push([documentProp, doc2]);
+    }
+  }
+  function build(end = originalEnd) {
+    const last = children.length - 1;
+    if (last >= 0)
+      end = Math.max(end, positions[last] + children[last].length + from);
+    const tree = new Tree(
+      nodeSet2.types[type],
+      children,
+      positions,
+      end - from
+    ).balance({
+      makeTree: (children2, positions2, length) => new Tree(NodeType.none, children2, positions2, length, props)
+    });
+    return tree;
+  }
+}
+
+// node_modules/@orgajs/lezer/lib/context.js
+function parseContext(config, input, _fragments, ranges) {
+  const { log, nodeSet: nodeSet2 } = config;
+  let cursor = ranges[0].from;
+  const end = ranges[ranges.length - 1].to;
+  const rangeI = 0;
+  let stoppedAt = null;
+  const full = input.read(0, input.length);
+  const builder = treeBuilder(nodeSet2, nodes.document, 0, cursor, 0, 0);
+  const fragments = _fragments.length ? fragmentCursor(config, _fragments, input) : null;
+  const settings = getSettings(full);
+  let parser4 = null;
+  function advance() {
+    log("advance called", cursor, end);
+    if (stoppedAt != null && cursor > stoppedAt) return builder.build();
+    if (cursor >= end) {
+      return builder.build(end);
+    }
+    if (fragments !== null && couldReuse(fragments)) {
+      const result = fragments.takeNodes(cursor, ranges, rangeI);
+      if (result.taken > 0) {
+        wrapUpParser();
+        builder.addChildren(result.nodes, result.positions);
+        cursor += result.taken;
+        return null;
+      } else {
+        log("took nothing");
+      }
+    }
+    if (!parser4) {
+      log("-- creating parser --", cursor, end);
+      parser4 = makeParser(full, {
+        range: { start: cursor, end },
+        settings,
+        flat: true
+      });
+    }
+    const document2 = parser4.advance();
+    if (typeof document2 === "number") {
+      cursor = document2;
+      return null;
+    }
+    wrapUpParser();
+    return null;
+  }
+  function wrapUpParser() {
+    if (!parser4) return;
+    const document2 = parser4.finish();
+    log(
+      `wrap up parser: ${document2.children.length}, ${document2.position?.start.offset}, ${document2.position?.end.offset}`
+    );
+    const tree = toLezer(document2, nodeSet2);
+    log(document2);
+    log(tree);
+    builder.takeChildren(tree, document2.position?.start.offset);
+    builder.takeProps(tree);
+    if (document2.position?.end.offset) cursor = document2.position.end.offset;
+    log("-- destroying parser --");
+    parser4 = null;
+  }
+  function couldReuse(fragments2) {
+    const hash2 = builder.hash;
+    if (!fragments2.moveTo(cursor, cursor)) return false;
+    if (!fragments2.matches(hash2)) return false;
+    return true;
+  }
+  return {
+    get parsedPos() {
+      log("parsedPos called", cursor);
+      return cursor;
+    },
+    advance,
+    stopAt(pos) {
+      log("stopAt called", pos, stoppedAt);
+      if (stoppedAt != null && stoppedAt < pos)
+        throw new RangeError("Can't move stoppedAt forward");
+      stoppedAt = pos;
+    },
+    get stoppedAt() {
+      return stoppedAt;
+    }
+  };
+}
+
+// node_modules/@orgajs/lezer/lib/index.js
+var OrgParser = class _OrgParser extends Parser {
+  /**
+   * @param {NodeSet} nodeSet
+   * @param {(...data: any[]) => void} [log]
+   */
+  constructor(nodeSet2, log = () => {
+  }) {
+    super();
+    this.nodeSet = nodeSet2;
+    this.log = log;
+  }
+  /**
+   * @param {Input} input
+   * @param {TreeFragment[]} fragments
+   * @param {{from: number, to: number}[]} ranges
+   * @returns {PartialParse}
+   */
+  createParse(input, fragments, ranges) {
+    const r = ranges.map((r2) => `${r2.from}-${r2.to}`).join(", ");
+    const frags = fragments.map(
+      (f) => `(${f.from}-${f.to}, offset: ${f.offset}, openEnd: ${f.openEnd})`
+    ).join(" ");
+    this.log(`createParse`, `ranges: (${r}), frags: [${frags}]`);
+    const parse2 = parseContext(this, input, fragments, ranges);
+    return parse2;
+  }
+  /**
+   * @param {OrgParserConfig} config
+   */
+  configure(config) {
+    let { nodeSet: nodeSet2 } = this;
+    const nodeTypes2 = nodeSet2.types.slice();
+    nodeSet2 = new NodeSet(nodeTypes2);
+    if (config.props && config.props.length > 0) {
+      nodeSet2 = nodeSet2.extend(...config.props);
+    }
+    return new _OrgParser(nodeSet2, this.log);
+  }
+};
+var parser2 = new OrgParser(
+  nodeSet,
+  console.log.bind(console, "orga-parser")
+);
+
+// node_modules/@orgajs/cm-lang/index.js
+var data = defineLanguageFacet({});
+function getHeadlineLevel(node) {
+  if (node.type.name !== "headline") return;
+  const stars = node.getChild("stars");
+  if (stars) {
+    const level = stars.to - stars.from;
+    return level;
+  }
+}
+function findSectionEnd(headerNode) {
+  const level = getHeadlineLevel(headerNode);
+  if (level === void 0) throw new Error("Not a headline");
+  let last = headerNode;
+  for (; ; ) {
+    const next = last.nextSibling;
+    if (!next) {
+      break;
+    }
+    const l = getHeadlineLevel(next);
+    if (l !== void 0 && l <= level) {
+      return next.from - 1;
+    }
+    last = next;
+  }
+  return last.to;
+}
+var headerIndent = foldService.of((state, start, end) => {
+  for (let node = syntaxTree(state).resolveInner(
+    end,
+    -1
+  ); node; node = node.parent) {
+    if (node.from < start) {
+      break;
+    }
+    if (!node.type.name.startsWith("headline")) {
+      continue;
+    }
+    const upto = findSectionEnd(node);
+    if (upto > end) {
+      return { from: end, to: upto };
+    }
+  }
+  return null;
+});
+var parser3 = parser2.configure({
+  props: [
+    foldNodeProp.add((type) => {
+      if (type.name !== "headline") {
+        return void 0;
+      }
+      return (tree, state) => ({
+        from: state.doc.lineAt(tree.from).to,
+        to: state.doc.lineAt(tree.from).to
+      });
+    })
+  ]
+});
+function mkLang(parser4) {
+  return new Language(data, parser4, [headerIndent], "org");
+}
+function org() {
+  const lang = mkLang(parser3);
+  return new LanguageSupport(lang);
+}
 
 // srv/static/js/editor-demo/orgSubsetSyntax.js
-var orgSubsetLanguage = LRLanguage.define({
-  parser: parser.configure({
-    props: [
-      styleTags({
-        HeadingLine: tags.heading,
-        BlockBeginLine: tags.strong,
-        BlockEndLine: tags.strong,
-        ListItemLine: tags.list
-      })
-    ]
-  })
-});
+var { language: language2 } = org();
 function orgSubsetSyntax() {
-  return new LanguageSupport(orgSubsetLanguage, [
+  return new LanguageSupport(language2, [
     syntaxHighlighting(HighlightStyle.define([
       { tag: tags.heading, color: "#2c4c6f", fontWeight: "bold" },
       { tag: tags.list, color: "#574a3a" },
-      { tag: tags.strong, color: "#4f4335", fontStyle: "italic" }
+      { tag: tags.strong, color: "#4f4335", fontStyle: "italic" },
+      { tag: tags.emphasis, color: "#574a3a", fontStyle: "italic" },
+      { tag: tags.strikethrough, color: "#8a8577", textDecoration: "line-through" },
+      { tag: tags.monospace, color: "#2563eb", fontFamily: "monospace" },
+      { tag: tags.link, color: "#2563eb", textDecoration: "underline" },
+      { tag: tags.attributeName, color: "#8a6100", fontWeight: "bold" },
+      { tag: tags.processingInstruction, color: "#b0a999" },
+      { tag: tags.content, color: "#26221e" }
     ]))
   ]);
 }
 
 // srv/static/js/editor-demo/parser/orgStructure.js
-var linkRegex = /\[\[([^\]\n]+)\](?:\[([^\]\n]*?)\])?\]/g;
-function linkChild(parentEntry, childEntry) {
-  if (!parentEntry) return;
-  if (!parentEntry.children) parentEntry.children = [];
-  parentEntry.children.push(childEntry.line);
-  childEntry.parentLine = parentEntry.line;
-}
-function parseHeading(text) {
-  const match = text.match(/^(\s*)(\*+)\s*(.*)$/);
-  if (!match) return null;
-  const [, indent = "", stars, rest = ""] = match;
-  const keywordMatch = rest.match(/^(TODO|DONE)\b\s*(.*)$/);
-  const keyword2 = keywordMatch ? keywordMatch[1] : "";
-  const content2 = keywordMatch ? keywordMatch[2] : rest;
-  return {
-    indent,
-    stars,
-    keyword: keyword2,
-    content: content2.trim(),
-    level: stars.length
-  };
-}
-function parseListItem(text) {
-  const listMatch = text.match(/^(\s*)([-+]|\d+\.)\s*(\[[ X-]\])?\s*(.*)$/);
-  if (!listMatch) return null;
-  const [, indent, bullet, checkbox = "", content2 = ""] = listMatch;
-  const indentLen = indent.replace(/\t/g, "    ").length;
-  const ordered = /\d+\./.test(bullet);
-  const number2 = ordered ? parseInt(bullet, 10) : null;
-  const marker = ordered ? `${number2}. ` : `${bullet} `;
-  return {
-    indent,
-    indentLen,
-    marker,
-    checkbox,
-    content: content2.trim(),
-    ordered,
-    number: number2
-  };
-}
-function parseBlockStart(text) {
-  const match = text.match(/^(\s*)#\+BEGIN_([A-Z0-9_]+)\s*(.*)$/i);
-  if (!match) return null;
-  return {
-    blockType: match[2].toUpperCase()
-  };
-}
-function parseBlockEnd(text) {
-  const match = text.match(/^(\s*)#\+END_([A-Z0-9_]+)\s*$/i);
-  if (!match) return null;
-  return {
-    blockType: match[2].toUpperCase()
-  };
-}
+var headingRe = /^(\s*)(\*+)\s*(TODO|DONE|DOING|WAITING|CANCELLED|NEXT|STARTED\s+)?(.+)$/;
+var listRe = /^(\s*)([-+]|\d+\.)\s*(\[[ X\-]\])?\s*(.*)$/;
+var blockBeginRe = /^(\s*)#\+BEGIN_([A-Z0-9_]+)\b/i;
+var blockEndRe = /^(\s*)#\+END_([A-Z0-9_]+)\b/i;
+var blankRe = /^\s*$/;
 function parseOrgStructure(state) {
   const doc2 = state.doc;
-  const tree = syntaxTree(state);
   const byLine = /* @__PURE__ */ new Map();
   const entries = [];
   const linkEntries = [];
@@ -18256,150 +20078,129 @@ function parseOrgStructure(state) {
   const listStack = [];
   const blockStack = [];
   const headingEntries = [];
-  const cursor = tree.cursor();
-  if (!cursor.firstChild()) {
-    return { byLine, entries, links: linkEntries };
-  }
-  const recordLinks = (entry) => {
-    if (!entry?.text) return;
-    linkRegex.lastIndex = 0;
-    let match;
-    while (match = linkRegex.exec(entry.text)) {
-      const start = entry.from + match.index;
-      linkEntries.push({
-        kind: "link",
-        line: entry.line,
-        from: start,
-        to: start + match[0].length,
-        url: match[1] ?? "",
-        description: match[2] ?? ""
-      });
-    }
-  };
   const pushEntry = (entry) => {
     entries.push(entry);
     byLine.set(entry.from, entry);
-    recordLinks(entry);
   };
-  do {
-    const type = cursor.type.name;
-    const line = doc2.lineAt(cursor.from);
+  for (let lineNumber = 1; lineNumber <= doc2.lines; lineNumber++) {
+    const line = doc2.line(lineNumber);
     const text = line.text;
-    const baseInfo = {
-      line: line.number,
+    const base2 = {
+      line: lineNumber,
       from: line.from,
       to: line.to,
       text
     };
-    if (type === "BlankLine" || !text.trim()) {
-      const entry2 = { ...baseInfo, kind: "blank" };
-      pushEntry(entry2);
-      const parent2 = listStack[listStack.length - 1]?.entry ?? headingStack[headingStack.length - 1];
-      linkChild(parent2, entry2);
+    if (blankRe.test(text)) {
+      pushEntry({ ...base2, kind: "blank" });
       listStack.length = 0;
       continue;
     }
-    const parsedList = parseListItem(text);
-    if (parsedList) {
-      while (listStack.length && listStack[listStack.length - 1].indentLen >= parsedList.indentLen) {
+    const bb = text.match(blockBeginRe);
+    if (bb) {
+      const entry = { ...base2, kind: "blockStart", blockType: bb[2].toUpperCase(), pairedLine: null, children: [] };
+      pushEntry(entry);
+      blockStack.push(entry);
+      listStack.length = 0;
+      continue;
+    }
+    const be = text.match(blockEndRe);
+    if (be) {
+      const entry = { ...base2, kind: "blockEnd", blockType: be[2].toUpperCase(), pairedLine: null };
+      const bt = be[2].toUpperCase();
+      for (let i3 = blockStack.length - 1; i3 >= 0; i3--) {
+        if (blockStack[i3].blockType === bt) {
+          blockStack[i3].pairedLine = lineNumber;
+          entry.pairedLine = blockStack[i3].line;
+          blockStack.splice(i3, 1);
+          break;
+        }
+      }
+      pushEntry(entry);
+      listStack.length = 0;
+      continue;
+    }
+    const li = text.match(listRe);
+    if (li) {
+      const indent = li[1];
+      const indentLen = indent.replace(/\t/g, "    ").length;
+      const bullet = li[2];
+      const checkbox = (li[3] || "").trim();
+      const content2 = (li[4] || "").trim();
+      const ordered = /\d+\./.test(bullet);
+      while (listStack.length && listStack[listStack.length - 1].indentLen >= indentLen) {
         listStack.pop();
       }
-      const parentList = listStack[listStack.length - 1]?.entry ?? null;
-      const entry2 = {
-        ...baseInfo,
+      const parentList = listStack.length > 0 ? listStack[listStack.length - 1].entry : null;
+      const entry = {
+        ...base2,
         kind: "list",
-        indent: parsedList.indent,
-        indentLen: parsedList.indentLen,
-        marker: parsedList.marker,
-        checkbox: parsedList.checkbox,
-        content: parsedList.content,
-        ordered: parsedList.ordered ?? false,
-        number: parsedList.number ?? null,
+        indent,
+        indentLen,
+        marker: `${bullet} `,
+        checkbox,
+        content: content2,
+        ordered,
+        number: ordered ? parseInt(bullet, 10) : null,
         parentLine: parentList?.line ?? null,
         children: []
       };
       if (parentList) {
-        parentList.children.push(entry2.line);
-      } else if (headingStack.length) {
-        linkChild(headingStack[headingStack.length - 1], entry2);
+        parentList.children.push(lineNumber);
       }
-      listStack.push({ indentLen: parsedList.indentLen, entry: entry2 });
-      pushEntry(entry2);
+      listStack.push({ indentLen, entry });
+      pushEntry(entry);
       continue;
     }
-    if (type === "BlockBeginLine") {
-      const parsed = parseBlockStart(text);
-      const entry2 = { ...baseInfo, kind: "blockStart", blockType: parsed?.blockType ?? null, pairedLine: null, children: [] };
-      pushEntry(entry2);
-      blockStack.push(entry2);
-      const parent2 = listStack[listStack.length - 1]?.entry ?? headingStack[headingStack.length - 1];
-      linkChild(parent2, entry2);
-      listStack.length = 0;
-      continue;
-    }
-    if (type === "BlockEndLine") {
-      const parsed = parseBlockEnd(text);
-      const entry2 = { ...baseInfo, kind: "blockEnd", blockType: parsed?.blockType ?? null, pairedLine: null };
-      if (parsed?.blockType) {
-        for (let i = blockStack.length - 1; i >= 0; i--) {
-          if (blockStack[i].blockType === parsed.blockType) {
-            blockStack[i].pairedLine = line.number;
-            entry2.pairedLine = blockStack[i].line;
-            blockStack.splice(i, 1);
-            break;
-          }
-        }
-      }
-      pushEntry(entry2);
-      const parent2 = listStack[listStack.length - 1]?.entry ?? headingStack[headingStack.length - 1];
-      linkChild(parent2, entry2);
-      listStack.length = 0;
-      continue;
-    }
-    if (type === "HeadingLine") {
-      const parsed = parseHeading(text);
-      if (!parsed) continue;
-      const entry2 = {
-        ...baseInfo,
+    const hd = text.match(headingRe);
+    if (hd) {
+      const indent = hd[1];
+      const stars = hd[2];
+      const level = stars.length;
+      const keyword3 = (hd[3] || "").trim();
+      const content2 = hd[4].trim();
+      const entry = {
+        ...base2,
         kind: "heading",
-        level: parsed.level,
-        indent: parsed.indent,
-        stars: parsed.stars,
-        keyword: parsed.keyword,
-        content: parsed.content,
+        level,
+        indent,
+        stars,
+        keyword: keyword3,
+        content: content2,
         children: [],
         parentLine: null,
         subtree: null
       };
-      while (headingStack.length && headingStack[headingStack.length - 1].level >= entry2.level) {
+      while (headingStack.length && headingStack[headingStack.length - 1].level >= level) {
         headingStack.pop();
       }
-      linkChild(headingStack[headingStack.length - 1], entry2);
-      headingStack.push(entry2);
-      headingEntries.push(entry2);
-      pushEntry(entry2);
+      if (headingStack.length > 0) {
+        const parent = headingStack[headingStack.length - 1];
+        parent.children.push(lineNumber);
+        entry.parentLine = parent.line;
+      }
+      headingStack.push(entry);
+      headingEntries.push(entry);
+      pushEntry(entry);
       listStack.length = 0;
       continue;
     }
-    const entry = { ...baseInfo, kind: "text", content: text.trim() };
-    pushEntry(entry);
-    const parent = listStack[listStack.length - 1]?.entry ?? headingStack[headingStack.length - 1];
-    linkChild(parent, entry);
+    pushEntry({ ...base2, kind: "text", content: text.trim() });
     listStack.length = 0;
-  } while (cursor.nextSibling());
-  for (let i = 0; i < headingEntries.length; i++) {
-    const current = headingEntries[i];
+  }
+  for (let i3 = 0; i3 < headingEntries.length; i3++) {
+    const entry = headingEntries[i3];
     let end = doc2.length;
-    for (let j = i + 1; j < headingEntries.length; j++) {
-      if (headingEntries[j].level <= current.level) {
+    for (let j = i3 + 1; j < headingEntries.length; j++) {
+      if (headingEntries[j].level <= entry.level) {
         end = headingEntries[j].from - 1;
         break;
       }
     }
-    current.subtree = {
-      from: current.from,
+    entry.subtree = {
+      from: entry.from,
       to: end,
-      lineCount: countLinesInRange(doc2, current.from, end)
+      lineCount: countLinesInRange(doc2, entry.from, end)
     };
   }
   return { byLine, entries, links: linkEntries };
@@ -18689,7 +20490,7 @@ var blockClassMap = /* @__PURE__ */ new Map([
   ["ASSISTANT", "org-block-assistant"],
   ["TOOL", "org-block-tool"]
 ]);
-var linkRegex2 = /\[\[([^\]\n]+)\](?:\[([^\]\n]*?)\])?\]/g;
+var linkRegex = /\[\[([^\]\n]+)\](?:\[([^\]\n]*?)\])?\]/g;
 var bracketMark = Decoration.mark({ attributes: { class: "org-link-bracket" } });
 var urlMark = Decoration.mark({ attributes: { class: "org-link-url" } });
 var descMark = Decoration.mark({ attributes: { class: "org-link-desc" } });
@@ -18739,9 +20540,9 @@ function scanDocumentLinks(state) {
   const links = [];
   while (!cursor.next().done) {
     const text = cursor.value;
-    linkRegex2.lastIndex = 0;
+    linkRegex.lastIndex = 0;
     let match;
-    while (match = linkRegex2.exec(text)) {
+    while (match = linkRegex.exec(text)) {
       links.push({
         from: pos + match.index,
         to: pos + match.index + match[0].length,
@@ -19099,7 +20900,7 @@ function insertQuoteBlock(view) {
 function createCommaShortcuts(registry2, options = {}) {
   const { openTableEditor } = options;
   const runCommand = (name2) => (view) => registry2.run(name2, { view });
-  const handlers2 = {
+  const handlers3 = {
     h: runCommand("demo.insertHeadingBelow"),
     l: runCommand("demo.insertListItem"),
     t: (view) => {
@@ -19113,7 +20914,7 @@ function createCommaShortcuts(registry2, options = {}) {
   };
   return [EditorView.inputHandler.of((view, from, to, insert2) => {
     if (insert2.length !== 1) return false;
-    const action = handlers2[insert2];
+    const action = handlers3[insert2];
     if (!action || from === 0) return false;
     if (view.state.sliceDoc(from - 1, from) !== ",") return false;
     const removalFrom = from - 1;
@@ -19308,10 +21109,10 @@ function createCommandRegistry() {
     }
     return handler(context) === true;
   }
-  function list() {
+  function list2() {
     return Array.from(commands.keys());
   }
-  return { register, run: run2, list };
+  return { register, run: run2, list: list2 };
 }
 function registerDemoCommands(registry2, options = {}) {
   const { openLinkModal } = options;
@@ -20173,8 +21974,8 @@ function createLinkModalController({ getView: getView2 }) {
             body: JSON.stringify({ title: query, tags: "", body: "" })
           });
           if (!resp.ok) throw new Error("Create page failed");
-          const data = await resp.json();
-          setSelectedPage({ id: data.id, title: query });
+          const data2 = await resp.json();
+          setSelectedPage({ id: data2.id, title: query });
           pageResults.classList.remove("has-results");
         } catch (err) {
           console.error("Create page error", err);
@@ -20843,8 +22644,8 @@ async function handleHeroImageUpload(files) {
     if (!response.ok) {
       throw new Error("Upload failed");
     }
-    const data = await response.json();
-    const path = typeof data?.path === "string" && data.path.length > 0 ? data.path : data?.filename ? `images/${data.filename}` : "";
+    const data2 = await response.json();
+    const path = typeof data2?.path === "string" && data2.path.length > 0 ? data2.path : data2?.filename ? `images/${data2.filename}` : "";
     updateHeroImage(path);
   } catch (err) {
     console.error("Hero image upload failed", err);
@@ -21276,9 +23077,9 @@ function getPositionFromLineColumn(lines, lineNumber, column) {
   if (!lines.length) return 0;
   const targetIndex = Math.max(0, Math.min(lineNumber - 1, lines.length - 1));
   let pos = 0;
-  for (let i = 0; i < targetIndex; i++) {
-    pos += lines[i].length;
-    if (i < lines.length - 1) pos += 1;
+  for (let i3 = 0; i3 < targetIndex; i3++) {
+    pos += lines[i3].length;
+    if (i3 < lines.length - 1) pos += 1;
   }
   const lineLength = lines[targetIndex]?.length ?? 0;
   return pos + Math.max(0, Math.min(column, lineLength));
@@ -21306,18 +23107,18 @@ function parsePropertiesForLine(state, targetLineIndex) {
     return { properties, drawerStart, drawerEnd, headerLineIndex, lines };
   }
   const safeTarget = Math.max(0, Math.min(targetLineIndex, lines.length - 1));
-  for (let i = safeTarget; i >= 0; i--) {
-    if (/^\*+\s/.test(lines[i])) {
-      headerLineIndex = i;
+  for (let i3 = safeTarget; i3 >= 0; i3--) {
+    if (/^\*+\s/.test(lines[i3])) {
+      headerLineIndex = i3;
       break;
     }
   }
   const collectDrawer = (startIndex) => {
     drawerStart = startIndex;
-    for (let i = startIndex + 1; i < lines.length; i++) {
-      const trimmed = lines[i].trim();
+    for (let i3 = startIndex + 1; i3 < lines.length; i3++) {
+      const trimmed = lines[i3].trim();
       if (trimmed === ":END:") {
-        drawerEnd = i;
+        drawerEnd = i3;
         break;
       }
       const match = trimmed.match(/^:([^:]+):\s*(.*)$/);
@@ -21334,15 +23135,15 @@ function parsePropertiesForLine(state, targetLineIndex) {
   }
   if (drawerStart === -1) {
     let potentialStart = -1;
-    for (let i = 0; i < lines.length; i++) {
-      const trimmed = lines[i].trim();
+    for (let i3 = 0; i3 < lines.length; i3++) {
+      const trimmed = lines[i3].trim();
       if (trimmed === ":PROPERTIES:" && potentialStart === -1) {
-        potentialStart = i;
-        drawerStart = i;
+        potentialStart = i3;
+        drawerStart = i3;
         continue;
       }
       if (trimmed === ":END:" && potentialStart !== -1) {
-        drawerEnd = i;
+        drawerEnd = i3;
         break;
       }
       if (potentialStart !== -1 && drawerEnd === -1) {
@@ -21505,13 +23306,13 @@ async function showVersionPreview(version) {
   try {
     const response = await fetch(`/api/note/${noteId}/version/${version.timestamp}`);
     if (!response.ok) throw new Error("Preview failed");
-    const data = await response.json();
+    const data2 = await response.json();
     versionPreviewDate && (versionPreviewDate.textContent = version.date);
-    versionPreviewContent.textContent = data.content ?? "";
+    versionPreviewContent.textContent = data2.content ?? "";
     versionPreview.style.display = "";
     versionsList.style.display = "none";
     if (versionsRestoreBtn) versionsRestoreBtn.style.display = "";
-    selectedVersion = data;
+    selectedVersion = data2;
   } catch (err) {
     console.error("Version preview error", err);
   }
@@ -21565,8 +23366,8 @@ ${placeholder}
       const errText = await response.text();
       throw new Error(errText || "Summarize failed");
     }
-    const data = await response.json();
-    replacePlaceholderText(placeholder, data.summary ?? "");
+    const data2 = await response.json();
+    replacePlaceholderText(placeholder, data2.summary ?? "");
   } catch (err) {
     console.error("Summarize error", err);
     replacePlaceholderText(placeholder, `[[summarize failed: ${err.message}]]`);
@@ -21696,12 +23497,12 @@ function parseTableCells2(lineText) {
 }
 function getCellBounds(lineText) {
   const pipeIndexes = [];
-  for (let i = 0; i < lineText.length; i++) {
-    if (lineText[i] === "|") pipeIndexes.push(i);
+  for (let i3 = 0; i3 < lineText.length; i3++) {
+    if (lineText[i3] === "|") pipeIndexes.push(i3);
   }
   const cells = [];
-  for (let i = 0; i < pipeIndexes.length - 1; i++) {
-    cells.push([pipeIndexes[i] + 1, pipeIndexes[i + 1] - 1]);
+  for (let i3 = 0; i3 < pipeIndexes.length - 1; i3++) {
+    cells.push([pipeIndexes[i3] + 1, pipeIndexes[i3 + 1] - 1]);
   }
   return cells;
 }
@@ -21761,8 +23562,8 @@ function getTableContext(state, lineNumber) {
   if (!hasData) return null;
   return { ...bounds, lines };
 }
-function cloneTableLines(table) {
-  return table.lines.map((entry) => ({
+function cloneTableLines(table2) {
+  return table2.lines.map((entry) => ({
     separator: entry.separator,
     cells: entry.separator ? [] : entry.cells.slice()
   }));
@@ -21772,9 +23573,9 @@ function buildTableTexts(lines) {
   const colCount = Math.max(1, ...dataLines.map((line) => line.cells.length));
   const colWidths = new Array(colCount).fill(3);
   dataLines.forEach((line) => {
-    for (let i = 0; i < colCount; i++) {
-      const cell = line.cells[i] ?? "";
-      colWidths[i] = Math.max(colWidths[i], displayWidth(cell));
+    for (let i3 = 0; i3 < colCount; i3++) {
+      const cell = line.cells[i3] ?? "";
+      colWidths[i3] = Math.max(colWidths[i3], displayWidth(cell));
     }
   });
   const texts = lines.map((line) => {
@@ -21782,17 +23583,17 @@ function buildTableTexts(lines) {
       return `|${colWidths.map((w) => "-".repeat(w + 2)).join("+")}|`;
     }
     const cells = [];
-    for (let i = 0; i < colCount; i++) {
-      cells.push(padEndDisplay(line.cells[i] ?? "", colWidths[i]));
+    for (let i3 = 0; i3 < colCount; i3++) {
+      cells.push(padEndDisplay(line.cells[i3] ?? "", colWidths[i3]));
     }
     return `| ${cells.join(" | ")} |`;
   });
   return texts;
 }
-function applyTableLines(view, table, lines, selection) {
+function applyTableLines(view, table2, lines, selection) {
   const doc2 = view.state.doc;
-  const fromLine = doc2.line(table.start);
-  const toLine = doc2.line(table.end);
+  const fromLine = doc2.line(table2.start);
+  const toLine = doc2.line(table2.end);
   const insertText = lines.join("\n");
   let anchor = null;
   if (selection) {
@@ -21820,21 +23621,21 @@ function getTableSelectionInfo(view) {
   const pos = state.selection.main.head;
   const line = state.doc.lineAt(pos);
   if (!isTableLineText(line.text)) return null;
-  const table = getTableContext(state, line.number);
-  if (!table) return null;
-  const relativeIndex = table.lines.findIndex((entry) => entry.lineNumber === line.number);
+  const table2 = getTableContext(state, line.number);
+  if (!table2) return null;
+  const relativeIndex = table2.lines.findIndex((entry) => entry.lineNumber === line.number);
   if (relativeIndex === -1) return null;
   const cellBounds = getCellBounds(line.text);
   const offsetInLine = pos - line.from;
   let cellIndex = 0;
-  for (let i = 0; i < cellBounds.length; i++) {
-    const [start, end] = cellBounds[i];
+  for (let i3 = 0; i3 < cellBounds.length; i3++) {
+    const [start, end] = cellBounds[i3];
     if (offsetInLine >= start && offsetInLine <= end + 1) {
-      cellIndex = i;
+      cellIndex = i3;
       break;
     }
   }
-  return { table, relativeIndex, cellIndex, line };
+  return { table: table2, relativeIndex, cellIndex, line };
 }
 function alignTableAtSelection(view) {
   if (!view?.state) return;
@@ -21944,13 +23745,13 @@ function navigateTableCell(view, dx, dy) {
   if (!view?.state) return;
   const info = getTableSelectionInfo(view);
   if (!info) return;
-  const table = info.table;
+  const table2 = info.table;
   let idx = info.relativeIndex;
   let cellIndex = info.cellIndex;
   const advanceRow = (currentIndex, direction) => {
     let next = currentIndex + direction;
-    while (next >= 0 && next < table.lines.length) {
-      if (!table.lines[next].separator) return next;
+    while (next >= 0 && next < table2.lines.length) {
+      if (!table2.lines[next].separator) return next;
       next += direction;
     }
     return -1;
@@ -21958,7 +23759,7 @@ function navigateTableCell(view, dx, dy) {
   if (dx !== 0) {
     cellIndex += dx;
     while (true) {
-      const row = table.lines[idx];
+      const row = table2.lines[idx];
       const cellCount = row.cells.length;
       if (cellIndex < 0) {
         const prevRow = advanceRow(idx, -1);
@@ -21967,7 +23768,7 @@ function navigateTableCell(view, dx, dy) {
           break;
         }
         idx = prevRow;
-        cellIndex = table.lines[idx].cells.length - 1;
+        cellIndex = table2.lines[idx].cells.length - 1;
       } else if (cellIndex >= cellCount) {
         const nextRow = advanceRow(idx, 1);
         if (nextRow === -1) {
@@ -21984,14 +23785,14 @@ function navigateTableCell(view, dx, dy) {
   if (dy !== 0) {
     const steps = Math.abs(dy);
     const direction = dy > 0 ? 1 : -1;
-    for (let i = 0; i < steps; i++) {
+    for (let i3 = 0; i3 < steps; i3++) {
       const nextRow = advanceRow(idx, direction);
       if (nextRow === -1) break;
       idx = nextRow;
     }
   }
-  if (idx < 0 || idx >= table.lines.length) return;
-  const targetLineNumber = table.lines[idx].lineNumber;
+  if (idx < 0 || idx >= table2.lines.length) return;
+  const targetLineNumber = table2.lines[idx].lineNumber;
   const targetLine = view.state.doc.line(targetLineNumber);
   const bounds = getCellBounds(targetLine.text);
   const clampedCell = Math.max(0, Math.min(cellIndex, bounds.length - 1));
@@ -22273,13 +24074,13 @@ function insertDeadlineScheduled(lineNumber, type, dateStr, timeStr, timeEndStr)
   const oldLines = getLinesFromState(view.state);
   if (lineIndex < 0 || lineIndex >= oldLines.length) return;
   const newLines = oldLines.slice();
-  const keyword2 = type === "deadline" ? "DEADLINE" : "SCHEDULED";
+  const keyword3 = type === "deadline" ? "DEADLINE" : "SCHEDULED";
   const orgDate = formatOrgDate(dateStr, timeStr, timeEndStr);
-  const newLine = `${keyword2}: <${orgDate}>`;
+  const newLine = `${keyword3}: <${orgDate}>`;
   const nextLine = newLines[lineIndex + 1] || "";
   const hasTimestamp = /^\s*(DEADLINE|SCHEDULED):/.test(nextLine);
   if (hasTimestamp) {
-    if (nextLine.includes(`${keyword2}:`)) {
+    if (nextLine.includes(`${keyword3}:`)) {
       newLines[lineIndex + 1] = newLine;
     } else {
       const otherMatch = nextLine.match(/^\s*(DEADLINE|SCHEDULED):\s*<[^>]+>/);

@@ -31,6 +31,8 @@
     "@codemirror/commands": "^6.3.3",
     "@codemirror/language": "^6.9.2",
     "@codemirror/state": "^6.6.0",
-    "@codemirror/view": "^6.26.3"
+    "@codemirror/view": "^6.26.3",
+    "@orgajs/cm-lang": "^1.3.0",
+    "@orgajs/lezer": "^1.4.1"
   }
 }
