@@ -481,69 +481,50 @@ Full address: ` + fullAddress
 
 // CalorieEstimate is the result of calorie estimation
 type CalorieEstimate struct {
-	FoodName    string `json:"food_name"`
-	Calories    int    `json:"calories"`
-	Confidence  string `json:"confidence"` // "low", "medium", "high"
-	Explanation string `json:"explanation"`
+	Items      []CalorieItem `json:"items"`
+	Total      int           `json:"total"`
+	Confidence string        `json:"confidence"` // "low", "medium", "high"
+	Note       string        `json:"note"`       // brief rationale
 }
 
-// EstimateCaloriesFromDescription estimates calories from a text description using an LLM with function calling
-func EstimateCaloriesFromDescription(description string) (*CalorieEstimate, error) {
-	apiKey := loadOpenRouterAPIKey()
-	if apiKey == "" {
-		return nil, fmt.Errorf("OPENROUTER_API_KEY not set")
-	}
+// CalorieItem is a single food/drink item within an estimate
+type CalorieItem struct {
+	FoodName string `json:"food_name"`
+	Calories int    `json:"calories"`
+}
 
-	// Use Gemini Flash 3 Preview which supports native function calling via OpenRouter
-	prompt := fmt.Sprintf("Estimate the calories for this food/drink described. Be conservative and honest about uncertainty.\n\nDescription: %s", description)
+// commonToolResponse is used by callEstimateWithTools to parse OpenRouter tool call responses
+type commonToolResponse struct {
+	Choices []struct {
+		Message struct {
+			Content   string `json:"content"`
+			ToolCalls []struct {
+				Function struct {
+					Name      string `json:"name"`
+					Arguments string `json:"arguments"`
+				} `json:"function"`
+			} `json:"tool_calls"`
+		} `json:"message"`
+	} `json:"choices"`
+	Error *struct {
+		Message string `json:"message"`
+	} `json:"error"`
+}
 
-	tools := []map[string]interface{}{
-		{
-			"type": "function",
-			"function": map[string]interface{}{
-				"name":        "record_calorie_estimate",
-				"description": "Record an estimated calorie count for a food or drink item",
-				"parameters": map[string]interface{}{
-					"type": "object",
-					"properties": map[string]interface{}{
-						"food_name": map[string]interface{}{
-							"type":        "string",
-							"description": "Short name of the food/drink (max 40 chars)",
-						},
-						"calories": map[string]interface{}{
-							"type":        "integer",
-							"description": "Estimated calorie count (kcal)",
-						},
-						"confidence": map[string]interface{}{
-							"type":        "string",
-							"enum":        []string{"low", "medium", "high"},
-							"description": "How confident the estimate is",
-						},
-						"explanation": map[string]interface{}{
-							"type":        "string",
-							"description": "Brief rationale for the estimate (max 80 chars)",
-						},
-					},
-					"required": []string{"food_name", "calories", "confidence", "explanation"},
-				},
-			},
-		},
-	}
-
-	messages := []OpenRouterMessage{
-		{Role: "user", Content: prompt},
-	}
-
+// callEstimateWithTools sends a tool-calling request and parses the response
+func callEstimateWithTools(apiKey string, prompt string, tools []map[string]interface{}) (*CalorieEstimate, error) {
 	reqBody, err := json.Marshal(map[string]interface{}{
-		"model":    "google/gemini-3-flash-preview",
-		"messages": messages,
-		"tools":    tools,
+		"model": "google/gemini-3-flash-preview",
+		"messages": []OpenRouterMessage{
+			{Role: "user", Content: prompt},
+		},
+		"tools": tools,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("marshal request: %w", err)
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
 	httpReq, err := http.NewRequestWithContext(ctx, "POST", openRouterAPI, bytes.NewReader(reqBody))
@@ -568,24 +549,7 @@ func EstimateCaloriesFromDescription(description string) (*CalorieEstimate, erro
 		return nil, fmt.Errorf("read response: %w", err)
 	}
 
-	// Parse the OpenRouter response with tool calls
-	var toolResp struct {
-		Choices []struct {
-			Message struct {
-				Content   string `json:"content"`
-				ToolCalls []struct {
-					Function struct {
-						Name      string `json:"name"`
-						Arguments string `json:"arguments"`
-					} `json:"function"`
-				} `json:"tool_calls"`
-			} `json:"message"`
-		} `json:"choices"`
-		Error *struct {
-			Message string `json:"message"`
-		} `json:"error"`
-	}
-
+	var toolResp commonToolResponse
 	if err := json.Unmarshal(body, &toolResp); err != nil {
 		return nil, fmt.Errorf("unmarshal response: %w (body: %s)", err, string(body))
 	}
@@ -611,7 +575,7 @@ func EstimateCaloriesFromDescription(description string) (*CalorieEstimate, erro
 		}
 	}
 
-	// Fallback: try to parse from plain text content (model may return JSON without tool_call)
+	// Fallback: parse JSON from plain text content
 	for _, choice := range toolResp.Choices {
 		content := choice.Message.Content
 		if content != "" {
@@ -631,6 +595,65 @@ func EstimateCaloriesFromDescription(description string) (*CalorieEstimate, erro
 	return nil, fmt.Errorf("no calorie estimate in response")
 }
 
+// EstimateCaloriesFromDescription estimates calories from a text description using an LLM with function calling
+func EstimateCaloriesFromDescription(description string) (*CalorieEstimate, error) {
+	apiKey := loadOpenRouterAPIKey()
+	if apiKey == "" {
+		return nil, fmt.Errorf("OPENROUTER_API_KEY not set")
+	}
+
+	prompt := fmt.Sprintf("Break down this meal into individual food/drink items and estimate calories for each. Include every item mentioned. Be conservative but complete. Always sum to a total.\n\nMeal: %s", description)
+
+	tools := []map[string]interface{}{
+		{
+			"type": "function",
+			"function": map[string]interface{}{
+				"name":        "record_calorie_estimate",
+				"description": "Record estimated calorie counts for every item in a meal",
+				"parameters": map[string]interface{}{
+					"type": "object",
+					"properties": map[string]interface{}{
+						"items": map[string]interface{}{
+							"type":        "array",
+							"description": "Every food/drink item listed in the meal",
+							"items": map[string]interface{}{
+								"type": "object",
+								"properties": map[string]interface{}{
+									"food_name": map[string]interface{}{
+										"type":        "string",
+										"description": "Short name of this item",
+									},
+									"calories": map[string]interface{}{
+										"type":        "integer",
+										"description": "Estimated calories (kcal)",
+									},
+								},
+								"required": []string{"food_name", "calories"},
+							},
+						},
+						"total": map[string]interface{}{
+							"type":        "integer",
+							"description": "Sum of all item calories",
+						},
+						"confidence": map[string]interface{}{
+							"type":        "string",
+							"enum":        []string{"low", "medium", "high"},
+							"description": "Overall confidence in the estimate",
+						},
+						"note": map[string]interface{}{
+							"type":        "string",
+							"description": "Brief rationale or caveat (max 100 chars)",
+						},
+					},
+					"required": []string{"items", "total", "confidence", "note"},
+				},
+			},
+		},
+	}
+
+	return callEstimateWithTools(apiKey, prompt, tools)
+}
+
 // EstimateCaloriesFromImage estimates calories from a food image using a vision model
 func EstimateCaloriesFromImage(imagePath string, description string) (*CalorieEstimate, error) {
 	apiKey := loadOpenRouterAPIKey()
@@ -638,10 +661,8 @@ func EstimateCaloriesFromImage(imagePath string, description string) (*CalorieEs
 		return nil, fmt.Errorf("OPENROUTER_API_KEY not set")
 	}
 
-	// Read image from tmp-photos
 	fullPath := imagePath
 	if !filepath.IsAbs(fullPath) {
-		// Assume relative to notes directory
 		notesDir := os.Getenv("NOTES_DIR")
 		if notesDir == "" {
 			home, _ := os.UserHomeDir()
@@ -655,7 +676,6 @@ func EstimateCaloriesFromImage(imagePath string, description string) (*CalorieEs
 		return nil, fmt.Errorf("read image: %w", err)
 	}
 
-	// Detect content type
 	contentType := "image/jpeg"
 	if strings.HasSuffix(strings.ToLower(fullPath), ".png") {
 		contentType = "image/png"
@@ -667,7 +687,7 @@ func EstimateCaloriesFromImage(imagePath string, description string) (*CalorieEs
 
 	base64Image := base64.StdEncoding.EncodeToString(imageData)
 
-	prompt := "Estimate the calories for the food or drink shown in this image. Be conservative and honest about uncertainty."
+	prompt := "Break down the food/drink shown in this image into individual items and estimate calories for each. Include every visible item. Be conservative but complete. Always sum to a total."
 	if description != "" {
 		prompt += "\n\nAdditional context from user: " + description
 	}
@@ -677,35 +697,49 @@ func EstimateCaloriesFromImage(imagePath string, description string) (*CalorieEs
 			"type": "function",
 			"function": map[string]interface{}{
 				"name":        "record_calorie_estimate",
-				"description": "Record an estimated calorie count for a food or drink item",
+				"description": "Record estimated calorie counts for every item in a meal",
 				"parameters": map[string]interface{}{
 					"type": "object",
 					"properties": map[string]interface{}{
-						"food_name": map[string]interface{}{
-							"type":        "string",
-							"description": "Short name of the food/drink (max 40 chars)",
+						"items": map[string]interface{}{
+							"type":        "array",
+							"description": "Every food/drink item visible in the image",
+							"items": map[string]interface{}{
+								"type": "object",
+								"properties": map[string]interface{}{
+									"food_name": map[string]interface{}{
+										"type":        "string",
+										"description": "Short name of this item",
+									},
+									"calories": map[string]interface{}{
+										"type":        "integer",
+										"description": "Estimated calories (kcal)",
+									},
+								},
+								"required": []string{"food_name", "calories"},
+							},
 						},
-						"calories": map[string]interface{}{
+						"total": map[string]interface{}{
 							"type":        "integer",
-							"description": "Estimated calorie count (kcal)",
+							"description": "Sum of all item calories",
 						},
 						"confidence": map[string]interface{}{
 							"type":        "string",
 							"enum":        []string{"low", "medium", "high"},
-							"description": "How confident the estimate is",
+							"description": "Overall confidence in the estimate",
 						},
-						"explanation": map[string]interface{}{
+						"note": map[string]interface{}{
 							"type":        "string",
-							"description": "Brief rationale for the estimate (max 80 chars)",
+							"description": "Brief rationale or caveat (max 100 chars)",
 						},
 					},
-					"required": []string{"food_name", "calories", "confidence", "explanation"},
+					"required": []string{"items", "total", "confidence", "note"},
+				},
 			},
 		},
-	},
 	}
 
-	// Build the raw JSON request directly (image + text + tools)
+	// Build raw JSON with image + text + tools
 	type imageURLPart struct {
 		Type     string `json:"type"`
 		ImageURL struct {
@@ -768,23 +802,7 @@ func EstimateCaloriesFromImage(imagePath string, description string) (*CalorieEs
 		return nil, fmt.Errorf("read response: %w", err)
 	}
 
-	var toolResp struct {
-		Choices []struct {
-			Message struct {
-				Content   string `json:"content"`
-				ToolCalls []struct {
-					Function struct {
-						Name      string `json:"name"`
-						Arguments string `json:"arguments"`
-					} `json:"function"`
-				} `json:"tool_calls"`
-			} `json:"message"`
-		} `json:"choices"`
-		Error *struct {
-			Message string `json:"message"`
-		} `json:"error"`
-	}
-
+	var toolResp commonToolResponse
 	if err := json.Unmarshal(body, &toolResp); err != nil {
 		return nil, fmt.Errorf("unmarshal response: %w (body: %s)", err, string(body))
 	}

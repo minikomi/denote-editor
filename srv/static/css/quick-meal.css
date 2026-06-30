@@ -235,10 +235,33 @@ html, body {
 .qm-conf-high   { background: #cce5ff; color: #004085; }
 
 .qm-calorie-food {
-    font-weight: 600;
-    font-size: 0.95rem;
+    font-weight: 500;
+    font-size: 0.9rem;
     color: #2c2823;
-    margin-bottom: 2px;
+    margin-bottom: 4px;
+}
+
+.qm-item-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 3px 0;
+    border-bottom: 1px solid #e8e4d6;
+}
+
+.qm-item-row:last-child {
+    border-bottom: none;
+}
+
+.qm-item-name {
+    color: #2c2823;
+    font-weight: 500;
+}
+
+.qm-item-cals {
+    color: #746c62;
+    font-size: 0.85rem;
+    font-family: "Iosevka SS14 Web", "JetBrains Mono", "SF Mono", monospace;
 }
 
 .qm-calorie-note {
@@ -343,15 +366,3 @@ html, body {
     .qm-estimate-status { color: #8e8e93; }
     .qm-calorie-card { background: #2c2c2e; border-color: #48484a; }
     .qm-calorie-value { color: #e8e4dc; }
-    .qm-calorie-food { color: #e8e4dc; }
-    .qm-calorie-note { color: #8e8e93; }
-    .qm-calorie-unit { color: #8e8e93; }
-    .qm-hint { color: #8e8e93; }
-    .qm-hint strong { color: #e8e4dc; }
-    .qm-reestimate { color: #b8a88a; }
-    .qm-preview-content { background: #2c2c2e; border-color: #48484a; color: #c8c4bc; }
-    .qm-preview-content .qe-timestamp { color: #b8a88a; }
-    .qm-preview-content .qe-heading { color: #e8e4dc; }
-    .qm-preview-content .qe-section-label { color: #8e8e93; }
-    .qm-toast { background: #555; color: #fff; }
-}

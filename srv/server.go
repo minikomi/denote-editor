@@ -3104,8 +3104,7 @@ func (s *Server) HandleQuickMeal(w http.ResponseWriter, r *http.Request) {
 		Text        string `json:"text"`
 		Description string `json:"description"`
 		ImagePath   string `json:"imagePath"`
-		Calories    int    `json:"calories"`
-		FoodName    string `json:"foodName"`
+		Calories    *CalorieEstimate `json:"calorieData"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid request", 400)
@@ -3125,7 +3124,7 @@ func (s *Server) HandleQuickMeal(w http.ResponseWriter, r *http.Request) {
 	now := time.Now()
 	journal := s.findJournalForDate(now)
 
-	mealBlock := formatMealBlock(req.Text, req.Description, req.ImagePath, req.Calories, req.FoodName, now)
+	mealBlock := formatMealBlock(req.Text, req.Description, req.ImagePath, req.Calories, now)
 
 	if journal != nil {
 		if err := appendEventToJournal(journal.Path, mealBlock); err != nil {
@@ -3133,7 +3132,7 @@ func (s *Server) HandleQuickMeal(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Cannot update journal", 500)
 			return
 		}
-		slog.Info("logged meal", "journal", journal.Identifier, "text", req.Text, "calories", req.Calories)
+		slog.Info("logged meal", "journal", journal.Identifier, "text", req.Text)
 	} else {
 		identifier := now.Format("20060102T150405")
 		title := journalTitleForDate(now)
@@ -3159,23 +3158,33 @@ func (s *Server) HandleQuickMeal(w http.ResponseWriter, r *http.Request) {
 }
 
 // formatMealBlock formats a meal event for insertion into a journal
-func formatMealBlock(text string, description string, imagePath string, calories int, foodName string, t time.Time) string {
+func formatMealBlock(text string, description string, imagePath string, estimate *CalorieEstimate, t time.Time) string {
 	dow := []string{"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"}[t.Weekday()]
 	ts := fmt.Sprintf("<%d-%02d-%02d %s %02d:%02d>", t.Year(), t.Month(), t.Day(), dow, t.Hour(), t.Minute())
 
 	heading := text
-	if heading == "" && foodName != "" {
-		heading = foodName
+	if heading == "" && estimate != nil && len(estimate.Items) > 0 {
+		names := make([]string, len(estimate.Items))
+		for i, item := range estimate.Items {
+			names[i] = item.FoodName
+		}
+		heading = strings.Join(names, ", ")
 	}
 
 	var sb strings.Builder
 	sb.WriteString(fmt.Sprintf("*** %s\n", heading))
-
-	if calories > 0 {
-		sb.WriteString(fmt.Sprintf("   :PROPERTIES:\n   :CALORIES: %d\n   :END:\n", calories))
-	}
-
 	sb.WriteString(fmt.Sprintf("   %s\n", ts))
+
+	if estimate != nil {
+		if estimate.Total > 0 {
+			sb.WriteString(fmt.Sprintf("   :PROPERTIES:\n   :CALORIES: %d\n   :END:\n", estimate.Total))
+		}
+		if len(estimate.Items) > 0 {
+			for _, item := range estimate.Items {
+				sb.WriteString(fmt.Sprintf("   - %s (~%d kcal)\n", item.FoodName, item.Calories))
+			}
+		}
+	}
 
 	if imagePath != "" {
 		sb.WriteString(fmt.Sprintf("   [[file:%s]]\n", imagePath))

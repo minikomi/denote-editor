@@ -11,14 +11,12 @@ const toast = document.getElementById('qm-toast');
 const dateDisplay = document.getElementById('qm-date');
 const reestimateBtn = document.getElementById('qm-reestimate');
 
-// Photo
 const photoBtn = document.getElementById('qm-photo-btn');
 const photoInput = document.getElementById('qm-photo-input');
 const photoPreview = document.getElementById('qm-photo-preview');
 const photoImg = document.getElementById('qm-photo-img');
 const photoRemove = document.getElementById('qm-photo-remove');
 
-// Calorie card
 const calorieCard = document.getElementById('qm-calorie-card');
 const calEmoji = document.getElementById('qm-cal-emoji');
 const calValue = document.getElementById('qm-cal-value');
@@ -30,7 +28,6 @@ let currentImagePath = null;
 let currentCalorieData = null;
 let estimating = false;
 
-// Date
 const now = new Date();
 const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const day = dayNames[now.getDay()];
@@ -40,9 +37,9 @@ function buildOrgTimestamp(d) {
     const ys = d.getFullYear();
     const ms = String(d.getMonth()+1).padStart(2,'0');
     const ds = String(d.getDate()).padStart(2,'0');
-    const day = dayNames[d.getDay()];
+    const dy = dayNames[d.getDay()];
     const hm = String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
-    return `<${ys}-${ms}-${ds} ${day} ${hm}>`;
+    return `<${ys}-${ms}-${ds} ${dy} ${hm}>`;
 }
 
 function escapeHtml(s) {
@@ -64,17 +61,31 @@ function buildPreview() {
     const ts = buildOrgTimestamp(now);
     let html = '<span class="qe-section-label">** Events</span>\n';
 
-    let heading = text || (currentCalorieData ? currentCalorieData.food_name : 'Meal');
-    html += `<span class="qe-heading">*** ${escapeHtml(heading)}</span>\n`;
-
-    if (currentCalorieData && currentCalorieData.calories > 0) {
-        html += `   <span class="qe-properties">:PROPERTIES:\n   :CALORIES: ${escapeHtml(String(currentCalorieData.calories))}\n   :END:</span>\n`;
+    let heading = text;
+    if (!heading && currentCalorieData && currentCalorieData.items && currentCalorieData.items.length > 0) {
+        heading = currentCalorieData.items.map(i => i.food_name).join(', ');
     }
+    if (!heading) heading = 'Meal';
 
+    // heading
+    html += `<span class="qe-heading">*** ${escapeHtml(heading)}</span>\n`;
+    // timestamp immediately after heading
     html += `   <span class="qe-timestamp">${escapeHtml(ts)}</span>\n`;
 
+    // calorie data
+    if (currentCalorieData) {
+        if (currentCalorieData.total > 0) {
+            html += `   <span class="qe-properties">:PROPERTIES:\n   :CALORIES: ${escapeHtml(String(currentCalorieData.total))}\n   :END:</span>\n`;
+        }
+        if (currentCalorieData.items && currentCalorieData.items.length > 0) {
+            for (const item of currentCalorieData.items) {
+                html += `   <span class="qe-item">- ${escapeHtml(item.food_name)} (~${item.calories} kcal)</span>\n`;
+            }
+        }
+    }
+
     if (currentImagePath) {
-        html += `   <span class="qe-image">[[file:${escapeHtml(currentImagePath)}]]</span>\n`;
+        html += `   <span class="qe-image">[[file:${escapeHtml(currentImagePath.replace('tmp-photos/', 'images/'))}]]</span>\n`;
     }
 
     if (desc) {
@@ -94,7 +105,7 @@ function refresh() {
 input.addEventListener('input', refresh);
 description.addEventListener('input', refresh);
 
-// Photo logic
+// Photo
 photoBtn.addEventListener('click', () => photoInput.click());
 
 photoInput.addEventListener('change', async () => {
@@ -184,19 +195,24 @@ async function doEstimate() {
         const data = await resp.json();
         currentCalorieData = data;
 
-        const confEmoji = { low: '🤷', medium: '👍', high: '✅' }[data.confidence] || '📊';
+        const confEmoji = { low: '\u{1F937}', medium: '\u{1F44D}', high: '\u2705' }[data.confidence] || '\u{1F4CA}';
         const confLabel = { low: 'Rough guess', medium: 'Pretty sure', high: 'Confident' }[data.confidence] || data.confidence;
         calEmoji.textContent = confEmoji;
-        calValue.textContent = data.calories;
+        calValue.textContent = data.total;
         calConf.textContent = confLabel;
         calConf.className = 'qm-calorie-conf qm-conf-' + (data.confidence || 'low');
-        calFood.textContent = data.food_name;
-        calNote.textContent = data.explanation;
+
+        if (data.items && data.items.length > 0) {
+            calFood.innerHTML = data.items.map(it =>
+                `<span class="qm-item-row"><span class="qm-item-name">${escapeHtml(it.food_name)}</span><span class="qm-item-cals">~${it.calories} kcal</span></span>`
+            ).join('');
+        }
+        calNote.textContent = data.note || '';
         calorieCard.style.display = '';
         estimateStatus.textContent = '';
 
-        if (!input.value.trim() && data.food_name) {
-            input.value = data.food_name;
+        if (!input.value.trim() && data.items && data.items.length > 0) {
+            input.value = data.items.map(i => i.food_name).join(', ');
         }
         refresh();
     } catch (err) {
@@ -230,14 +246,12 @@ async function logMeal() {
                 text: text,
                 description: desc,
                 imagePath: currentImagePath || '',
-                calories: currentCalorieData ? currentCalorieData.calories : 0,
-                foodName: currentCalorieData ? currentCalorieData.food_name : '',
+                calorieData: currentCalorieData || null,
             }),
         });
         if (!resp.ok) throw new Error((await resp.text()) || 'Failed');
-        showToast('✓ Logged!');
+        showToast('\u2713 Logged!');
 
-        // Reset
         input.value = '';
         description.value = '';
         currentImagePath = null;
