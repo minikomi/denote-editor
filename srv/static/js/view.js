@@ -158,18 +158,29 @@
         const lineEl = tsEl.closest('[data-line]');
         const lineNum = lineEl ? lineEl.dataset.line : null;
         
-        // Create modal
+        // Create modal using same classes as properties modal
         const overlay = document.createElement('div');
-        overlay.className = 'ts-modal-overlay open';
+        overlay.className = 'modal-overlay open';
         overlay.innerHTML = `
-            <div class="ts-modal">
-                <h3>Edit Timestamp</h3>
-                <input type="date" id="ts-edit-date" value="${dateStr}">
-                <input type="time" id="ts-edit-time" value="${timeStr}" ${timeStr ? '' : 'placeholder="--:--"'} step="60">
-                <div class="ts-modal-buttons">
-                    <button type="button" class="ts-modal-save" id="ts-edit-save">Save</button>
-                    <button type="button" class="ts-modal-delete" id="ts-edit-delete">Remove</button>
-                    <button type="button" class="ts-modal-cancel" id="ts-edit-cancel">Cancel</button>
+            <div class="modal-content">
+                <div class="modal-header">
+                    <span class="modal-title">Edit Timestamp</span>
+                    <button type="button" class="modal-close" id="ts-edit-cancel">✕</button>
+                </div>
+                <div class="modal-body">
+                    <label class="modal-label">
+                        Date
+                        <input type="date" class="modal-input" id="ts-edit-date" value="${dateStr}">
+                    </label>
+                    <label class="modal-label">
+                        Time
+                        <input type="time" class="modal-input" id="ts-edit-time" value="${timeStr}" ${timeStr ? '' : 'placeholder="--:--"'} step="60">
+                    </label>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="modal-btn modal-btn-secondary" id="ts-edit-delete">Remove</button>
+                    <div class="modal-footer-spacer"></div>
+                    <button type="button" class="modal-btn modal-btn-primary" id="ts-edit-save">Save</button>
                 </div>
             </div>
         `;
