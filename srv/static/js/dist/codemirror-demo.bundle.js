@@ -20046,15 +20046,17 @@ function org() {
 
 // srv/static/js/editor-demo/orgSubsetSyntax.js
 var { language: language2 } = org();
+var underline2 = tags2.underline;
 function orgSubsetSyntax() {
   return new LanguageSupport(language2, [
     syntaxHighlighting(HighlightStyle.define([
       { tag: tags.heading, color: "#2c4c6f", fontWeight: "bold" },
       { tag: tags.list, color: "#574a3a" },
-      { tag: tags.strong, color: "#4f4335", fontStyle: "italic" },
+      { tag: tags.strong, color: "#4f4335", fontWeight: "bold" },
       { tag: tags.emphasis, color: "#574a3a", fontStyle: "italic" },
       { tag: tags.strikethrough, color: "#8a8577", textDecoration: "line-through" },
       { tag: tags.monospace, color: "#2563eb", fontFamily: "monospace" },
+      { tag: underline2, color: "#574a3a", textDecoration: "underline" },
       { tag: tags.link, color: "#2563eb", textDecoration: "underline" },
       { tag: tags.attributeName, color: "#8a6100", fontWeight: "bold" },
       { tag: tags.processingInstruction, color: "#b0a999" },
