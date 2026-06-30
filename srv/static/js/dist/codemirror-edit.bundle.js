@@ -20472,7 +20472,7 @@ function createMobileGestureHandler({
     const isTodoHeading = /^\*+\s+(TODO|DOING|WAITING|NEXT|STARTED)\s/.test(lineText);
     const isImageLine = /\[\[file:(images\/[^\]]+\.(?:jpg|jpeg|png|gif|webp))\]/i.test(lineText);
     const isAudioLine = /\[\[file:(audio\/[^\]]+\.(?:webm|m4a|mp3|wav|ogg))\]/i.test(lineText);
-    const TIMESTAMP_RE = /<\d{4}-\d{2}-\d{2}\s+\w+>/;
+    const TIMESTAMP_RE = /<\d{4}-\d{2}-\d{2}\s+\w{3}(?:\s+\d{2}:\d{2})?>/;
     const isTimestampLine = TIMESTAMP_RE.test(lineText);
     const isPropertiesHeading = isHeadingLine && !isTodoHeading && !isImageLine && !isAudioLine;
     if (!isTodoHeading && !isImageLine && !isAudioLine && !isTimestampLine && !isPropertiesHeading) return;
