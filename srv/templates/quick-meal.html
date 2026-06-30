@@ -1,0 +1,73 @@
+{{define "title"}}Quick Meal{{end}}
+
+{{define "head"}}
+<link rel="stylesheet" href="/static/css/quick-meal.css?v={{.AssetVersion}}">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+{{end}}
+
+{{define "body"}}
+<div class="qm-page">
+    <header class="qm-header">
+        <a href="/" class="back-btn">←</a>
+        <div class="qm-header-center">
+            <h1 class="qm-title">Log Meal</h1>
+            <span class="qm-date" id="qm-date"></span>
+        </div>
+        <button type="button" id="qm-submit" class="qm-submit" disabled>Log it</button>
+    </header>
+
+    <div class="qm-form">
+        {{/* Photo row */}}
+        <div class="qm-photo-section">
+            <button type="button" id="qm-photo-btn" class="qm-photo-btn" aria-label="Add photo">
+                <span class="qm-photo-icon">📷</span>
+                <span class="qm-photo-label">Photo</span>
+            </button>
+            <div id="qm-photo-preview" class="qm-photo-preview" style="display:none;">
+                <img id="qm-photo-img" src="" alt="Preview">
+                <button type="button" id="qm-photo-remove" class="qm-photo-remove">✕</button>
+            </div>
+            <input type="file" id="qm-photo-input" class="qm-photo-input" accept="image/*" capture="environment">
+        </div>
+
+        {{/* Main input */}}
+        <input type="text" id="qm-input" class="qm-input"
+               placeholder="What did you eat or drink?"
+               autofocus autocomplete="off">
+        <textarea id="qm-description" class="qm-description"
+                  placeholder="Optional details (quantity, brand, notes...)" rows="2"></textarea>
+
+        {{/* Calorie estimation */}}
+        <div class="qm-estimate-row" id="qm-estimate-row">
+            <button type="button" id="qm-estimate-btn" class="qm-estimate-btn" disabled>
+                🔍 Estimate calories
+            </button>
+            <span class="qm-estimate-status" id="qm-estimate-status"></span>
+        </div>
+
+        {{/* Calorie result card */}}
+        <div class="qm-calorie-card" id="qm-calorie-card" style="display:none;">
+            <div class="qm-calorie-main">
+                <span class="qm-calorie-emoji" id="qm-cal-emoji"></span>
+                <span class="qm-calorie-value" id="qm-cal-value"></span>
+                <span class="qm-calorie-unit">kcal</span>
+                <span class="qm-calorie-conf" id="qm-cal-conf"></span>
+            </div>
+            <div class="qm-calorie-food" id="qm-cal-food"></div>
+            <div class="qm-calorie-note" id="qm-cal-note"></div>
+            <button type="button" id="qm-reestimate" class="qm-reestimate">🔄 Re-estimate</button>
+        </div>
+
+        <p class="qm-hint">Photo and description are optional. Calorie estimate uses AI. Logged under <strong>** Events</strong> in today's journal.</p>
+    </div>
+
+    {{/* Preview */}}
+    <div class="qm-preview" id="qm-preview">
+        <div class="qm-preview-label">Preview</div>
+        <div class="qm-preview-content" id="qm-preview-content"></div>
+    </div>
+
+    <div class="qm-toast" id="qm-toast"></div>
+</div>
+<script src="/static/js/quick-meal.js?v={{.AssetVersion}}"></script>
+{{end}}

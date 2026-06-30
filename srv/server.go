@@ -3088,6 +3088,140 @@ func appendEventToJournal(path string, eventBlock string) error {
 }
 
 // HandleProcessTodo processes todo text with AI to add schedule/deadline
+// HandleQuickMealPage renders the quick meal logging page
+func (s *Server) HandleQuickMealPage(w http.ResponseWriter, r *http.Request) {
+	data := struct {
+		AssetVersion string
+	}{
+		AssetVersion: s.AssetVersion,
+	}
+	s.renderTemplate(w, "quick-meal.html", data)
+}
+
+// HandleQuickMeal logs a meal with optional photo, description, and calorie estimate
+func (s *Server) HandleQuickMeal(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Text        string `json:"text"`
+		Description string `json:"description"`
+		ImagePath   string `json:"imagePath"`
+		Calories    int    `json:"calories"`
+		FoodName    string `json:"foodName"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request", 400)
+		return
+	}
+
+	if req.Text == "" && req.ImagePath == "" {
+		http.Error(w, "No text or image provided", 400)
+		return
+	}
+
+	// Finalize temp image if present
+	if req.ImagePath != "" {
+		req.ImagePath = s.finalizeTempAttachmentPath(req.ImagePath)
+	}
+
+	now := time.Now()
+	journal := s.findJournalForDate(now)
+
+	mealBlock := formatMealBlock(req.Text, req.Description, req.ImagePath, req.Calories, req.FoodName, now)
+
+	if journal != nil {
+		if err := appendEventToJournal(journal.Path, mealBlock); err != nil {
+			slog.Warn("append meal failed", "error", err, "journal", journal.Identifier)
+			http.Error(w, "Cannot update journal", 500)
+			return
+		}
+		slog.Info("logged meal", "journal", journal.Identifier, "text", req.Text, "calories", req.Calories)
+	} else {
+		identifier := now.Format("20060102T150405")
+		title := journalTitleForDate(now)
+		tags := []string{"journal"}
+
+		frontmatter := org.GenerateFrontmatter(title, now, tags, identifier)
+		content := frontmatter + "\n\n** Events\n" + mealBlock
+
+		filename := org.GenerateFilename(identifier, title, tags)
+		filePath := filepath.Join(s.NotesDir, filename)
+
+		if err := os.WriteFile(filePath, []byte(content), 0644); err != nil {
+			slog.Warn("create journal failed", "error", err)
+			http.Error(w, "Cannot create journal", 500)
+			return
+		}
+		slog.Info("created journal with meal", "id", identifier, "text", req.Text)
+	}
+
+	s.reloadNotes()
+	w.WriteHeader(http.StatusOK)
+	w.Write([]byte("logged"))
+}
+
+// formatMealBlock formats a meal event for insertion into a journal
+func formatMealBlock(text string, description string, imagePath string, calories int, foodName string, t time.Time) string {
+	dow := []string{"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"}[t.Weekday()]
+	ts := fmt.Sprintf("<%d-%02d-%02d %s %02d:%02d>", t.Year(), t.Month(), t.Day(), dow, t.Hour(), t.Minute())
+
+	heading := text
+	if heading == "" && foodName != "" {
+		heading = foodName
+	}
+
+	var sb strings.Builder
+	sb.WriteString(fmt.Sprintf("*** %s\n", heading))
+
+	if calories > 0 {
+		sb.WriteString(fmt.Sprintf("   :PROPERTIES:\n   :CALORIES: %d\n   :END:\n", calories))
+	}
+
+	sb.WriteString(fmt.Sprintf("   %s\n", ts))
+
+	if imagePath != "" {
+		sb.WriteString(fmt.Sprintf("   [[file:%s]]\n", imagePath))
+	}
+
+	if description != "" {
+		sb.WriteString(fmt.Sprintf("   %s\n", description))
+	}
+
+	return sb.String()
+}
+
+// HandleEstimateCalorie estimates calories from text description or image
+func (s *Server) HandleEstimateCalorie(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Description string `json:"description"`
+		ImagePath   string `json:"imagePath"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request", 400)
+		return
+	}
+
+	if req.Description == "" && req.ImagePath == "" {
+		http.Error(w, "No description or image provided", 400)
+		return
+	}
+
+	var result *CalorieEstimate
+	var err error
+
+	if req.ImagePath != "" {
+		result, err = EstimateCaloriesFromImage(req.ImagePath, req.Description)
+	} else {
+		result, err = EstimateCaloriesFromDescription(req.Description)
+	}
+
+	if err != nil {
+		slog.Error("calorie estimation failed", "error", err)
+		http.Error(w, "Estimation failed: "+err.Error(), 500)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(result)
+}
 // HandleTrackCapture renders the track capture page for adding rows to the tracks table
 func (s *Server) HandleTrackCapture(w http.ResponseWriter, r *http.Request) {
 	data := struct {
@@ -3666,7 +3800,10 @@ func (s *Server) Serve(addr string, publishedDir string) error {
 	mux.HandleFunc("GET /quick-todo", s.HandleQuickTodoPage)
 	mux.HandleFunc("GET /quick-event", s.HandleQuickEventPage)
 	mux.HandleFunc("POST /quick-event", s.HandleQuickEvent)
+	mux.HandleFunc("GET /quick-meal", s.HandleQuickMealPage)
+	mux.HandleFunc("POST /quick-meal", s.HandleQuickMeal)
 	mux.HandleFunc("GET /track-capture", s.HandleTrackCapture)
+	mux.HandleFunc("POST /api/estimate-calorie", s.HandleEstimateCalorie)
 	mux.HandleFunc("GET /photojournal", s.HandlePhotoJournalPage)
 	mux.HandleFunc("POST /api/process-todo", s.HandleProcessTodo)
 	mux.HandleFunc("POST /api/photo-journal-add", s.HandlePhotoJournalAdd)

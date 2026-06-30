@@ -1,0 +1,357 @@
+/* Quick Meal — warm design matching denote */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+    height: 100%;
+    background: #fcfbf7;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #2c2823;
+}
+
+.qm-page {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+    max-width: 600px;
+    margin: 0 auto;
+}
+
+/* Header */
+.qm-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-bottom: 1px solid #e5e0d6;
+    background: #fcfbf7;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+}
+
+.back-btn {
+    font-size: 1.4rem;
+    color: #8b7355;
+    text-decoration: none;
+    padding: 6px 8px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+.back-btn:active { opacity: 0.7; }
+
+.qm-header-center { flex: 1; min-width: 0; }
+
+.qm-title {
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: #2c2823;
+}
+
+.qm-date {
+    font-size: 0.8rem;
+    color: #746c62;
+    display: block;
+    margin-top: 1px;
+}
+
+.qm-submit {
+    background: #8b7355;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 18px;
+    font-size: 0.95rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: opacity 0.15s;
+    white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+}
+.qm-submit:disabled { opacity: 0.4; cursor: not-allowed; }
+.qm-submit:not(:disabled):active { opacity: 0.8; }
+
+/* Form */
+.qm-form { padding: 16px 16px 8px; }
+
+/* Photo */
+.qm-photo-section {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.qm-photo-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: #f5f3e8;
+    border: 2px dashed #e5e0d6;
+    border-radius: 12px;
+    width: 64px;
+    height: 64px;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+    -webkit-tap-highlight-color: transparent;
+    gap: 2px;
+}
+.qm-photo-btn:active { background: #e8e4d6; border-color: #8b7355; }
+
+.qm-photo-icon { font-size: 1.4rem; }
+.qm-photo-label { font-size: 0.65rem; color: #746c62; font-weight: 500; }
+.qm-photo-input { display: none; }
+
+.qm-photo-preview {
+    position: relative;
+    width: 64px;
+    height: 64px;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 2px solid #e5e0d6;
+}
+.qm-photo-preview img { width: 100%; height: 100%; object-fit: cover; }
+
+.qm-photo-remove {
+    position: absolute;
+    top: 2px; right: 2px;
+    background: rgba(0,0,0,0.6);
+    color: #fff;
+    border: none;
+    border-radius: 50%;
+    width: 22px; height: 22px;
+    font-size: 0.75rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* Text inputs */
+.qm-input {
+    width: 100%;
+    padding: 14px 16px;
+    font-size: 1.1rem;
+    font-family: inherit;
+    border: 2px solid #e5e0d6;
+    border-radius: 12px;
+    background: #f5f3e8;
+    color: #2c2823;
+    outline: none;
+    transition: border-color 0.15s, background 0.15s;
+    -webkit-appearance: none;
+}
+.qm-input:focus { border-color: #8b7355; background: #fcfbf7; }
+.qm-input::placeholder { color: #9e978a; }
+
+.qm-description {
+    width: 100%;
+    padding: 10px 16px;
+    font-size: 0.95rem;
+    font-family: inherit;
+    border: 2px solid #e5e0d6;
+    border-radius: 12px;
+    background: #f5f3e8;
+    color: #2c2823;
+    outline: none;
+    resize: none;
+    margin-top: 8px;
+    transition: border-color 0.15s, background 0.15s;
+    -webkit-appearance: none;
+}
+.qm-description:focus { border-color: #8b7355; background: #fcfbf7; }
+.qm-description::placeholder { color: #9e978a; }
+
+/* Estimate button row */
+.qm-estimate-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.qm-estimate-btn {
+    background: #f5f3e8;
+    border: 2px solid #e5e0d6;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 0.9rem;
+    font-family: inherit;
+    color: #2c2823;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+    -webkit-tap-highlight-color: transparent;
+    white-space: nowrap;
+}
+.qm-estimate-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.qm-estimate-btn:not(:disabled):active { background: #e8e4d6; border-color: #8b7355; }
+
+.qm-estimate-status {
+    font-size: 0.85rem;
+    color: #746c62;
+}
+
+/* Calorie result card */
+.qm-calorie-card {
+    margin-top: 10px;
+    background: #f5f3e8;
+    border: 1px solid #e5e0d6;
+    border-radius: 10px;
+    padding: 12px 14px;
+}
+
+.qm-calorie-main {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+
+.qm-calorie-emoji { font-size: 1.2rem; }
+
+.qm-calorie-value {
+    font-size: 1.8rem;
+    font-weight: 700;
+    color: #2c2823;
+    line-height: 1;
+}
+
+.qm-calorie-unit {
+    font-size: 0.9rem;
+    color: #746c62;
+    font-weight: 500;
+}
+
+.qm-calorie-conf {
+    font-size: 0.75rem;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-weight: 500;
+    margin-left: 4px;
+}
+.qm-conf-low    { background: #fff3cd; color: #856404; }
+.qm-conf-medium { background: #d4edda; color: #155724; }
+.qm-conf-high   { background: #cce5ff; color: #004085; }
+
+.qm-calorie-food {
+    font-weight: 600;
+    font-size: 0.95rem;
+    color: #2c2823;
+    margin-bottom: 2px;
+}
+
+.qm-calorie-note {
+    font-size: 0.8rem;
+    color: #746c62;
+    line-height: 1.4;
+}
+
+.qm-reestimate {
+    background: none;
+    border: none;
+    color: #8b7355;
+    font-size: 0.8rem;
+    cursor: pointer;
+    padding: 4px 0;
+    margin-top: 6px;
+    -webkit-tap-highlight-color: transparent;
+}
+.qm-reestimate:active { opacity: 0.7; }
+
+/* Hint */
+.qm-hint {
+    font-size: 0.8rem;
+    color: #746c62;
+    margin-top: 10px;
+    line-height: 1.4;
+}
+.qm-hint strong { color: #2c2823; font-weight: 600; }
+
+/* Preview */
+.qm-preview {
+    padding: 8px 16px;
+    display: none;
+}
+.qm-preview.visible { display: block; }
+
+.qm-preview-label {
+    font-size: 0.75rem;
+    color: #746c62;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 6px;
+}
+
+.qm-preview-content {
+    background: #f5f3e8;
+    border: 1px solid #e5e0d6;
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-family: "Iosevka SS14 Web", "JetBrains Mono", "SF Mono", monospace;
+    font-size: 0.85rem;
+    line-height: 1.7;
+    color: #4a4238;
+    white-space: pre-wrap;
+}
+.qm-preview-content .qe-timestamp { color: #8b7355; font-weight: 500; }
+.qm-preview-content .qe-heading    { color: #2c2823; font-weight: 600; }
+.qm-preview-content .qe-section-label { color: #746c62; font-weight: 600; display: block; margin-bottom: 4px; }
+.qm-preview-content .qe-image      { color: #2563eb; }
+.qm-preview-content .qe-desc       { color: #4a4238; }
+.qm-preview-content .qe-properties { color: #746c62; }
+
+/* Toast */
+.qm-toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #2c2823;
+    color: #fcfbf7;
+    padding: 10px 24px;
+    border-radius: 20px;
+    font-size: 0.9rem;
+    font-weight: 500;
+    opacity: 0;
+    transition: opacity 0.2s;
+    pointer-events: none;
+    z-index: 100;
+}
+.qm-toast.visible { opacity: 1; }
+
+/* Dark mode */
+@media (prefers-color-scheme: dark) {
+    html, body { background: #1a1a1a; color: #e8e4dc; }
+    .qm-header { background: #1a1a1a; border-bottom-color: #333; }
+    .qm-title { color: #e8e4dc; }
+    .qm-date { color: #8e8e93; }
+    .back-btn { color: #b8a88a; }
+    .qm-submit { background: #b8a88a; color: #1a1a1a; }
+    .qm-input { background: #2c2c2e; border-color: #48484a; color: #e8e4dc; }
+    .qm-input:focus { border-color: #b8a88a; background: #2c2c2e; }
+    .qm-input::placeholder { color: #666; }
+    .qm-description { background: #2c2c2e; border-color: #48484a; color: #e8e4dc; }
+    .qm-description:focus { border-color: #b8a88a; background: #2c2c2e; }
+    .qm-description::placeholder { color: #666; }
+    .qm-photo-btn { background: #2c2c2e; border-color: #48484a; }
+    .qm-photo-btn:active { background: #3a3a3c; border-color: #b8a88a; }
+    .qm-photo-label { color: #8e8e93; }
+    .qm-photo-preview { border-color: #48484a; }
+    .qm-estimate-btn { background: #2c2c2e; border-color: #48484a; color: #e8e4dc; }
+    .qm-estimate-btn:not(:disabled):active { background: #3a3a3c; border-color: #b8a88a; }
+    .qm-estimate-status { color: #8e8e93; }
+    .qm-calorie-card { background: #2c2c2e; border-color: #48484a; }
+    .qm-calorie-value { color: #e8e4dc; }
+    .qm-calorie-food { color: #e8e4dc; }
+    .qm-calorie-note { color: #8e8e93; }
+    .qm-calorie-unit { color: #8e8e93; }
+    .qm-hint { color: #8e8e93; }
+    .qm-hint strong { color: #e8e4dc; }
+    .qm-reestimate { color: #b8a88a; }
+    .qm-preview-content { background: #2c2c2e; border-color: #48484a; color: #c8c4bc; }
+    .qm-preview-content .qe-timestamp { color: #b8a88a; }
+    .qm-preview-content .qe-heading { color: #e8e4dc; }
+    .qm-preview-content .qe-section-label { color: #8e8e93; }
+    .qm-toast { background: #555; color: #fff; }
+}

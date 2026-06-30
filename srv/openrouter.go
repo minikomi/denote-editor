@@ -478,3 +478,353 @@ Full address: ` + fullAddress
 
 	return result.Title, result.Description, result.Tags, nil
 }
+
+// CalorieEstimate is the result of calorie estimation
+type CalorieEstimate struct {
+	FoodName    string `json:"food_name"`
+	Calories    int    `json:"calories"`
+	Confidence  string `json:"confidence"` // "low", "medium", "high"
+	Explanation string `json:"explanation"`
+}
+
+// EstimateCaloriesFromDescription estimates calories from a text description using an LLM with function calling
+func EstimateCaloriesFromDescription(description string) (*CalorieEstimate, error) {
+	apiKey := loadOpenRouterAPIKey()
+	if apiKey == "" {
+		return nil, fmt.Errorf("OPENROUTER_API_KEY not set")
+	}
+
+	// Use Gemini Flash 3 Preview which supports native function calling via OpenRouter
+	prompt := fmt.Sprintf("Estimate the calories for this food/drink described. Be conservative and honest about uncertainty.\n\nDescription: %s", description)
+
+	tools := []map[string]interface{}{
+		{
+			"type": "function",
+			"function": map[string]interface{}{
+				"name":        "record_calorie_estimate",
+				"description": "Record an estimated calorie count for a food or drink item",
+				"parameters": map[string]interface{}{
+					"type": "object",
+					"properties": map[string]interface{}{
+						"food_name": map[string]interface{}{
+							"type":        "string",
+							"description": "Short name of the food/drink (max 40 chars)",
+						},
+						"calories": map[string]interface{}{
+							"type":        "integer",
+							"description": "Estimated calorie count (kcal)",
+						},
+						"confidence": map[string]interface{}{
+							"type":        "string",
+							"enum":        []string{"low", "medium", "high"},
+							"description": "How confident the estimate is",
+						},
+						"explanation": map[string]interface{}{
+							"type":        "string",
+							"description": "Brief rationale for the estimate (max 80 chars)",
+						},
+					},
+					"required": []string{"food_name", "calories", "confidence", "explanation"},
+				},
+			},
+		},
+	}
+
+	messages := []OpenRouterMessage{
+		{Role: "user", Content: prompt},
+	}
+
+	reqBody, err := json.Marshal(map[string]interface{}{
+		"model":    "google/gemini-3-flash-preview",
+		"messages": messages,
+		"tools":    tools,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("marshal request: %w", err)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	httpReq, err := http.NewRequestWithContext(ctx, "POST", openRouterAPI, bytes.NewReader(reqBody))
+	if err != nil {
+		return nil, fmt.Errorf("create request: %w", err)
+	}
+
+	httpReq.Header.Set("Authorization", "Bearer "+apiKey)
+	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("HTTP-Referer", "https://denote.exe.xyz")
+	httpReq.Header.Set("X-Title", "Denote Web")
+
+	client := &http.Client{}
+	resp, err := client.Do(httpReq)
+	if err != nil {
+		return nil, fmt.Errorf("request failed: %w", err)
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("read response: %w", err)
+	}
+
+	// Parse the OpenRouter response with tool calls
+	var toolResp struct {
+		Choices []struct {
+			Message struct {
+				Content   string `json:"content"`
+				ToolCalls []struct {
+					Function struct {
+						Name      string `json:"name"`
+						Arguments string `json:"arguments"`
+					} `json:"function"`
+				} `json:"tool_calls"`
+			} `json:"message"`
+		} `json:"choices"`
+		Error *struct {
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+
+	if err := json.Unmarshal(body, &toolResp); err != nil {
+		return nil, fmt.Errorf("unmarshal response: %w (body: %s)", err, string(body))
+	}
+
+	if toolResp.Error != nil {
+		return nil, fmt.Errorf("API error: %s", toolResp.Error.Message)
+	}
+
+	if len(toolResp.Choices) == 0 {
+		return nil, fmt.Errorf("no response choices")
+	}
+
+	// Check for tool calls first
+	for _, choice := range toolResp.Choices {
+		for _, tc := range choice.Message.ToolCalls {
+			if tc.Function.Name == "record_calorie_estimate" {
+				var result CalorieEstimate
+				if err := json.Unmarshal([]byte(tc.Function.Arguments), &result); err != nil {
+					return nil, fmt.Errorf("unmarshal tool args: %w", err)
+				}
+				return &result, nil
+			}
+		}
+	}
+
+	// Fallback: try to parse from plain text content (model may return JSON without tool_call)
+	for _, choice := range toolResp.Choices {
+		content := choice.Message.Content
+		if content != "" {
+			jsonStr := content
+			if idx := strings.Index(content, "{"); idx >= 0 {
+				if endIdx := strings.LastIndex(content, "}"); endIdx > idx {
+					jsonStr = content[idx : endIdx+1]
+				}
+			}
+			var result CalorieEstimate
+			if err := json.Unmarshal([]byte(jsonStr), &result); err == nil {
+				return &result, nil
+			}
+		}
+	}
+
+	return nil, fmt.Errorf("no calorie estimate in response")
+}
+
+// EstimateCaloriesFromImage estimates calories from a food image using a vision model
+func EstimateCaloriesFromImage(imagePath string, description string) (*CalorieEstimate, error) {
+	apiKey := loadOpenRouterAPIKey()
+	if apiKey == "" {
+		return nil, fmt.Errorf("OPENROUTER_API_KEY not set")
+	}
+
+	// Read image from tmp-photos
+	fullPath := imagePath
+	if !filepath.IsAbs(fullPath) {
+		// Assume relative to notes directory
+		notesDir := os.Getenv("NOTES_DIR")
+		if notesDir == "" {
+			home, _ := os.UserHomeDir()
+			notesDir = filepath.Join(home, "org", "notes")
+		}
+		fullPath = filepath.Join(notesDir, imagePath)
+	}
+
+	imageData, err := os.ReadFile(fullPath)
+	if err != nil {
+		return nil, fmt.Errorf("read image: %w", err)
+	}
+
+	// Detect content type
+	contentType := "image/jpeg"
+	if strings.HasSuffix(strings.ToLower(fullPath), ".png") {
+		contentType = "image/png"
+	} else if strings.HasSuffix(strings.ToLower(fullPath), ".gif") {
+		contentType = "image/gif"
+	} else if strings.HasSuffix(strings.ToLower(fullPath), ".webp") {
+		contentType = "image/webp"
+	}
+
+	base64Image := base64.StdEncoding.EncodeToString(imageData)
+
+	prompt := "Estimate the calories for the food or drink shown in this image. Be conservative and honest about uncertainty."
+	if description != "" {
+		prompt += "\n\nAdditional context from user: " + description
+	}
+
+	tools := []map[string]interface{}{
+		{
+			"type": "function",
+			"function": map[string]interface{}{
+				"name":        "record_calorie_estimate",
+				"description": "Record an estimated calorie count for a food or drink item",
+				"parameters": map[string]interface{}{
+					"type": "object",
+					"properties": map[string]interface{}{
+						"food_name": map[string]interface{}{
+							"type":        "string",
+							"description": "Short name of the food/drink (max 40 chars)",
+						},
+						"calories": map[string]interface{}{
+							"type":        "integer",
+							"description": "Estimated calorie count (kcal)",
+						},
+						"confidence": map[string]interface{}{
+							"type":        "string",
+							"enum":        []string{"low", "medium", "high"},
+							"description": "How confident the estimate is",
+						},
+						"explanation": map[string]interface{}{
+							"type":        "string",
+							"description": "Brief rationale for the estimate (max 80 chars)",
+						},
+					},
+					"required": []string{"food_name", "calories", "confidence", "explanation"},
+			},
+		},
+	},
+	}
+
+	// Build the raw JSON request directly (image + text + tools)
+	type imageURLPart struct {
+		Type     string `json:"type"`
+		ImageURL struct {
+			URL string `json:"url"`
+		} `json:"image_url"`
+	}
+	type textPart struct {
+		Type string `json:"type"`
+		Text string `json:"text"`
+	}
+
+	userContent := []interface{}{
+		imageURLPart{
+			Type: "image_url",
+			ImageURL: struct {
+				URL string `json:"url"`
+			}{
+				URL: "data:" + contentType + ";base64," + base64Image,
+			},
+		},
+		textPart{Type: "text", Text: prompt},
+	}
+
+	reqBody, err := json.Marshal(map[string]interface{}{
+		"model": "google/gemini-3-flash-preview",
+		"messages": []map[string]interface{}{
+			{
+				"role":    "user",
+				"content": userContent,
+			},
+		},
+		"tools": tools,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("marshal request: %w", err)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+
+	httpReq, err := http.NewRequestWithContext(ctx, "POST", openRouterAPI, bytes.NewReader(reqBody))
+	if err != nil {
+		return nil, fmt.Errorf("create request: %w", err)
+	}
+
+	httpReq.Header.Set("Authorization", "Bearer "+apiKey)
+	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("HTTP-Referer", "https://denote.exe.xyz")
+	httpReq.Header.Set("X-Title", "Denote Web")
+
+	client := &http.Client{}
+	resp, err := client.Do(httpReq)
+	if err != nil {
+		return nil, fmt.Errorf("request failed: %w", err)
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("read response: %w", err)
+	}
+
+	var toolResp struct {
+		Choices []struct {
+			Message struct {
+				Content   string `json:"content"`
+				ToolCalls []struct {
+					Function struct {
+						Name      string `json:"name"`
+						Arguments string `json:"arguments"`
+					} `json:"function"`
+				} `json:"tool_calls"`
+			} `json:"message"`
+		} `json:"choices"`
+		Error *struct {
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+
+	if err := json.Unmarshal(body, &toolResp); err != nil {
+		return nil, fmt.Errorf("unmarshal response: %w (body: %s)", err, string(body))
+	}
+
+	if toolResp.Error != nil {
+		return nil, fmt.Errorf("API error: %s", toolResp.Error.Message)
+	}
+
+	if len(toolResp.Choices) == 0 {
+		return nil, fmt.Errorf("no response choices")
+	}
+
+	for _, choice := range toolResp.Choices {
+		for _, tc := range choice.Message.ToolCalls {
+			if tc.Function.Name == "record_calorie_estimate" {
+				var result CalorieEstimate
+				if err := json.Unmarshal([]byte(tc.Function.Arguments), &result); err != nil {
+					return nil, fmt.Errorf("unmarshal tool args: %w", err)
+				}
+				return &result, nil
+			}
+		}
+	}
+
+	// Fallback: parse JSON from content
+	for _, choice := range toolResp.Choices {
+		content := choice.Message.Content
+		if content != "" {
+			jsonStr := content
+			if idx := strings.Index(content, "{"); idx >= 0 {
+				if endIdx := strings.LastIndex(content, "}"); endIdx > idx {
+					jsonStr = content[idx : endIdx+1]
+				}
+			}
+			var result CalorieEstimate
+			if err := json.Unmarshal([]byte(jsonStr), &result); err == nil {
+				return &result, nil
+			}
+		}
+	}
+
+	return nil, fmt.Errorf("no calorie estimate in response")
+}

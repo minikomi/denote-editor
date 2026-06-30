@@ -12,16 +12,17 @@ This document details all features, architectural decisions, and implementation 
 6. [Build Note (Web Research)](#build-note-web-research)
 7. [Voice Notes](#voice-notes)
 8. [Quick Todo](#quick-todo)
-9. [Quick Event](#quick-event)
-9. [Editor Features](#editor-features)
-10. [View Mode Features](#view-mode-features)
-11. [TODO Tracking](#todo-tracking)
-12. [API Endpoints](#api-endpoints)
-13. [File Conventions](#file-conventions)
-14. [PWA Features](#pwa-features)
-15. [Versioning & Backup](#versioning--backup)
-16. [Configuration](#configuration)
-17. [Running the Server](#running-the-server)
+9. [Quick Event]
+10. [Quick Meal](#quick-meal)(#quick-event)
+11. [Editor Features](#editor-features)
+12. [View Mode Features](#view-mode-features)
+13. [TODO Tracking](#todo-tracking)
+14. [API Endpoints](#api-endpoints)
+15. [File Conventions](#file-conventions)
+16. [PWA Features](#pwa-features)
+17. [Versioning 15. [Versioning & Backup] Backup](#versioning--backup)
+18. [Configuration](#configuration)
+19. [Running the Server](#running-the-server)
 
 
 ---
@@ -95,8 +96,15 @@ where the native keyboard's autocorrect, swipe typing, and IME composition
 behave poorly against a contenteditable surface.
 
 **Why CodeMirror:**
-- Excellent org-mode subset syntax highlighting
+- Full org-mode syntax highlighting via @orgajs/cm-lang (Lezer grammar)
 - Strong keymap, undo/redo, and indentation support
+
+**Syntax highlighting:** Uses @orgajs/cm-lang which provides a complete
+org-mode Lezer grammar for the editor: headings, TODOs, priorities,
+tags, bold, italic, code, verbatim, strikethrough, underline, links,
+blocks, and lists. Previously used a custom minimal Lezer grammar
+(orgSubsetParser.js) that only recognized 7 line-level node types.
+The @orgajs grammar provides proper inline syntax token coloring.
 - Active maintenance and good docs
 
 **Why the fallback exists:**
@@ -474,6 +482,64 @@ The `** Events` section is created if it doesn't exist. The active timestamp (`<
 - No SCHEDULED or DEADLINE — pure active timestamps for agenda visibility
 
 ---
+
+
+## Quick Meal
+
+### Overview
+
+The `/quick-meal` page provides fast food/meal logging with optional photo capture and AI-powered calorie estimation. It appends timestamped entries with `:CALORIES:` property drawer to today's journal.
+
+### Format
+
+Each meal is appended under the `** Events` section in today's journal:
+
+```
+** Events
+
+*** blue bottle latte
+   :PROPERTIES:
+   :CALORIES: 190
+   :END:
+   <2026-07-01 Wed 08:15>
+   [[file:images/20260701-latte.jpg]]
+   medium latte, whole milk
+```
+
+### Flow
+
+1. **Photo** (optional) - Snap a picture of the food/drink
+2. **Name it** - Type what you ate (optional if photo + AI estimate)
+3. **Describe** - Optional notes (quantity, brand, etc.)
+4. **Estimate** - Tap the button to get AI calorie estimate via OpenRouter function calling
+5. **Log it** - Saves to today's journal with timestamp, photo, and calorie data
+
+### Technical Details
+
+**Calorie Estimation:** Uses OpenRouter with `google/gemini-3-flash-preview` via function calling. The model returns structured JSON: `{food_name, calories, confidence, explanation}`. Works with text descriptions and/or food photos (vision).
+
+**API Endpoints:**
+- `GET /quick-meal` - Renders the meal logging page
+- `POST /quick-meal` - Accepts `{text, description, imagePath, calories, foodName}`, appends to journal
+- `POST /api/estimate-calorie` - Accepts `{description, imagePath}`, returns `CalorieEstimate`
+
+**Files:**
+- `srv/templates/quick-meal.html` - Photo + text input UI
+- `srv/static/css/quick-meal.css` - Light/dark mode styles
+- `srv/static/js/quick-meal.js` - Photo upload, calorie estimation, submission
+- `srv/server.go` - `HandleQuickMealPage`, `HandleQuickMeal`, `HandleEstimateCalorie`, `formatMealBlock`
+- `srv/openrouter.go` - `CalorieEstimate` struct, `EstimateCaloriesFromDescription()`, `EstimateCaloriesFromImage()`
+
+### Calorie Data Structures
+
+```go
+type CalorieEstimate struct {
+    FoodName    string `json:"food_name"`
+    Calories    int    `json:"calories"`
+    Confidence  string `json:"confidence"` // "low", "medium", "high"
+    Explanation string `json:"explanation"`
+}
+```
 
 ## Quick Todo
 
@@ -898,6 +964,9 @@ A loading class prevents double-taps.
 | GET | `/build-note` | HandleBuildNotePage | Build note from web research |
 | GET | `/quick-todo` | HandleQuickTodoPage | Quick todo entry page |
 | GET | `/quick-event` | HandleQuickEventPage | Quick event entry page |
+
+| GET | `/quick-meal` | HandleQuickMealPage | Quick meal logging page |
+| POST | `/quick-meal` | HandleQuickMeal | Log meal to journal |
 | POST | `/quick-event` | HandleQuickEvent | Log event to journal |
 
 ### Data Routes
@@ -926,6 +995,7 @@ A loading class prevents double-taps.
 | POST | `/api/transcribe` | HandleTranscribe | Transcribe audio (OpenRouter) |
 | POST | `/api/summarize` | HandleSummarize | Summarize text (OpenRouter) |
 | POST | `/api/process-todo` | HandleProcessTodo | Process todo with AI for date parsing |
+| POST | `/api/estimate-calorie` | HandleEstimateCalorie | Estimate calories via AI |
 | POST | `/api/suggest-title-tags` | HandleSuggestTitleTags | AI title/tag suggestion |
 | GET | `/api/maps-embed` | HandleMapsEmbed | Resolve maps URL |
 | GET | `/api/kagi-summarize` | HandleKagiSummarize | Summarize URL via Kagi |
