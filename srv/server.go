@@ -1459,24 +1459,25 @@ func (s *Server) HandleAPITodos(w http.ResponseWriter, r *http.Request) {
 // AgendaItem represents a scheduled or deadline item for the agenda view
 type AgendaItem struct {
 	org.TodoItem
-	IsDeadline bool   // true = deadline, false = scheduled
-	DateStr    string // formatted date string
-	TimeStr    string // time if present (e.g., "14:00")
+	IsDeadline  bool   // true = deadline, false = scheduled
+	DateStr     string // formatted date string
+	TimeStr     string // time if present (e.g., "14:00")
+	Distance    string // relative distance like "3 days away", "overdue 2 days"
+	IsNowMarker bool   // true = this is the "now" indicator row
+	IsHourRail  bool   // true = hour grid separator rail (e.g., "── 08:00 ──")
 }
 
-// AgendaDay groups items by day
-type AgendaDay struct {
-	Date    time.Time
-	DayName string // "Monday", "Tuesday", etc.
-	DateStr string // "Jan 15, 2025"
-	Items   []AgendaItem
-	IsToday bool
-	IsPast  bool
+// AgendaSection groups items into a proximity-based section
+type AgendaSection struct {
+	Title    string       // e.g., "Overdue", "Today", "This Week"
+	Subtitle string       // date range subtitle
+	Key      string       // section key for styling
+	Count    int          // number of items
+	Items    []AgendaItem // items in this section
 }
 
-// HandleAgenda displays the agenda view with scheduled/deadline items
+// HandleAgenda displays the agenda view with proximity-grouped sections
 func (s *Server) HandleAgenda(w http.ResponseWriter, r *http.Request) {
-	// Load all notes from filesystem
 	notes, err := s.loadAllNotes()
 	if err != nil {
 		http.Error(w, "Failed to load notes", http.StatusInternalServerError)
@@ -1490,32 +1491,45 @@ func (s *Server) HandleAgenda(w http.ResponseWriter, r *http.Request) {
 
 	now := time.Now()
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	tomorrow := today.AddDate(0, 0, 1)
 
-	// Calculate date range
-	var endDate time.Time
-	switch rangeParam {
-	case "week":
-		endDate = today.AddDate(0, 0, 7)
-	case "month":
-		endDate = today.AddDate(0, 1, 0)
-	default:
-		endDate = today.AddDate(10, 0, 0) // "all" = 10 years
+	// Calculate week boundaries (Monday-based)
+	weekday := today.Weekday()
+	weekdayInt := int(weekday)
+	if weekdayInt == 0 {
+		weekdayInt = 7
 	}
+	thisWeekMonday := today.AddDate(0, 0, -(weekdayInt - 1))
+	thisWeekSunday := thisWeekMonday.AddDate(0, 0, 6)
+	nextWeekMonday := thisWeekMonday.AddDate(0, 0, 7)
+	nextWeekSunday := nextWeekMonday.AddDate(0, 0, 6)
 
-	// Collect all items with dates
-	var allItems []AgendaItem
-	var overdue []AgendaItem
+	// Calculate month boundaries
+	year, month, _ := today.Date()
+	loc := today.Location()
+	thisMonthStart := time.Date(year, month, 1, 0, 0, 0, 0, loc)
+	nextMonthStart := thisMonthStart.AddDate(0, 1, 0)
+
+	endDt := agendaEndDate(rangeParam, today)
+
+	// Collect all items into proximity buckets
+	var (
+		overdueItems     []AgendaItem
+		todayItems       []AgendaItem
+		tomorrowItems    []AgendaItem
+		thisWeekItems    []AgendaItem
+		nextWeekItems    []AgendaItem
+		thisMonthItems   []AgendaItem
+		futureItems      []AgendaItem
+		unscheduledItems []AgendaItem
+	)
 
 	for _, note := range notes {
 		todos := org.ExtractTodos(note)
 		for _, todo := range todos {
-			// Skip completed items
-			if todo.State == "DONE" || todo.State == "CANCELLED" || todo.IsChecked {
-				continue
-			}
-
+			// Has deadline?
 			if todo.Deadline != nil {
-				deadlineDate := time.Date(todo.Deadline.Year(), todo.Deadline.Month(), todo.Deadline.Day(), 0, 0, 0, 0, now.Location())
+				d := time.Date(todo.Deadline.Year(), todo.Deadline.Month(), todo.Deadline.Day(), 0, 0, 0, 0, now.Location())
 				item := AgendaItem{
 					TodoItem:   todo,
 					IsDeadline: true,
@@ -1525,15 +1539,43 @@ func (s *Server) HandleAgenda(w http.ResponseWriter, r *http.Request) {
 					item.TimeStr = todo.Deadline.Format("15:04")
 				}
 
-				if deadlineDate.Before(today) {
-					overdue = append(overdue, item)
-				} else if !deadlineDate.After(endDate) {
-					allItems = append(allItems, item)
+				daysDiff := int(d.Sub(today).Hours() / 24)
+
+				if d.Before(today) {
+					if agendaIsCompleted(todo) {
+						continue
+					}
+					if daysDiff == -1 {
+						item.Distance = "Yesterday"
+					} else {
+						item.Distance = fmt.Sprintf("%d days ago", -daysDiff)
+					}
+					overdueItems = append(overdueItems, item)
+				} else if d.Equal(today) {
+					item.Distance = "Due today"
+					todayItems = append(todayItems, item)
+				} else if d.Equal(tomorrow) {
+					item.Distance = "Due tomorrow"
+					tomorrowItems = append(tomorrowItems, item)
+				} else if !d.After(thisWeekSunday) {
+					item.Distance = fmt.Sprintf("%d days away", daysDiff)
+					thisWeekItems = append(thisWeekItems, item)
+				} else if !d.After(nextWeekSunday) {
+					item.Distance = fmt.Sprintf("%d days away", daysDiff)
+					nextWeekItems = append(nextWeekItems, item)
+				} else if !d.Before(nextMonthStart) {
+					item.Distance = fmt.Sprintf("%d days away", daysDiff)
+					thisMonthItems = append(thisMonthItems, item)
+				} else if !d.After(endDt) {
+					item.Distance = fmt.Sprintf("%d days away", daysDiff)
+					futureItems = append(futureItems, item)
 				}
+				continue
 			}
 
+			// Has scheduled?
 			if todo.Scheduled != nil {
-				schedDate := time.Date(todo.Scheduled.Year(), todo.Scheduled.Month(), todo.Scheduled.Day(), 0, 0, 0, 0, now.Location())
+				d := time.Date(todo.Scheduled.Year(), todo.Scheduled.Month(), todo.Scheduled.Day(), 0, 0, 0, 0, now.Location())
 				item := AgendaItem{
 					TodoItem:   todo,
 					IsDeadline: false,
@@ -1543,58 +1585,177 @@ func (s *Server) HandleAgenda(w http.ResponseWriter, r *http.Request) {
 					item.TimeStr = todo.Scheduled.Format("15:04")
 				}
 
-				// Don't add scheduled items that are past (unlike deadlines which go to overdue)
-				if !schedDate.Before(today) && !schedDate.After(endDate) {
-					allItems = append(allItems, item)
+				daysDiff := int(d.Sub(today).Hours() / 24)
+
+				if d.Before(today) {
+					if agendaIsCompleted(todo) {
+						continue
+					}
+					if daysDiff == -1 {
+						item.Distance = "Yesterday"
+					} else {
+						item.Distance = fmt.Sprintf("%d days ago", -daysDiff)
+					}
+					// Past scheduled: only show if same week
+					if !d.Before(thisWeekMonday) {
+						overdueItems = append(overdueItems, item)
+					}
+				} else if d.Equal(today) {
+					item.Distance = "Today"
+					todayItems = append(todayItems, item)
+				} else if d.Equal(tomorrow) {
+					item.Distance = "Tomorrow"
+					tomorrowItems = append(tomorrowItems, item)
+				} else if !d.After(thisWeekSunday) {
+					item.Distance = fmt.Sprintf("%d days away", daysDiff)
+					thisWeekItems = append(thisWeekItems, item)
+				} else if !d.After(nextWeekSunday) {
+					item.Distance = fmt.Sprintf("%d days away", daysDiff)
+					nextWeekItems = append(nextWeekItems, item)
+				} else if !d.Before(nextMonthStart) {
+					item.Distance = fmt.Sprintf("%d days away", daysDiff)
+					thisMonthItems = append(thisMonthItems, item)
+				} else if !d.After(endDt) {
+					item.Distance = fmt.Sprintf("%d days away", daysDiff)
+					futureItems = append(futureItems, item)
 				}
+				continue
+			}
+
+			// Unscheduled TODO: skip completed items
+			if !agendaIsCompleted(todo) {
+				unscheduledItems = append(unscheduledItems, AgendaItem{
+					TodoItem: todo,
+					Distance: "No date",
+				})
 			}
 		}
 	}
 
-	// Group items by day
-	dayMap := make(map[string]*AgendaDay)
-	var dayOrder []string
+	// Build Today timeline (hour grid + timed items + now marker)
+	sortSl := func(items []AgendaItem) {
+		sort.Slice(items, func(i, j int) bool {
+			if items[i].IsDeadline != items[j].IsDeadline {
+				return items[i].IsDeadline
+			}
+			pi := agendaPriorityRank(items[i].Priority)
+			pj := agendaPriorityRank(items[j].Priority)
+			if pi != pj {
+				return pi < pj
+			}
+			return items[i].NoteTitle < items[j].NoteTitle
+		})
+	}
 
-	for _, item := range allItems {
-		var date time.Time
-		if item.IsDeadline {
-			date = *item.Deadline
+	// Sort today items: timed first by time, then untimed
+	sort.SliceStable(todayItems, func(i, j int) bool {
+		ti, tj := todayItems[i], todayItems[j]
+		hasTimeI := ti.TimeStr != ""
+		hasTimeJ := tj.TimeStr != ""
+		if hasTimeI != hasTimeJ {
+			return hasTimeI
+		}
+		if hasTimeI && hasTimeJ {
+			return ti.TimeStr < tj.TimeStr
+		}
+		if ti.IsDeadline != tj.IsDeadline {
+			return ti.IsDeadline
+		}
+		return agendaPriorityRank(ti.Priority) < agendaPriorityRank(tj.Priority)
+	})
+
+	// Split into timed and untimed
+	var timedToday, untimedToday []AgendaItem
+	for _, item := range todayItems {
+		if item.TimeStr != "" {
+			timedToday = append(timedToday, item)
 		} else {
-			date = *item.Scheduled
+			untimedToday = append(untimedToday, item)
 		}
-		dateKey := date.Format("2006-01-02")
+	}
 
-		if _, exists := dayMap[dateKey]; !exists {
-			dayDate := time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, now.Location())
-			dayMap[dateKey] = &AgendaDay{
-				Date:    dayDate,
-				DayName: dayDate.Format("Monday"),
-				DateStr: dayDate.Format("Jan 2, 2006"),
-				IsToday: dayDate.Equal(today),
-				IsPast:  dayDate.Before(today),
-				Items:   []AgendaItem{},
+	// Build hour rails 06-23 and interleave timed items
+	nowTimeStr := now.Format("15:04")
+	timelineItems := []AgendaItem{}
+	ti := 0
+	for hour := 6; hour <= 23; hour++ {
+		hourStr := fmt.Sprintf("%02d:00", hour)
+		nextHourStr := fmt.Sprintf("%02d:00", hour+1)
+
+		// Hour rail
+		timelineItems = append(timelineItems, AgendaItem{
+			IsHourRail: true,
+			TimeStr:    hourStr,
+		})
+
+		// Insert timed items that belong at this hour
+		for ti < len(timedToday) {
+			itemTime := timedToday[ti].TimeStr
+			if itemTime >= hourStr && itemTime < nextHourStr {
+				timelineItems = append(timelineItems, timedToday[ti])
+				ti++
+			} else {
+				break
 			}
-			dayOrder = append(dayOrder, dateKey)
 		}
-		dayMap[dateKey].Items = append(dayMap[dateKey].Items, item)
+
+		// Insert now marker if current time falls in this hour slot
+		if nowTimeStr >= hourStr && nowTimeStr < nextHourStr {
+			timelineItems = append(timelineItems, AgendaItem{
+				IsNowMarker: true,
+				Distance:    nowTimeStr,
+			})
+		}
 	}
 
-	// Sort days chronologically
-	sort.Strings(dayOrder)
-
-	var days []AgendaDay
-	for _, key := range dayOrder {
-		days = append(days, *dayMap[key])
+	// Any remaining timed items past 23:00
+	for ti < len(timedToday) {
+		timelineItems = append(timelineItems, timedToday[ti])
+		ti++
 	}
+
+	sortSl(overdueItems)
+	sortSl(tomorrowItems)
+	sortSl(thisWeekItems)
+	sortSl(nextWeekItems)
+	sortSl(thisMonthItems)
+	sortSl(futureItems)
+	sortSl(unscheduledItems)
+
+	// Build sections
+	var sections []AgendaSection
+	addSection := func(subtitle, key string, items []AgendaItem) {
+		if len(items) == 0 {
+			return
+		}
+		sections = append(sections, AgendaSection{
+			Subtitle: subtitle,
+			Key:      key,
+			Count:    len(items),
+			Items:    items,
+		})
+	}
+
+	monthEnd := nextMonthStart.AddDate(0, 0, -1)
+
+	addSection(today.Format("Mon Jan 2"), "today", timelineItems)
+	if len(untimedToday) > 0 {
+		addSection("Also today", "today-untimed", untimedToday)
+	}
+	addSection(tomorrow.Format("Mon Jan 2"), "tomorrow", tomorrowItems)
+	addSection(thisWeekMonday.Format("Mon Jan 2")+" — "+thisWeekSunday.Format("Mon Jan 2"), "this-week", thisWeekItems)
+	addSection(nextWeekMonday.Format("Mon Jan 2")+" — "+nextWeekSunday.Format("Mon Jan 2"), "next-week", nextWeekItems)
+	addSection(thisMonthStart.Format("Jan 2006")+" — "+monthEnd.Format("Jan 2"), "this-month", thisMonthItems)
+	addSection(endDt.Format("Mon Jan 2")+"+", "future", futureItems)
+	addSection("No date", "unscheduled", unscheduledItems)
+	addSection("Overdue", "overdue", overdueItems)
 
 	data := struct {
-		Days         []AgendaDay
-		Overdue      []AgendaItem
+		Sections     []AgendaSection
 		Range        string
 		AssetVersion string
 	}{
-		Days:         days,
-		Overdue:      overdue,
+		Sections:     sections,
 		Range:        rangeParam,
 		AssetVersion: s.AssetVersion,
 	}
@@ -1604,6 +1765,37 @@ func (s *Server) HandleAgenda(w http.ResponseWriter, r *http.Request) {
 		slog.Warn("render template", "error", err)
 		http.Error(w, "Internal error", 500)
 	}
+}
+
+// agendaEndDate returns the end date for a given range param.
+func agendaEndDate(rangeParam string, today time.Time) time.Time {
+	switch rangeParam {
+	case "week":
+		return today.AddDate(0, 0, 7)
+	case "month":
+		return today.AddDate(0, 1, 0)
+	default:
+		return today.AddDate(10, 0, 0)
+	}
+}
+
+// agendaPriorityRank returns a numeric rank for priority (lower = higher priority).
+func agendaPriorityRank(p string) int {
+	switch p {
+	case "A":
+		return 0
+	case "B":
+		return 1
+	case "C":
+		return 2
+	default:
+		return 3
+	}
+}
+
+// agendaIsCompleted returns true if the todo is in a done/cancelled state.
+func agendaIsCompleted(todo org.TodoItem) bool {
+	return todo.State == "DONE" || todo.State == "CANCELLED" || todo.IsChecked
 }
 
 // HandleToggleTodo toggles a TODO state or checkbox
