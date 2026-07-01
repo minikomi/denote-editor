@@ -370,7 +370,8 @@ window.DENOTE_CONFIG = {
     noteId: '{{.Note.Identifier}}',
     initialContent: {{.OrgContent | json}},
     allTags: {{.AllTags | json}},
-    heroImage: {{.HeroImage | json}}
+    heroImage: {{.HeroImage | json}},
+    modTime: {{.Note.ModTime.Unix}}
 };
 </script>
 <script type="module" src="/static/js/dist/codemirror-edit.bundle.js?v={{.AssetVersion}}"></script>

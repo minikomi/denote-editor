@@ -13,6 +13,7 @@ if (!mount) {
 
 const initialDoc = window.DENOTE_CONFIG?.initialContent ?? "";
 const noteId = window.DENOTE_CONFIG?.noteId ?? "";
+let knownModTime = window.DENOTE_CONFIG?.modTime ?? 0;
 const statusElement = document.getElementById("status");
 const titleInput = document.getElementById("title");
 const tagsInput = document.getElementById("tags");
@@ -179,6 +180,26 @@ function scheduleSave() {
 async function save() {
     if (!noteId) return;
     if (!isDirty || isSaving) return;
+
+    // Check if file was modified externally before saving
+    try {
+        const checkResp = await fetch(`/api/note/${noteId}`);
+        if (checkResp.ok) {
+            const checkData = await checkResp.json();
+            if (checkData.modTime && checkData.modTime > knownModTime) {
+                // File was changed externally. Reload rather than overwrite.
+                if (confirm("This note was changed externally (e.g., quick capture). Reload to keep those changes? OK to reload, Cancel to overwrite with your version.")) {
+                    window.location.reload();
+                    return;
+                }
+                // User chose to overwrite — update knownModTime to avoid re-prompting
+                knownModTime = checkData.modTime;
+            }
+        }
+    } catch (_) {
+        // Network error — proceed with save
+    }
+
     isSaving = true;
     setStatus("saving");
     currentDateStr = dateDisplay?.dataset.date ?? currentDateStr;
@@ -201,6 +222,8 @@ async function save() {
         }
         finalizeTempAttachmentsInBody();
         isDirty = false;
+        // Update knownModTime to now so we don't re-trigger on visibility
+        knownModTime = Math.floor(Date.now() / 1000);
         setStatus("saved");
     } catch (err) {
         console.error("Save error", err);
@@ -561,6 +584,35 @@ window.addEventListener("beforeunload", (event) => {
     if (isDirty || hasPendingOperations()) {
         event.preventDefault();
         event.returnValue = "";
+    }
+});
+
+// Check for external changes when tab regains visibility
+let onVisibilityChangeLastFetch = 0;
+window.addEventListener("visibilitychange", async () => {
+    if (document.hidden || !noteId) return;
+    // Throttle: don't fetch more than once per 5s
+    const now = Date.now();
+    if (now - onVisibilityChangeLastFetch < 5000) return;
+    onVisibilityChangeLastFetch = now;
+    try {
+        const resp = await fetch(`/api/note/${noteId}`);
+        if (!resp.ok) return;
+        const data = await resp.json();
+        if (data.modTime && data.modTime > knownModTime) {
+            // File was modified externally — reload to get fresh content
+            if (isDirty) {
+                if (!confirm("This note was changed in another tab or by quick capture. Reload to see the latest version? Unsaved changes will be lost.")) {
+                    // Update knownModTime so we stop prompting, but don't reload
+                    knownModTime = data.modTime;
+                    return;
+                }
+            }
+            // Reload the page to get fresh content
+            window.location.reload();
+        }
+    } catch (_) {
+        // Network error — silently ignore
     }
 });
 

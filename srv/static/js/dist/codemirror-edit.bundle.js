@@ -22403,6 +22403,7 @@ if (!mount) {
 }
 var initialDoc = window.DENOTE_CONFIG?.initialContent ?? "";
 var noteId = window.DENOTE_CONFIG?.noteId ?? "";
+var knownModTime = window.DENOTE_CONFIG?.modTime ?? 0;
 var statusElement = document.getElementById("status");
 var titleInput = document.getElementById("title");
 var tagsInput = document.getElementById("tags");
@@ -22559,6 +22560,20 @@ function scheduleSave() {
 async function save() {
   if (!noteId) return;
   if (!isDirty || isSaving) return;
+  try {
+    const checkResp = await fetch(`/api/note/${noteId}`);
+    if (checkResp.ok) {
+      const checkData = await checkResp.json();
+      if (checkData.modTime && checkData.modTime > knownModTime) {
+        if (confirm("This note was changed externally (e.g., quick capture). Reload to keep those changes? OK to reload, Cancel to overwrite with your version.")) {
+          window.location.reload();
+          return;
+        }
+        knownModTime = checkData.modTime;
+      }
+    }
+  } catch (_) {
+  }
   isSaving = true;
   setStatus("saving");
   currentDateStr = dateDisplay?.dataset.date ?? currentDateStr;
@@ -22581,6 +22596,7 @@ async function save() {
     }
     finalizeTempAttachmentsInBody();
     isDirty = false;
+    knownModTime = Math.floor(Date.now() / 1e3);
     setStatus("saved");
   } catch (err) {
     console.error("Save error", err);
@@ -22899,6 +22915,28 @@ window.addEventListener("beforeunload", (event) => {
   if (isDirty || hasPendingOperations()) {
     event.preventDefault();
     event.returnValue = "";
+  }
+});
+var onVisibilityChangeLastFetch = 0;
+window.addEventListener("visibilitychange", async () => {
+  if (document.hidden || !noteId) return;
+  const now = Date.now();
+  if (now - onVisibilityChangeLastFetch < 5e3) return;
+  onVisibilityChangeLastFetch = now;
+  try {
+    const resp = await fetch(`/api/note/${noteId}`);
+    if (!resp.ok) return;
+    const data2 = await resp.json();
+    if (data2.modTime && data2.modTime > knownModTime) {
+      if (isDirty) {
+        if (!confirm("This note was changed in another tab or by quick capture. Reload to see the latest version? Unsaved changes will be lost.")) {
+          knownModTime = data2.modTime;
+          return;
+        }
+      }
+      window.location.reload();
+    }
+  } catch (_) {
   }
 });
 var backLink = document.querySelector(".editor-back");
