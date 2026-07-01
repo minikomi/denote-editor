@@ -892,6 +892,15 @@ func (s *Server) HandleQuickJournal(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
+		// Save version backup before modifying
+		stVersionsDir := filepath.Join(filepath.Dir(s.NotesDir), ".stversions", "notes")
+		if err := os.MkdirAll(stVersionsDir, 0755); err == nil {
+			baseName := strings.TrimSuffix(filepath.Base(existingJournal.Path), ".org")
+			timestamp := time.Now().Format("20060102-150405")
+			versionFile := filepath.Join(stVersionsDir, baseName+"~"+timestamp+".org")
+			os.WriteFile(versionFile, existingContent, 0644)
+		}
+
 		// Append entry
 		newContent := string(existingContent)
 		if !strings.HasSuffix(newContent, "\n") {
@@ -3050,6 +3059,15 @@ func appendEventToJournal(path string, eventBlock string) error {
 	content, err := os.ReadFile(path)
 	if err != nil {
 		return err
+	}
+
+	// Save version backup before modifying (like HandleSave does)
+	stVersionsDir := filepath.Join(filepath.Dir(filepath.Dir(path)), ".stversions", "notes")
+	if err := os.MkdirAll(stVersionsDir, 0755); err == nil {
+		baseName := strings.TrimSuffix(filepath.Base(path), ".org")
+		timestamp := time.Now().Format("20060102-150405")
+		versionFile := filepath.Join(stVersionsDir, baseName+"~"+timestamp+".org")
+		os.WriteFile(versionFile, content, 0644)
 	}
 
 	body := strings.TrimRight(string(content), "\n") + "\n" + eventBlock
