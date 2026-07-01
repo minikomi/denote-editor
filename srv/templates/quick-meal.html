@@ -10,7 +10,7 @@
     <header class="qm-header">
         <a href="/" class="back-btn">←</a>
         <div class="qm-header-center">
-            <h1 class="qm-title">Log Meal</h1>
+            <h1 class="qm-title">Log Meal / Exercise</h1>
             <span class="qm-date" id="qm-date"></span>
         </div>
         <button type="button" id="qm-submit" class="qm-submit" disabled>Log it</button>
@@ -32,10 +32,10 @@
 
         {{/* Main input */}}
         <input type="text" id="qm-input" class="qm-input"
-               placeholder="What did you eat or drink?"
+               placeholder="What did you eat, drink, or do?"
                autofocus autocomplete="off">
         <textarea id="qm-description" class="qm-description"
-                  placeholder="Optional details (quantity, brand, notes...)" rows="2"></textarea>
+                  placeholder="Duration, intensity, brand, notes..." rows="2"></textarea>
 
         {{/* Calorie estimation */}}
         <div class="qm-estimate-row" id="qm-estimate-row">
@@ -58,7 +58,7 @@
             <button type="button" id="qm-reestimate" class="qm-reestimate">🔄 Re-estimate</button>
         </div>
 
-        <p class="qm-hint">Photo and description are optional. Calorie estimate uses AI. Logged under <strong>** Events</strong> in today's journal.</p>
+        <p class="qm-hint">Photo and description are optional. AI estimates calories (positive for food, negative for exercise). Logged at the end of today's journal.</p>
     </div>
 
     {{/* Preview */}}

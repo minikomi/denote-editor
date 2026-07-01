@@ -59,7 +59,7 @@ function buildPreview() {
     submitBtn.disabled = false;
 
     const ts = buildOrgTimestamp(now);
-    let html = '<span class="qe-section-label">** Events</span>\n';
+    let html = '';
 
     let heading = text;
     if (!heading && currentCalorieData && currentCalorieData.items && currentCalorieData.items.length > 0) {
@@ -68,7 +68,7 @@ function buildPreview() {
     if (!heading) heading = 'Meal';
 
     // heading
-    html += `<span class="qe-heading">*** ${escapeHtml(heading)}</span>\n`;
+    html += `<span class="qe-heading">** ${escapeHtml(heading)}</span>\n`;
     // timestamp immediately after heading
     html += `   <span class="qe-timestamp">${escapeHtml(ts)}</span>\n`;
 
@@ -78,9 +78,13 @@ function buildPreview() {
             html += `   <span class="qe-properties">:PROPERTIES:\n   :CALORIES: ${escapeHtml(String(currentCalorieData.total))}\n   :END:</span>\n`;
         }
         if (currentCalorieData.items && currentCalorieData.items.length > 0) {
+            html += `   <span class="qe-item">| Item | kcal |</span>\n`;
+            html += `   <span class="qe-item">|------+------|</span>\n`;
             for (const item of currentCalorieData.items) {
-                html += `   <span class="qe-item">- ${escapeHtml(item.food_name)} (~${item.calories} kcal)</span>\n`;
+                html += `   <span class="qe-item">| ${escapeHtml(item.food_name)} | ${item.calories} |</span>\n`;
             }
+            html += `   <span class="qe-item">|------+------|</span>\n`;
+            html += `   <span class="qe-item">| *Total* | *${currentCalorieData.total}* |</span>\n`;
         }
     }
 

@@ -3020,7 +3020,7 @@ func (s *Server) HandleQuickEvent(w http.ResponseWriter, r *http.Request) {
 		tags := []string{"journal"}
 
 		frontmatter := org.GenerateFrontmatter(title, now, tags, identifier)
-		content := frontmatter + "\n\n** Events\n" + eventBlock
+		content := frontmatter + "\n\n" + eventBlock
 
 		filename := org.GenerateFilename(identifier, title, tags)
 		filePath := filepath.Join(s.NotesDir, filename)
@@ -3042,48 +3042,17 @@ func (s *Server) HandleQuickEvent(w http.ResponseWriter, r *http.Request) {
 func formatEventBlock(text string, t time.Time) string {
 	dow := []string{"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"}[t.Weekday()]
 	ts := fmt.Sprintf("<%d-%02d-%02d %s %02d:%02d>", t.Year(), t.Month(), t.Day(), dow, t.Hour(), t.Minute())
-	return fmt.Sprintf("*** %s\n   %s\n", text, ts)
+	return fmt.Sprintf("** %s\n   %s\n", text, ts)
 }
 
-// appendEventToJournal appends an event under the ** Events section in a journal file
+// appendEventToJournal appends a block to the end of a journal file
 func appendEventToJournal(path string, eventBlock string) error {
 	content, err := os.ReadFile(path)
 	if err != nil {
 		return err
 	}
 
-	body := string(content)
-
-	// Find ** Events section
-	eventsIdx := strings.Index(body, "\n** Events")
-	if eventsIdx == -1 {
-		// No Events section — try to find where to add it
-		// Put it at the end of the file (before any final newlines)
-		body = strings.TrimRight(body, "\n") + "\n\n** Events\n" + eventBlock
-	} else {
-		// Find the end of the Events section (next ** heading or end of file)
-		rest := body[eventsIdx+len("\n** Events"):]
-
-		// Find the next ** heading (not ***)
-		nextSection := -1
-		for _, line := range strings.Split(rest, "\n") {
-			nextSection += len(line) + 1
-			if strings.HasPrefix(line, "** ") && !strings.HasPrefix(line, "*** ") {
-				break
-			}
-		}
-
-		insertPos := eventsIdx + len("\n** Events") + nextSection
-
-		if nextSection == -1 {
-			// No next section, append at end
-			body = strings.TrimRight(body, "\n") + "\n" + eventBlock
-		} else {
-			// Insert before next section
-			body = body[:insertPos] + eventBlock + body[insertPos:]
-		}
-	}
-
+	body := strings.TrimRight(string(content), "\n") + "\n" + eventBlock
 	return os.WriteFile(path, []byte(body), 0644)
 }
 
@@ -3139,7 +3108,7 @@ func (s *Server) HandleQuickMeal(w http.ResponseWriter, r *http.Request) {
 		tags := []string{"journal"}
 
 		frontmatter := org.GenerateFrontmatter(title, now, tags, identifier)
-		content := frontmatter + "\n\n** Events\n" + mealBlock
+		content := frontmatter + "\n\n" + mealBlock
 
 		filename := org.GenerateFilename(identifier, title, tags)
 		filePath := filepath.Join(s.NotesDir, filename)
@@ -3172,7 +3141,7 @@ func formatMealBlock(text string, description string, imagePath string, estimate
 	}
 
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf("*** %s\n", heading))
+	sb.WriteString(fmt.Sprintf("** %s\n", heading))
 	sb.WriteString(fmt.Sprintf("   %s\n", ts))
 
 	if estimate != nil {
@@ -3180,9 +3149,13 @@ func formatMealBlock(text string, description string, imagePath string, estimate
 			sb.WriteString(fmt.Sprintf("   :PROPERTIES:\n   :CALORIES: %d\n   :END:\n", estimate.Total))
 		}
 		if len(estimate.Items) > 0 {
+			sb.WriteString("   | Item | kcal |\n")
+			sb.WriteString("   |------+------|\n")
 			for _, item := range estimate.Items {
-				sb.WriteString(fmt.Sprintf("   - %s (~%d kcal)\n", item.FoodName, item.Calories))
+				sb.WriteString(fmt.Sprintf("   | %s | %d |\n", item.FoodName, item.Calories))
 			}
+			sb.WriteString("   |------+------|\n")
+			sb.WriteString(fmt.Sprintf("   | *Total* | *%d* |\n", estimate.Total))
 		}
 	}
 

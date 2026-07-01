@@ -602,20 +602,20 @@ func EstimateCaloriesFromDescription(description string) (*CalorieEstimate, erro
 		return nil, fmt.Errorf("OPENROUTER_API_KEY not set")
 	}
 
-	prompt := fmt.Sprintf("Break down this meal into individual food/drink items and estimate calories for each. Include every item mentioned. Be conservative but complete. Always sum to a total.\n\nMeal: %s", description)
+	prompt := fmt.Sprintf("Break this user entry into individual items and estimate calories for each. This can include food (positive calories), drinks (positive calories), AND physical activities/exercise (NEGATIVE calories). Include every item mentioned. Be conservative but complete. Sum all positive and negative values to a total.\n\nEntry: %s", description)
 
 	tools := []map[string]interface{}{
 		{
 			"type": "function",
 			"function": map[string]interface{}{
 				"name":        "record_calorie_estimate",
-				"description": "Record estimated calorie counts for every item in a meal",
+				"description": "Record estimated calorie counts for every item (food/drink = positive, exercise/activity = negative)",
 				"parameters": map[string]interface{}{
 					"type": "object",
 					"properties": map[string]interface{}{
 						"items": map[string]interface{}{
 							"type":        "array",
-							"description": "Every food/drink item listed in the meal",
+							"description": "Every item listed (food/drink/exercise)",
 							"items": map[string]interface{}{
 								"type": "object",
 								"properties": map[string]interface{}{
@@ -687,7 +687,7 @@ func EstimateCaloriesFromImage(imagePath string, description string) (*CalorieEs
 
 	base64Image := base64.StdEncoding.EncodeToString(imageData)
 
-	prompt := "Break down the food/drink shown in this image into individual items and estimate calories for each. Include every visible item. Be conservative but complete. Always sum to a total."
+	prompt := "Break down what's shown in this image into individual items and estimate calories for each. This can include food (positive calories), drinks (positive calories), AND physical activities/exercise (NEGATIVE calories - use the description context to infer intensity/duration). Include every visible item and any activities described. Be conservative but complete. Sum all positive and negative values to a total."
 	if description != "" {
 		prompt += "\n\nAdditional context from user: " + description
 	}
@@ -697,13 +697,13 @@ func EstimateCaloriesFromImage(imagePath string, description string) (*CalorieEs
 			"type": "function",
 			"function": map[string]interface{}{
 				"name":        "record_calorie_estimate",
-				"description": "Record estimated calorie counts for every item in a meal",
+				"description": "Record estimated calorie counts for every item (food/drink = positive, exercise/activity = negative)",
 				"parameters": map[string]interface{}{
 					"type": "object",
 					"properties": map[string]interface{}{
 						"items": map[string]interface{}{
 							"type":        "array",
-							"description": "Every food/drink item visible in the image",
+							"description": "Every item visible (food/drink) plus any activities described",
 							"items": map[string]interface{}{
 								"type": "object",
 								"properties": map[string]interface{}{

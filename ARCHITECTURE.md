@@ -432,19 +432,17 @@ The `/quick-event` page provides a super-fast way to log timestamped events to t
 
 ### Format
 
-Each event is appended under the `** Events` section in today's journal as a subheading with an active org timestamp:
+Each event is appended as a level-2 heading at the end of today's journal with an active org timestamp:
 
 ```
-** Events
+** Sen woke early
+   <2026-06-25 Thu 05:00>
 
-*** Sen woke early
-    <2026-06-25 Thu 05:00>
-
-*** First okayu attempt
-    <2026-06-25 Thu 10:20>
+** First okayu attempt
+   <2026-06-25 Thu 10:20>
 ```
 
-The `** Events` section is created if it doesn't exist. The active timestamp (`<YYYY-MM-DD Day HH:MM>`) makes events visible in Emacs org-agenda without SCHEDULED/DEADLINE semantics.
+The event is simply added at the end of the file. The active timestamp (`<YYYY-MM-DD Day HH:MM>`) makes events visible in Emacs org-agenda without SCHEDULED/DEADLINE semantics.
 
 ### Flow
 
@@ -468,13 +466,9 @@ The `** Events` section is created if it doesn't exist. The active timestamp (`<
 **Journal File Convention:**
 - Same as journal feature: Denote naming convention with `__journal` tag
 - Today's journal is found by matching date prefix in identifier + `journal` tag
-- Structure: frontmatter → `** Notes` → `** Events` (auto-created if missing)
 
 **Event Appending Logic:**
-- Searches for existing `** Events` section via `Index("\n** Events")` (first occurrence)
-- Locates the next `** ` heading (same level, not `***`) to determine insertion point
-- If no next heading, appends at end of section
-- Creates `** Events` at end of file if not found
+- Appends the formatted level-2 heading at the end of the file
 - Calls `s.reloadNotes()` to refresh the in-memory cache
 
 **Timestamp Generation:**
@@ -492,12 +486,10 @@ The `/quick-meal` page provides fast food/meal logging with optional photo captu
 
 ### Format
 
-Each meal is appended under the `** Events` section in today's journal:
+Each meal is appended as a level-2 heading at the end of today's journal:
 
 ```
-** Events
-
-*** blue bottle latte
+** blue bottle latte
    :PROPERTIES:
    :CALORIES: 190
    :END:
