@@ -63,6 +63,21 @@
                         <a href="/note/{{.NoteID}}/edit" class="agenda-label{{if or (eq .State "DONE") (eq .State "CANCELLED") .IsChecked}} agenda-label-done{{end}}">{{.Text}}</a>
                     </span>
                 </div>
+                {{range .Children}}
+                <div class="agenda-tl-child" data-note="{{.NoteID}}" data-line="{{.LineNumber}}" data-checkbox="{{.IsCheckbox}}">
+                    <span class="agenda-tl-event-state">
+                        {{if .IsCheckbox}}
+                        <button type="button" class="agenda-toggle agenda-toggle-checkbox{{if .IsChecked}} agenda-checked{{end}}">{{if .IsChecked}}☑{{else}}☐{{end}}</button>
+                        {{else if .State}}
+                        <button type="button" class="agenda-toggle agenda-toggle-state agenda-state-{{.State | lower}}">{{.State}}</button>
+                        {{end}}
+                    </span>
+                    <span class="agenda-tl-event-text">
+                        {{if .Priority}}<span class="agenda-pri agenda-pri-{{.Priority | lower}}">#{{.Priority}}</span>{{end}}
+                        <a href="/note/{{.NoteID}}/edit" class="agenda-label{{if or (eq .State "DONE") (eq .State "CANCELLED") .IsChecked}} agenda-label-done{{end}}">{{.Text}}</a>
+                    </span>
+                </div>
+                {{end}}
                 {{end}}
                 {{end}}
             </div>
@@ -90,6 +105,22 @@
                     <a href="/note/{{.NoteID}}/edit" class="agenda-label{{if or (eq .State "DONE") (eq .State "CANCELLED") .IsChecked}} agenda-label-done{{end}}">{{.Text}}</a>
                 </span>
             </div>
+            {{range .Children}}
+            <div class="agenda-child-item" data-note="{{.NoteID}}" data-line="{{.LineNumber}}" data-checkbox="{{.IsCheckbox}}">
+                <span class="agenda-item-time"></span>
+                <span class="agenda-item-state">
+                    {{if .IsCheckbox}}
+                    <button type="button" class="agenda-toggle agenda-toggle-checkbox{{if .IsChecked}} agenda-checked{{end}}">{{if .IsChecked}}☑{{else}}☐{{end}}</button>
+                    {{else if .State}}
+                    <button type="button" class="agenda-toggle agenda-toggle-state agenda-state-{{.State | lower}}">{{.State}}</button>
+                    {{end}}
+                </span>
+                <span class="agenda-item-text">
+                    {{if .Priority}}<span class="agenda-pri agenda-pri-{{.Priority | lower}}">#{{.Priority}}</span>{{end}}
+                    <a href="/note/{{.NoteID}}/edit" class="agenda-label{{if or (eq .State "DONE") (eq .State "CANCELLED") .IsChecked}} agenda-label-done{{end}}">{{.Text}}</a>
+                </span>
+            </div>
+            {{end}}
             {{end}}
         </div>
 
@@ -115,6 +146,22 @@
                     <a href="/note/{{.NoteID}}/edit" class="agenda-label{{if or (eq .State "DONE") (eq .State "CANCELLED") .IsChecked}} agenda-label-done{{end}}">{{.Text}}</a>
                 </span>
             </div>
+            {{range .Children}}
+            <div class="agenda-child-item" data-note="{{.NoteID}}" data-line="{{.LineNumber}}" data-checkbox="{{.IsCheckbox}}">
+                <span class="agenda-item-time"></span>
+                <span class="agenda-item-state">
+                    {{if .IsCheckbox}}
+                    <button type="button" class="agenda-toggle agenda-toggle-checkbox{{if .IsChecked}} agenda-checked{{end}}">{{if .IsChecked}}☑{{else}}☐{{end}}</button>
+                    {{else if .State}}
+                    <button type="button" class="agenda-toggle agenda-toggle-state agenda-state-{{.State | lower}}">{{.State}}</button>
+                    {{end}}
+                </span>
+                <span class="agenda-item-text">
+                    {{if .Priority}}<span class="agenda-pri agenda-pri-{{.Priority | lower}}">#{{.Priority}}</span>{{end}}
+                    <a href="/note/{{.NoteID}}/edit" class="agenda-label{{if or (eq .State "DONE") (eq .State "CANCELLED") .IsChecked}} agenda-label-done{{end}}">{{.Text}}</a>
+                </span>
+            </div>
+            {{end}}
             {{end}}
         </div>
         {{end}}

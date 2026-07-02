@@ -118,6 +118,16 @@ html, body {
 
 .agenda-tl-event-text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* child items nested under timeline events */
+.agenda-tl-child {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 1px 0 1px 9ch;
+    line-height: 1.5;
+    font-size: 13px;
+}
+
 /* now marker */
 .agenda-tl-now {
     display: flex;
@@ -157,6 +167,16 @@ html, body {
 }
 
 .agenda-item-text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* child items nested under flat section items */
+.agenda-child-item {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 1px 0 1px 36px;
+    line-height: 1.5;
+    font-size: 13px;
+}
 
 .agenda-prefix {
     font-size: 11px;

@@ -1476,6 +1476,51 @@ type AgendaSection struct {
 	Items    []AgendaItem // items in this section
 }
 
+// flattenAgendaTodos recursively walks the todo tree and produces a flat list
+// of TodoItems. Children that have their own deadline/scheduled become independent
+// items; children without dates stay nested under their parent.
+func flattenAgendaTodos(todos []org.TodoItem) []org.TodoItem {
+	var result []org.TodoItem
+	for _, todo := range todos {
+		result = append(result, flattenOneAgendaTodo(todo)...)
+	}
+	return result
+}
+
+// flattenOneAgendaTodo processes a single todo and its descendants recursively.
+func flattenOneAgendaTodo(todo org.TodoItem) []org.TodoItem {
+	// Separate children: those with their own dates vs those without
+	var datedChildren, undatedChildren []org.TodoItem
+	for _, child := range todo.Children {
+		if child.Deadline != nil || child.Scheduled != nil {
+			datedChildren = append(datedChildren, child)
+		} else {
+			undatedChildren = append(undatedChildren, child)
+		}
+	}
+
+	// Recursively process undated children (their sub-children may have dates)
+	var keptChildren []org.TodoItem
+	for _, child := range undatedChildren {
+		processed := flattenOneAgendaTodo(child)
+		keptChildren = append(keptChildren, processed...)
+	}
+
+	// Only keep undated+processed children nested under this todo
+	todo.Children = keptChildren
+
+	var result []org.TodoItem
+	result = append(result, todo)
+
+	// Dated children become independent items (recursively)
+	for _, child := range datedChildren {
+		result = append(result, flattenOneAgendaTodo(child)...)
+	}
+
+	return result
+}
+
+
 // HandleAgenda displays the agenda view with proximity-grouped sections
 func (s *Server) HandleAgenda(w http.ResponseWriter, r *http.Request) {
 	notes, err := s.loadAllNotes()
@@ -1525,7 +1570,7 @@ func (s *Server) HandleAgenda(w http.ResponseWriter, r *http.Request) {
 	)
 
 	for _, note := range notes {
-		todos := org.ExtractTodos(note)
+		todos := flattenAgendaTodos(org.ExtractTodos(note))
 		for _, todo := range todos {
 			// Has deadline?
 			if todo.Deadline != nil {

@@ -383,6 +383,8 @@ type TodoItem struct {
 	DeadlineStr  string     `json:"deadlineStr,omitempty"`  // Raw deadline string
 	Scheduled    *time.Time `json:"scheduled,omitempty"`    // SCHEDULED timestamp
 	ScheduledStr string     `json:"scheduledStr,omitempty"` // Raw scheduled string
+	HeadingLevel int        `json:"headingLevel,omitempty"` // 1-6 for headings, 0 for checkboxes
+	Children     []TodoItem `json:"children,omitempty"`     // Child items nested under this heading
 }
 
 // normalizeTags lowercases all tags
@@ -458,55 +460,59 @@ func parseOrgTimestamp(s string) (*time.Time, string) {
 	return nil, s
 }
 
-// ExtractTodos extracts all TODO items from a note's raw content
+// todoNode is a transient node used during extraction to build the tree.
+type todoNode struct {
+	Item  *TodoItem
+	Level int // heading level (1-6) for headings, 999 for checkboxes under a heading
+}
+
+// ExtractTodos extracts all TODO items from a note's raw content,
+// building parent-child relationships based on heading hierarchy.
 func ExtractTodos(note *Note) []TodoItem {
-	var todos []TodoItem
 	lines := strings.Split(note.RawContent, "\n")
 
+	// First pass: collect all todo nodes with level info
+	var nodes []todoNode
 	for lineNum, line := range lines {
 		trimmed := strings.TrimSpace(line)
 
-		// Check for heading TODOs: * TODO Something or ** DONE Something
+		// Check for heading TODOs
 		if m := headingRe.FindStringSubmatch(line); m != nil {
+			stars := m[1]
+			level := len(stars)
 			headingText := m[2]
 
-			// Check for TODO keyword
 			if km := todoKeywordRe.FindStringSubmatch(headingText); km != nil {
 				state := km[1]
 				rest := strings.TrimPrefix(headingText, km[0])
 
-				// Check for priority
 				var priority string
 				if pm := priorityRe.FindStringSubmatch(rest); pm != nil {
 					priority = pm[1]
 					rest = strings.TrimPrefix(rest, pm[0])
 				}
-
-				// Strip org tags from end
 				rest = headingTagsRe.ReplaceAllString(rest, "")
 
-				todo := TodoItem{
-					NoteID:     note.Identifier,
-					NoteTitle:  note.Title,
-					State:      state,
-					Priority:   priority,
-					Text:       strings.TrimSpace(rest),
-					LineNumber: lineNum + 1,
-					IsCheckbox: false,
+				todo := &TodoItem{
+					NoteID:       note.Identifier,
+					NoteTitle:    note.Title,
+					State:        state,
+					Priority:     priority,
+					Text:         strings.TrimSpace(rest),
+					LineNumber:   lineNum + 1,
+					IsCheckbox:   false,
+					HeadingLevel: level,
 				}
 
-				// Look at following lines for DEADLINE/SCHEDULED (may be after property drawer)
+				// Scan for DEADLINE/SCHEDULED
 				for scanLine := lineNum + 1; scanLine < len(lines) && scanLine <= lineNum+10; scanLine++ {
 					scanText := strings.TrimSpace(lines[scanLine])
-					// Stop at next heading or empty line (unless in property drawer)
 					if strings.HasPrefix(scanText, "*") {
 						break
 					}
-					// Skip property drawer lines
 					if scanText == ":PROPERTIES:" || scanText == ":END:" || (strings.HasPrefix(scanText, ":") && strings.Contains(scanText[1:], ":")) {
 						continue
 					}
-					// Check for DEADLINE/SCHEDULED
 					if todo.Deadline == nil {
 						if dm := regexp.MustCompile(`DEADLINE:\s*<([^>]+)>`).FindStringSubmatch(lines[scanLine]); dm != nil {
 							todo.Deadline, todo.DeadlineStr = parseOrgTimestamp(dm[1])
@@ -517,38 +523,85 @@ func ExtractTodos(note *Note) []TodoItem {
 							todo.Scheduled, todo.ScheduledStr = parseOrgTimestamp(sm[1])
 						}
 					}
-					// Stop if we found both or hit regular content
 					if (todo.Deadline != nil && todo.Scheduled != nil) || (scanText != "" && !strings.HasPrefix(scanText, "DEADLINE") && !strings.HasPrefix(scanText, "SCHEDULED")) {
 						break
 					}
 				}
 
-				todos = append(todos, todo)
+				nodes = append(nodes, todoNode{Item: todo, Level: level})
 			}
 			continue
 		}
 
-		// Check for checkbox items: - [ ] Something or - [X] Something
+		// Check for checkbox items
 		if m := checkboxRe.FindStringSubmatch(trimmed); m != nil {
 			checkState := m[3]
 			text := m[4]
 			isChecked := checkState == "X" || checkState == "x"
 
-			todos = append(todos, TodoItem{
-				NoteID:     note.Identifier,
-				NoteTitle:  note.Title,
-				State:      "",
-				Text:       strings.TrimSpace(text),
-				LineNumber: lineNum + 1,
-				IsCheckbox: true,
-				IsChecked:  isChecked,
+			nodes = append(nodes, todoNode{
+				Item: &TodoItem{
+					NoteID:     note.Identifier,
+					NoteTitle:  note.Title,
+					Text:       strings.TrimSpace(text),
+					LineNumber: lineNum + 1,
+					IsCheckbox: true,
+					IsChecked:  isChecked,
+				},
+				Level: 999, // checkboxes nest under preceding heading
 			})
 		}
 	}
 
-	return todos
-}
+	// Second pass: build tree entirely with pointers.
+	// We avoid value copies during construction so grandchildren
+	// attached through the stack pointer are visible everywhere.
+	type stackEntry struct {
+		node    *TodoItem
+		parent  *TodoItem // nil for roots
+		level   int
+	}
+	var stack []stackEntry
+	var roots []*TodoItem
 
+	for _, nd := range nodes {
+		if nd.Level == 999 {
+			if len(stack) > 0 {
+				stack[len(stack)-1].node.Children = append(stack[len(stack)-1].node.Children, *nd.Item)
+			} else {
+				roots = append(roots, nd.Item)
+			}
+			continue
+		}
+
+		// Pop until we find a parent
+		for len(stack) > 0 && stack[len(stack)-1].level >= nd.Level {
+			stack = stack[:len(stack)-1]
+		}
+
+		if len(stack) > 0 {
+			stack[len(stack)-1].node.Children = append(stack[len(stack)-1].node.Children, *nd.Item)
+		} else {
+			roots = append(roots, nd.Item)
+		}
+
+		// IMPORTANT: after appending to parent.Children, we need to use the
+		// appended copy for future mutations. Get a pointer to the last element.
+		if len(stack) > 0 {
+			lastIdx := len(stack[len(stack)-1].node.Children) - 1
+			stack = append(stack, stackEntry{node: &stack[len(stack)-1].node.Children[lastIdx], level: nd.Level})
+		} else {
+			stack = append(stack, stackEntry{node: nd.Item, level: nd.Level})
+		}
+	}
+
+	// Flatten roots to []TodoItem
+	result := make([]TodoItem, len(roots))
+	for i, r := range roots {
+		result[i] = *r
+	}
+	return result
+}
 // GetAllTodos returns all TODO items from all notes
 func GetAllTodos(notes []*Note, includeCompleted bool) []TodoItem {
 	var todos []TodoItem
