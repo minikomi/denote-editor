@@ -1723,7 +1723,7 @@ func formatInlineWithOrgID(text string, orgID string, pendingCaption string) (st
 				if captionText != "" {
 					htmlOut = `<div class="org-image-wrapper"><img src="/` + html.EscapeString(filePath) + `" alt="` + html.EscapeString(alt) + `" class="org-image" data-caption="` + captionText + `"><span class="org-image-caption">` + captionText + `</span></div>`
 				} else {
-					htmlOut = `<img src="/` + html.EscapeString(filePath) + `" alt="` + html.EscapeString(alt) + `" class="org-image">`
+					htmlOut = `<p><img src="/` + html.EscapeString(filePath) + `" alt="` + html.EscapeString(alt) + `" class="org-image"></p>`
 				}
 			} else if isAudio(filePath) {
 				htmlOut = `<audio src="/` + html.EscapeString(filePath) + `" controls class="org-audio"></audio>`
@@ -1753,7 +1753,7 @@ func formatInlineWithOrgID(text string, orgID string, pendingCaption string) (st
 				if captionText != "" {
 					htmlOut = `<div class="org-image-wrapper"><img src="` + resolvedPath + `" alt="` + alt + `" class="org-image org-attachment" data-caption="` + captionText + `"><span class="org-image-caption">` + captionText + `</span></div>`
 				} else {
-					htmlOut = `<img src="` + resolvedPath + `" alt="` + alt + `" class="org-image org-attachment">`
+					htmlOut = `<p><img src="` + resolvedPath + `" alt="` + alt + `" class="org-image org-attachment"></p>`
 				}
 			} else if isVideo(filePath) {
 				htmlOut = `<video src="` + resolvedPath + `" controls class="org-video org-attachment"></video>`
@@ -1795,10 +1795,10 @@ func formatInlineWithOrgID(text string, orgID string, pendingCaption string) (st
 				caption = "" // Consume the caption
 			}
 			if captionText != "" {
-				htmlOut = `<div class="org-image-wrapper"><img src="` + resolvedPath + `" alt="` + alt + `" class="org-image org-attachment" data-caption="` + captionText + `"><span class="org-image-caption">` + captionText + `</span></div>`
-			} else {
-				htmlOut = `<img src="` + resolvedPath + `" alt="` + alt + `" class="org-image org-attachment">`
-			}
+			htmlOut = `<div class="org-image-wrapper"><img src="` + resolvedPath + `" alt="` + alt + `" class="org-image org-attachment" data-caption="` + captionText + `"><span class="org-image-caption">` + captionText + `</span></div>`
+		} else {
+			htmlOut = `<p><img src="` + resolvedPath + `" alt="` + alt + `" class="org-image org-attachment"></p>`
+		}
 		} else if isVideo(filePath) {
 			htmlOut = `<video src="` + resolvedPath + `" controls class="org-video org-attachment"></video>`
 		} else if isAudio(filePath) {
@@ -1825,7 +1825,7 @@ func formatInlineWithOrgID(text string, orgID string, pendingCaption string) (st
 			caption = "" // Consume the caption
 		} else if isImage(m) {
 			// Render as image without caption
-			htmlOut = `<img src="` + html.EscapeString(m) + `" alt="` + html.EscapeString(filepath.Base(m)) + `" class="org-image">`
+		htmlOut = `<p><img src="` + html.EscapeString(m) + `" alt="` + html.EscapeString(filepath.Base(m)) + `" class="org-image"></p>`
 		} else {
 			htmlOut = `<a href="` + html.EscapeString(m) + `" target="_blank" rel="noopener">` + html.EscapeString(m) + `</a>`
 		}
