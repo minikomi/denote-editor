@@ -4401,6 +4401,23 @@
                         }
                     }, 500);
                 }
+
+                // Table lines (stubs): long-press opens table editor
+                const isTable = isTableStub(lineText) || /^\s*\|.*\|\s*$/.test(lineText);
+                if (isTable) {
+                    longPressLineIndex = lineIndex;
+                    longPressTimer = setTimeout(() => {
+                        if (longPressLineIndex === lineIndex) {
+                            e.preventDefault();
+                            // Position cursor on the table line then open editor
+                            const lines = textarea.value.split('\n');
+                            let pos = 0;
+                            for (let i = 0; i < lineIndex; i++) pos += lines[i].length + 1;
+                            textarea.selectionStart = textarea.selectionEnd = pos;
+                            openTableEditor();
+                        }
+                    }, 500);
+                }
             } else {
                 swipeTarget = null;
             }

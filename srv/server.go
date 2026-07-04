@@ -881,7 +881,7 @@ func (s *Server) HandleQuickJournal(w http.ResponseWriter, r *http.Request) {
 	// Generate heading + active timestamp + blank line for cursor
 	heading := now.Format("** 15:04")
 	ts := "<" + now.Format("2006-01-02 Mon 15:04>") + ""
-	entry := heading + "\n" + ts + "\n"
+	entry := heading + ts + "\n"
 
 	if existingJournal != nil {
 		// Append timestamp to existing journal
@@ -1003,7 +1003,7 @@ func (s *Server) doJournalEntry(w http.ResponseWriter, r *http.Request) {
 	// Generate heading + active timestamp + blank line for cursor
 	heading := now.Format("** 15:04")
 	ts := "<" + now.Format("2006-01-02 Mon 15:04>") + ""
-	entry := heading + "\n" + ts + "\n"
+	entry := heading + ts + "\n"
 
 	if existingJournal != nil {
 		// Append timestamp to existing journal

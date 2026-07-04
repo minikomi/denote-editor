@@ -679,15 +679,15 @@ html, body {
     background: rgba(78, 120, 156, 0.08);
 }
 
-/* Active timestamp badge in editor - raw source with brackets */
+/* Active timestamp badge in editor - normal inline text */
 .codemirror-editor-mount .cm-content .org-active-timestamp,
 .codemirror-editor-mount .cm-content .org-active-timestamp * {
     font-family: 'Iosevka SS14 Web', 'SF Mono', monospace;
-    font-size: 0.78em;
-    color: #5a4a3a;
-    background: #f5f3e8;
-    padding: 1px 6px;
-    border-radius: 4px;
+    font-size: 1em;
+    color: inherit;
+    background: transparent;
+    padding: 0;
+    border-radius: 0;
     white-space: nowrap;
 }
 
@@ -2307,21 +2307,21 @@ html, body {
         box-shadow: inset -12px 0 8px -8px rgba(0,0,0,0.3);
     }
     .table-editor-grid td {
-        border-color: #48484a;
-        background: #1c1c1e;
+        border-color: #d0c8c0;
+        background: #fff;
     }
     .table-editor-grid td.selected {
-        background: #1a3050;
+        background: #eef6ff;
     }
     .table-editor-grid td.header-cell,
     .table-editor-grid tr:first-child td {
-        background: #2c2c2e;
+        background: #f5f0eb;
     }
     .table-editor-grid input {
-        color: #f5f5f7;
+        color: #222;
     }
     .table-editor-grid input:focus {
-        background: #2c2c2e;
+        background: #fffef5;
     }
 }
 
