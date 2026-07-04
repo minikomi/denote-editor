@@ -1563,10 +1563,14 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 				break
 			}
 			// Stop at attachments
-			if strings.HasPrefix(nextTrimmed, "attachment:") {
-				break
-			}
-			// Stop at YouTube links
+		if strings.HasPrefix(nextTrimmed, "attachment:") {
+			break
+		}
+		// Stop at standalone file/attachment links (images etc. on their own line)
+		if strings.HasPrefix(nextTrimmed, "[[file:") || strings.HasPrefix(nextTrimmed, "[[attachment:") {
+			break
+		}
+		// Stop at YouTube links
 			if youtubeUrlRe.MatchString(nextTrimmed) {
 				break
 			}
@@ -1581,28 +1585,53 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 		}
 
 		// Join with <br> and wrap in <p>
-		var formattedLines []string
-		for _, pl := range paragraphLines {
-			formattedLines = append(formattedLines, formatInline(pl))
+	// Split into groups of inline lines and block lines (images, etc.)
+	var formattedLines []string
+	for _, pl := range paragraphLines {
+		formattedLines = append(formattedLines, formatInline(pl))
+	}
+
+	// Check if any line contains block-level elements (captioned images with wrappers)
+	// or uncaptioned stand-alone images
+	isBlockLine := func(line string) bool {
+		t := strings.TrimSpace(line)
+		return strings.HasPrefix(t, "<div") ||
+			strings.Contains(t, "org-image-wrapper") ||
+			strings.HasPrefix(t, "<img ")
+	}
+
+	hasBlockContent := false
+	for _, line := range formattedLines {
+		if isBlockLine(line) {
+			hasBlockContent = true
+			break
 		}
-		// Check if any line contains block-level elements (captioned images with wrappers)
-		hasBlockContent := false
+	}
+
+	if !hasBlockContent {
+		sb.WriteString(fmt.Sprintf(`<p data-line="%d">`, paraFirstLine) + strings.Join(formattedLines, "<br>") + "</p>\n")
+	} else {
+		// Mixed block/inline content: group consecutive inline lines in <p>, output block lines standalone
+		var inlineGroup []string
+		flushInlines := func() {
+			if len(inlineGroup) == 0 {
+				return
+			}
+			sb.WriteString(fmt.Sprintf(`<p data-line="%d">`, paraFirstLine) + strings.Join(inlineGroup, "<br>") + "</p>\n")
+			inlineGroup = nil
+		}
 		for _, line := range formattedLines {
-			if strings.HasPrefix(strings.TrimSpace(line), "<div") || strings.Contains(line, "org-image-wrapper") {
-				hasBlockContent = true
-				break
-			}
-		}
-		if hasBlockContent {
-			// Don't wrap block-level content in <p> - output directly
-			for _, line := range formattedLines {
+			if isBlockLine(line) {
+				flushInlines()
 				sb.WriteString(line + "\n")
+			} else {
+				inlineGroup = append(inlineGroup, line)
 			}
-		} else {
-			sb.WriteString(fmt.Sprintf(`<p data-line="%d">`, paraFirstLine) + strings.Join(formattedLines, "<br>") + "</p>\n")
 		}
-		// Clear pending caption after paragraph (already used by formatInline)
-		pendingCaption = ""
+		flushInlines()
+	}
+	// Clear pending caption after paragraph (already used by formatInline)
+	pendingCaption = ""
 	}
 
 	closeAllLists()
