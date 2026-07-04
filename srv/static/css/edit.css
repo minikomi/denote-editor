@@ -853,7 +853,7 @@ html, body {
     right: 0;
     overflow-x: auto;
     overflow-y: hidden;
-    pointer-events: auto;
+    pointer-events: none;
     -webkit-overflow-scrolling: touch;
     background: #fffef8;
     border-left: 3px solid #d4cfc0;

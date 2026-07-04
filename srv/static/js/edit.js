@@ -310,29 +310,6 @@
     });
 
 
-    // On mobile, tap on a table stub line auto-opens the table editor
-    let tableAutoOpenTouchStart = null;
-    textarea.addEventListener('touchstart', (e) => {
-        tableAutoOpenTouchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-    }, { passive: true });
-    textarea.addEventListener('touchend', (e) => {
-        if (!tableAutoOpenTouchStart) return;
-        const dx = e.changedTouches[0].clientX - tableAutoOpenTouchStart.x;
-        const dy = e.changedTouches[0].clientY - tableAutoOpenTouchStart.y;
-        tableAutoOpenTouchStart = null;
-        // Only on tap (not scroll), and only on narrow screens
-        if (Math.abs(dx) > 10 || Math.abs(dy) > 10) return;
-        if (window.innerWidth > 600) return;
-        // Wait for selection to settle, then check if cursor is on a stub
-        setTimeout(() => {
-            const { text } = getLineAtCursor();
-            if (isTableStub(text)) {
-                openTableEditor();
-            }
-        }, 50);
-    });
-
-    
     // ==================== TABLE STUB SYSTEM ====================
     // Table lines in textarea are replaced with short stubs so they never wrap.
     // Real table data is stored in tableStore and used by the overlay renderer.
@@ -411,56 +388,10 @@
         // Overlay renders from stub content (stubs stay short in spacer divs)
         // renderHighlightedText uses getRealLine() for the rendered table
         overlay.innerHTML = renderHighlightedText(textarea.value);
-        attachTableBlockHandlers();
         updateGutter();
         updateTableToolbar();
     }
     
-    
-    function attachTableBlockHandlers() {
-        // Tap on rendered table opens table editor (with scroll support)
-        overlay.querySelectorAll('.table-block-rendered').forEach(el => {
-            let touchStartX = 0, touchStartY = 0;
-            
-            el.addEventListener('touchstart', (e) => {
-                touchStartX = e.touches[0].clientX;
-                touchStartY = e.touches[0].clientY;
-            }, { passive: true });
-            
-            el.addEventListener('touchend', (e) => {
-                // Only open editor on tap (not scroll)
-                const dx = e.changedTouches[0].clientX - touchStartX;
-                const dy = e.changedTouches[0].clientY - touchStartY;
-                if (Math.abs(dx) < 10 && Math.abs(dy) < 10) {
-                    e.preventDefault();
-                    openTableFromBlock(el);
-                }
-            });
-
-            
-            el.addEventListener('click', (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                openTableFromBlock(el);
-            });
-
-        });
-
-    }
-    
-    function openTableFromBlock(el) {
-        const block = el.closest('.table-block');
-        if (block) {
-            const startLine = parseInt(block.dataset.tableStart);
-            const lines = textarea.value.split('\n');
-            let pos = 0;
-            for (let i = 0; i < startLine; i++) {
-                pos += lines[i].length + 1;
-            }
-            textarea.selectionStart = textarea.selectionEnd = pos;
-            openTableEditor();
-        }
-    }
     
     // ==================== SYNTAX HIGHLIGHTING ====================
     
