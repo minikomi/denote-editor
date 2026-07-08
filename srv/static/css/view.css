@@ -1735,3 +1735,41 @@ html.modal-open body {
 .org-ts-timeonly .org-ts-time {
     font-size: 1.1em;
 }
+
+.zen-view-body .youtube-embed {
+    margin: 16px 0;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid #d4d4c8;
+    background: #000;
+}
+
+.zen-view-body .youtube-iframe-container {
+    position: relative;
+    width: 100%;
+    height: 0;
+    padding-bottom: 56.25%; /* 16:9 aspect ratio */
+    background: #000;
+}
+
+.zen-view-body .youtube-iframe-container iframe {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    border: none;
+}
+
+.zen-view-body .youtube-link {
+    display: none; /* Hide the "Watch on YouTube" link — video is embedded */
+}
+
+@media (max-width: 768px) {
+    .zen-view-body .youtube-embed {
+        margin: 12px -12px;
+        border-radius: 0;
+        border-left: none;
+        border-right: none;
+    }
+}
