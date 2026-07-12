@@ -33,11 +33,11 @@ type Note struct {
 }
 
 var (
-	titleRe       = regexp.MustCompile(`^#\+title:\s*(.+)$`)
-	dateRe        = regexp.MustCompile(`^#\+date:\s*\[(.+?)\]`)
-	filetagsRe    = regexp.MustCompile(`^#\+filetags:\s*:(.+):$`)
-	identifierRe  = regexp.MustCompile(`^#\+identifier:\s*(.+)$`)
-	heroImageRe   = regexp.MustCompile(`^#\+HERO_IMAGE:\s*(.+)$`)
+	titleRe      = regexp.MustCompile(`^#\+title:\s*(.+)$`)
+	dateRe       = regexp.MustCompile(`^#\+date:\s*\[(.+?)\]`)
+	filetagsRe   = regexp.MustCompile(`^#\+filetags:\s*:(.+):$`)
+	identifierRe = regexp.MustCompile(`^#\+identifier:\s*(.+)$`)
+	heroImageRe  = regexp.MustCompile(`^#\+HERO_IMAGE:\s*(.+)$`)
 	headingRe    = regexp.MustCompile(`^(\*+)\s+(.+)$`)
 	linkRe       = regexp.MustCompile(`\[\[([^\]]+)\](?:\[([^\]]+)\])?\]`)
 	// Org-mode emphasis patterns with proper boundary detection
@@ -557,9 +557,9 @@ func ExtractTodos(note *Note) []TodoItem {
 	// We avoid value copies during construction so grandchildren
 	// attached through the stack pointer are visible everywhere.
 	type stackEntry struct {
-		node    *TodoItem
-		parent  *TodoItem // nil for roots
-		level   int
+		node   *TodoItem
+		parent *TodoItem // nil for roots
+		level  int
 	}
 	var stack []stackEntry
 	var roots []*TodoItem
@@ -602,6 +602,7 @@ func ExtractTodos(note *Note) []TodoItem {
 	}
 	return result
 }
+
 // GetAllTodos returns all TODO items from all notes
 func GetAllTodos(notes []*Note, includeCompleted bool) []TodoItem {
 	var todos []TodoItem
@@ -1526,11 +1527,10 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 			continue
 		}
 
-		// Regular paragraph - collect consecutive non-blank lines
-		// Single newlines become <br>, blank lines create new paragraphs
+		// Regular paragraph - collect consecutive non-blank lines.
+		// Ordinary newlines are soft wraps; a trailing \\ is an explicit break.
 		paraFirstLine := i + 1 + lineOffset
-		var paragraphLines []string
-		paragraphLines = append(paragraphLines, trimmed)
+		paragraphLines := []string{trimmed}
 
 		// Look ahead to collect more lines until we hit a blank line or special content
 		for i+1 < len(lines) {
@@ -1563,14 +1563,14 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 				break
 			}
 			// Stop at attachments
-		if strings.HasPrefix(nextTrimmed, "attachment:") {
-			break
-		}
-		// Stop at standalone file/attachment links (images etc. on their own line)
-		if strings.HasPrefix(nextTrimmed, "[[file:") || strings.HasPrefix(nextTrimmed, "[[attachment:") {
-			break
-		}
-		// Stop at YouTube links
+			if strings.HasPrefix(nextTrimmed, "attachment:") {
+				break
+			}
+			// Stop at standalone file/attachment links (images etc. on their own line)
+			if strings.HasPrefix(nextTrimmed, "[[file:") || strings.HasPrefix(nextTrimmed, "[[attachment:") {
+				break
+			}
+			// Stop at YouTube links
 			if youtubeUrlRe.MatchString(nextTrimmed) {
 				break
 			}
@@ -1584,54 +1584,78 @@ func renderOrgToHTML(lines []string, lineOffset int, noteID string) string {
 			paragraphLines = append(paragraphLines, nextTrimmed)
 		}
 
-		// Join with <br> and wrap in <p>
-	// Split into groups of inline lines and block lines (images, etc.)
-	var formattedLines []string
-	for _, pl := range paragraphLines {
-		formattedLines = append(formattedLines, formatInline(pl))
-	}
-
-	// Check if any line contains block-level elements (captioned images with wrappers)
-	// or uncaptioned stand-alone images
-	isBlockLine := func(line string) bool {
-		t := strings.TrimSpace(line)
-		return strings.HasPrefix(t, "<div") ||
-			strings.Contains(t, "org-image-wrapper") ||
-			strings.HasPrefix(t, "<img ")
-	}
-
-	hasBlockContent := false
-	for _, line := range formattedLines {
-		if isBlockLine(line) {
-			hasBlockContent = true
-			break
-		}
-	}
-
-	if !hasBlockContent {
-		sb.WriteString(fmt.Sprintf(`<p data-line="%d">`, paraFirstLine) + strings.Join(formattedLines, "<br>") + "</p>\n")
-	} else {
-		// Mixed block/inline content: group consecutive inline lines in <p>, output block lines standalone
-		var inlineGroup []string
-		flushInlines := func() {
-			if len(inlineGroup) == 0 {
-				return
+		// Format each source line while tracking explicit Org hard breaks.
+		var formattedLines []string
+		var hardBreaks []bool
+		for _, pl := range paragraphLines {
+			hardBreak := strings.HasSuffix(pl, `\\`)
+			if hardBreak {
+				pl = strings.TrimSpace(strings.TrimSuffix(pl, `\\`))
 			}
-			sb.WriteString(fmt.Sprintf(`<p data-line="%d">`, paraFirstLine) + strings.Join(inlineGroup, "<br>") + "</p>\n")
-			inlineGroup = nil
+			formattedLines = append(formattedLines, formatInline(pl))
+			hardBreaks = append(hardBreaks, hardBreak)
 		}
+
+		joinInlineLines := func(lines []string, breaks []bool) string {
+			var paragraph strings.Builder
+			for lineIndex, line := range lines {
+				if lineIndex > 0 {
+					if breaks[lineIndex-1] {
+						paragraph.WriteString("<br>")
+					} else {
+						paragraph.WriteString(" ")
+					}
+				}
+				paragraph.WriteString(line)
+			}
+			return paragraph.String()
+		}
+
+		// Check if any line contains block-level elements (captioned images with wrappers)
+		// or uncaptioned stand-alone images
+		isBlockLine := func(line string) bool {
+			t := strings.TrimSpace(line)
+			return strings.HasPrefix(t, "<div") ||
+				strings.Contains(t, "org-image-wrapper") ||
+				strings.HasPrefix(t, "<img ") ||
+				strings.HasPrefix(t, "<p><img ")
+		}
+
+		hasBlockContent := false
 		for _, line := range formattedLines {
 			if isBlockLine(line) {
-				flushInlines()
-				sb.WriteString(line + "\n")
-			} else {
-				inlineGroup = append(inlineGroup, line)
+				hasBlockContent = true
+				break
 			}
 		}
-		flushInlines()
-	}
-	// Clear pending caption after paragraph (already used by formatInline)
-	pendingCaption = ""
+
+		if !hasBlockContent {
+			sb.WriteString(fmt.Sprintf(`<p data-line="%d">`, paraFirstLine) + joinInlineLines(formattedLines, hardBreaks) + "</p>\n")
+		} else {
+			// Mixed block/inline content: group consecutive inline lines in <p>, output block lines standalone
+			var inlineGroup []string
+			var inlineBreaks []bool
+			flushInlines := func() {
+				if len(inlineGroup) == 0 {
+					return
+				}
+				sb.WriteString(fmt.Sprintf(`<p data-line="%d">`, paraFirstLine) + joinInlineLines(inlineGroup, inlineBreaks) + "</p>\n")
+				inlineGroup = nil
+				inlineBreaks = nil
+			}
+			for lineIndex, line := range formattedLines {
+				if isBlockLine(line) {
+					flushInlines()
+					sb.WriteString(line + "\n")
+				} else {
+					inlineGroup = append(inlineGroup, line)
+					inlineBreaks = append(inlineBreaks, hardBreaks[lineIndex])
+				}
+			}
+			flushInlines()
+		}
+		// Clear pending caption after paragraph (already used by formatInline)
+		pendingCaption = ""
 	}
 
 	closeAllLists()
@@ -1795,10 +1819,10 @@ func formatInlineWithOrgID(text string, orgID string, pendingCaption string) (st
 				caption = "" // Consume the caption
 			}
 			if captionText != "" {
-			htmlOut = `<div class="org-image-wrapper"><img src="` + resolvedPath + `" alt="` + alt + `" class="org-image org-attachment" data-caption="` + captionText + `"><span class="org-image-caption">` + captionText + `</span></div>`
-		} else {
-			htmlOut = `<p><img src="` + resolvedPath + `" alt="` + alt + `" class="org-image org-attachment"></p>`
-		}
+				htmlOut = `<div class="org-image-wrapper"><img src="` + resolvedPath + `" alt="` + alt + `" class="org-image org-attachment" data-caption="` + captionText + `"><span class="org-image-caption">` + captionText + `</span></div>`
+			} else {
+				htmlOut = `<p><img src="` + resolvedPath + `" alt="` + alt + `" class="org-image org-attachment"></p>`
+			}
 		} else if isVideo(filePath) {
 			htmlOut = `<video src="` + resolvedPath + `" controls class="org-video org-attachment"></video>`
 		} else if isAudio(filePath) {
@@ -1825,7 +1849,7 @@ func formatInlineWithOrgID(text string, orgID string, pendingCaption string) (st
 			caption = "" // Consume the caption
 		} else if isImage(m) {
 			// Render as image without caption
-		htmlOut = `<p><img src="` + html.EscapeString(m) + `" alt="` + html.EscapeString(filepath.Base(m)) + `" class="org-image"></p>`
+			htmlOut = `<p><img src="` + html.EscapeString(m) + `" alt="` + html.EscapeString(filepath.Base(m)) + `" class="org-image"></p>`
 		} else {
 			htmlOut = `<a href="` + html.EscapeString(m) + `" target="_blank" rel="noopener">` + html.EscapeString(m) + `</a>`
 		}
@@ -1969,4 +1993,5 @@ func formatInlineWithOrgID(text string, orgID string, pendingCaption string) (st
 
 	return text, caption
 }
+
 // test build

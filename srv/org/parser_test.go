@@ -5,6 +5,33 @@ import (
 	"testing"
 )
 
+func TestParagraphLineBreaks(t *testing.T) {
+	t.Run("ordinary newlines are soft wraps", func(t *testing.T) {
+		result := renderOrgToHTML([]string{
+			"first wrapped line",
+			"continues on the next line",
+		}, 0, "test")
+
+		if !strings.Contains(result, "first wrapped line continues on the next line") {
+			t.Fatalf("expected lines joined with a space, got: %s", result)
+		}
+		if strings.Contains(result, "<br>") {
+			t.Fatalf("did not expect a hard break, got: %s", result)
+		}
+	})
+
+	t.Run("trailing backslashes create a hard break", func(t *testing.T) {
+		result := renderOrgToHTML([]string{
+			`first line\\`,
+			"second line",
+		}, 0, "test")
+
+		if !strings.Contains(result, "first line<br>second line") {
+			t.Fatalf("expected an explicit hard break, got: %s", result)
+		}
+	})
+}
+
 func TestEmphasis(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -106,15 +133,15 @@ func TestEmphasisOrgSpec(t *testing.T) {
 	input := `/One may expect this whole sentence to be italicized, but the
 following ~user/?variable~ contains =/= character, which effectively
 stops emphasis there./`
-	
+
 	lines := strings.Split(input, "\n")
 	result := renderOrgToHTML(lines, 0, "test")
-	
+
 	// The code block should be preserved
 	if !strings.Contains(result, "<code>user/?variable</code>") {
 		t.Errorf("expected code block to be preserved, got: %s", result)
 	}
-	
+
 	// The verbatim /= should be preserved
 	if !strings.Contains(result, "<code>/</code>") {
 		t.Errorf("expected verbatim / to be preserved, got: %s", result)
@@ -190,7 +217,7 @@ func TestCodeWithTilde(t *testing.T) {
 	input := "Into ~/target~"
 	lines := strings.Split(input, "\n")
 	result := renderOrgToHTML(lines, 0, "test")
-	
+
 	// Per org-mode spec, ~/target~ means: marker ~ + content /target + marker ~
 	// The content cannot contain the marker character
 	if !strings.Contains(result, "<code>/target</code>") {

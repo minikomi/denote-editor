@@ -44,12 +44,12 @@
 
     <main class="zen-main">
         <article class="zen-content zen-article">
+            <h1 class="zen-view-title">{{.Note.Title}}</h1>
             {{with heroImageSrc .Note.HeroImage}}
             <div class="zen-hero-image">
                 <img src="{{.}}" alt="">
             </div>
             {{end}}
-            <h1 class="zen-view-title">{{.Note.Title}}</h1>
             <div class="zen-view-meta">
                 <span class="zen-view-date">{{.Note.DateStr}}</span>
                 {{range .DisplayTags}}
