@@ -1344,6 +1344,7 @@ The publisher uses the same `view.html` template as the main application, with c
 Template files:
 - `srv/templates/view.html` - Shared view template with conditionals
 - `srv/templates/publish-base.html` - Minimal base for static output (no PWA/service worker)
+- `srv/templates/about.html` - Static about page generated for poyo.co at `/about/`
 
 ### Tags
 

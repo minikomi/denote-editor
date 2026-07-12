@@ -20,12 +20,12 @@ import (
 )
 
 var (
-	flagConfig     = flag.String("config", "", "Path to config file (TOML)")
+	flagConfig    = flag.String("config", "", "Path to config file (TOML)")
 	notesDir      = flag.String("notes", "", "Notes directory")
 	outputDir     = flag.String("out", "", "Output directory")
 	site          = flag.String("site", "poyo.co", "Site name for styling")
 	publishTag    = flag.String("publish-tag", "", "Tag marking notes as published")
-	prepublishTag  = flag.String("prepublish-tag", "", "Tag marking notes as draft published")
+	prepublishTag = flag.String("prepublish-tag", "", "Tag marking notes as draft published")
 	siteTag       = flag.String("site-tag", "", "Additional tag required (e.g., 'jitensha' for jitensha.coffee)")
 )
 
@@ -105,7 +105,7 @@ func run() error {
 	}
 
 	// Filter publishable notes
-	published := filterPublished(notes, *site, *publishTag, *prepublishTag, *siteTag)  // publish tag - shown in index
+	published := filterPublished(notes, *site, *publishTag, *prepublishTag, *siteTag)   // publish tag - shown in index
 	prepublish := filterPrepublish(notes, *site, *publishTag, *prepublishTag, *siteTag) // prepublish tag - not in index
 
 	// Build set of all publishable IDs for link filtering
@@ -137,6 +137,11 @@ func run() error {
 	// Generate RSS feed
 	if err := generateRSS(published, *outputDir, *site); err != nil {
 		return fmt.Errorf("generate RSS: %w", err)
+	}
+
+	// Generate non-article site pages
+	if err := generateStaticPages(*outputDir, *site); err != nil {
+		return fmt.Errorf("generate static pages: %w", err)
 	}
 
 	// Generate note pages (both published and prepublish)
@@ -301,14 +306,42 @@ func copyStaticAssets(outDir, site string) error {
 
 // Template functions shared with the main app
 var funcMap = template.FuncMap{
-	"safeHTML": func(s string) template.HTML { return template.HTML(s) },
-	"join":     strings.Join,
-	"lower":    strings.ToLower,
+	"safeHTML":     func(s string) template.HTML { return template.HTML(s) },
+	"join":         strings.Join,
+	"lower":        strings.ToLower,
+	"heroImageSrc": heroImageSrc,
 }
 
 type tagCount struct {
 	Tag   string
 	Count int
+}
+
+func heroImageSrc(path string) string {
+	path = strings.TrimSpace(path)
+	if path == "" {
+		return ""
+	}
+	if strings.HasPrefix(path, "data:") {
+		if strings.HasPrefix(path, "data:image/") {
+			return path
+		}
+		return ""
+	}
+	src := path
+	if !strings.HasPrefix(src, "/") && !strings.HasPrefix(src, "http://") && !strings.HasPrefix(src, "https://") {
+		src = "/" + src
+	}
+	imagePath := src
+	if u, err := url.Parse(src); err == nil && u.Path != "" {
+		imagePath = u.Path
+	}
+	switch strings.ToLower(filepath.Ext(imagePath)) {
+	case ".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg", ".avif":
+		return src
+	default:
+		return ""
+	}
 }
 
 func generateIndex(notes []*org.Note, outDir string) error {
@@ -369,12 +402,47 @@ func generateIndex(notes []*org.Note, outDir string) error {
 		"Count":     len(notes),
 		"TagCounts": tagCountSlice,
 		"Site":      *site,
-		"IndexCSS":   indexCSS,
+		"IndexCSS":  indexCSS,
 	})
 }
 
-
 // generateRSS creates an RSS 2.0 feed from published notes
+func generateStaticPages(outDir, site string) error {
+	if site != "poyo.co" {
+		return nil
+	}
+
+	return generateAboutPage(outDir)
+}
+
+func generateAboutPage(outDir string) error {
+	tmpl, err := template.New("publish-base.html").Funcs(funcMap).ParseFiles(
+		filepath.Join(templateDir(), "publish-base.html"),
+		filepath.Join(templateDir(), "about.html"),
+	)
+	if err != nil {
+		return fmt.Errorf("parse about template: %w", err)
+	}
+
+	aboutDir := filepath.Join(outDir, "about")
+	if err := os.MkdirAll(aboutDir, 0755); err != nil {
+		return err
+	}
+
+	f, err := os.Create(filepath.Join(aboutDir, "index.html"))
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+
+	return tmpl.Execute(f, map[string]any{
+		"Site":         "poyo.co",
+		"SiteURL":      siteURL("poyo.co"),
+		"Description":  "About Adam Moore, a software engineer based in Tokyo.",
+		"AssetVersion": time.Now().Unix(),
+	})
+}
+
 func generateRSS(notes []*org.Note, outDir, site string) error {
 	// Sort notes by date (newest first)
 	sorted := make([]*org.Note, len(notes))
@@ -432,7 +500,7 @@ func escapeXML(s string) string {
 	s = strings.ReplaceAll(s, "<", "&lt;")
 	s = strings.ReplaceAll(s, ">", "&gt;")
 	s = strings.ReplaceAll(s, "\"", "&quot;")
-	s = strings.ReplaceAll(s, "'" , "&apos;")
+	s = strings.ReplaceAll(s, "'", "&apos;")
 	return s
 }
 
@@ -713,7 +781,12 @@ const indexTemplate = `<!DOCTYPE html>
 <body>
     <div class="notes-app">
         <header class="app-header">
-            <h1 class="app-title">{{.Site}}</h1>
+            <h1 class="app-title"><a href="/">{{.Site}}</a></h1>
+            {{if eq .Site "poyo.co"}}
+            <nav class="site-nav" aria-label="Site navigation">
+                <a href="/about/">About</a>
+            </nav>
+            {{end}}
         </header>
 
         <!-- Search bar -->

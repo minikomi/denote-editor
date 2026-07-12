@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <title>{{block "title" .}}{{.Site}}{{end}}</title>
+    {{if .Description}}<meta name="description" content="{{.Description}}">{{end}}
     {{if .Note}}
     <!-- Open Graph -->
     <meta property="og:type" content="article">
@@ -18,7 +19,6 @@
     {{if .Description}}<meta name="twitter:description" content="{{.Description}}">{{end}}
     {{if .OGImage}}<meta name="twitter:image" content="{{.SiteURL}}{{.OGImage}}">{{end}}
     <!-- Standard meta -->
-    {{if .Description}}<meta name="description" content="{{.Description}}">{{end}}
     {{end}}
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

@@ -1,0 +1,42 @@
+{{define "title"}}About — {{.Site}}{{end}}
+
+{{define "head"}}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/css/site.css?v={{.AssetVersion}}">
+<link rel="stylesheet" href="/static/css/view.css?v={{.AssetVersion}}">
+{{end}}
+
+{{define "body"}}
+<div class="zen-view about-page">
+    <header class="zen-header">
+        <a href="/" class="zen-back" aria-label="Back to articles">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M19 12H5M12 19l-7-7 7-7"/>
+            </svg>
+        </a>
+        <div class="zen-status">poyo.co</div>
+        <nav class="site-nav" aria-label="Site navigation">
+            <a href="/about/" aria-current="page">About</a>
+        </nav>
+    </header>
+
+    <main class="zen-main">
+        <article class="zen-content zen-article about-content">
+            <h1 class="zen-view-title">About</h1>
+            <div class="zen-view-body">
+                <p>I’m Adam Moore, a software engineer based in Tokyo.</p>
+
+                <p>I build data platforms, AI products, and developer tools, with a focus on systems that are practical, reliable, and pleasant to use.</p>
+
+                <p>I currently work at <a href="https://about.mercari.com/en/" target="_blank" rel="noopener noreferrer">Mercari</a> on applied AI for marketplaces. Before that, I led data engineering at <a href="https://www.mcd3.co.jp/" target="_blank" rel="noopener noreferrer">MCD3</a>, née MC Digital.</p>
+
+                <p>My background spans Clojure, Python, SQL, Google Cloud, data infrastructure, machine learning systems, and product engineering. I’m especially interested in small teams, technically ambitious products, and turning messy problems into simple tools.</p>
+
+                <p><a href="/">poyo.co</a> is where I share projects, technical notes, and experiments.</p>
+            </div>
+        </article>
+    </main>
+</div>
+{{end}}
