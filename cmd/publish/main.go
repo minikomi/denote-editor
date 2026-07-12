@@ -250,7 +250,7 @@ func copyStaticAssets(outDir, site string) error {
 	outStaticDir := filepath.Join(outDir, "static")
 
 	// Rsync specific CSS files
-	indexCSS := "index.css" // use base index for both sites
+	indexCSS := "index-poyo.css"
 	viewCSS := "view.css"
 	if site == "jitensha.coffee" {
 		indexCSS = "index.css"
@@ -392,7 +392,7 @@ func generateIndex(notes []*org.Note, outDir string) error {
 	}
 
 	// Determine which index CSS to use
-	indexCSS := "index.css"
+	indexCSS := "index-poyo.css"
 	if *site == "jitensha.coffee" {
 		indexCSS = "index.css"
 	}

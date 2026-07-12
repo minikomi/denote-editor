@@ -1,8 +1,315 @@
-/* poyo.co site-specific styles */
+/* site styles - warm palette with Charter typography */
+html, body {
+    background: #f7f1e6 !important;
+    color: #1f1a15 !important;
+}
+
+.notes-app {
+    background: transparent;
+}
+
+.app-header {
+    border-bottom-color: #d9c9ad !important;
+}
+
+.app-title {
+    font-family: 'Georgia', serif !important;
+    font-weight: 500 !important;
+    letter-spacing: -0.01em !important;
+    color: #1f1a15 !important;
+}
+
+.app-count {
+    color: #5a4f44 !important;
+}
+
+.note-card {
+    background: transparent !important;
+    border: 1px solid #d9c9ad !important;
+    border-radius: 12px !important;
+}
+
+.note-card:hover {
+    background: rgba(255, 254, 248, 0.5) !important;
+    box-shadow: 0 4px 12px rgba(31, 26, 21, 0.08) !important;
+}
+
+.note-title {
+    font-family: 'Georgia', serif !important;
+    font-weight: 500 !important;
+    color: #1f1a15 !important;
+}
+
+.note-date {
+    color: #5a4f44 !important;
+}
+
+.note-snippet {
+    color: #5a4f44 !important;
+}
+
+.search-input {
+    background: rgba(255, 254, 248, 0.6) !important;
+    border-color: #d9c9ad !important;
+    border-radius: 12px !important;
+    font-family: system-ui, -apple-system, sans-serif !important;
+}
+
+.search-input:focus {
+    border-color: #b84a2b !important;
+    box-shadow: 0 0 0 3px rgba(184, 74, 43, 0.15) !important;
+}
+
+.tag-btn {
+    background: rgba(184, 74, 43, 0.08) !important;
+    border-color: #d9c9ad !important;
+    color: #5a4f44 !important;
+    font-family: system-ui, -apple-system, sans-serif !important;
+}
+
+.tag-btn:hover {
+    background: rgba(184, 74, 43, 0.15) !important;
+    border-color: #c8b89c !important;
+}
+
+.tag-btn.active {
+    background: #b84a2b !important;
+    border-color: #8f3820 !important;
+    color: #fff !important;
+}
+
+.tag-btn.active:hover {
+    background: #8f3820 !important;
+}
+
+.filter-chip {
+    background: #b84a2b !important;
+    color: #fff !important;
+}
+
+.notes-list {
+    border-top-color: #d9c9ad !important;
+}
+
+.zen-content {
+    background: transparent !important;
+    color: #1f1a15 !important;
+    border-radius: 16px !important;
+}
+
+.zen-view-title {
+    font-family: var(--font-body, 'Charter', 'Georgia', serif) !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.01em !important;
+    color: #1f1a15 !important;
+}
+
+.zen-view-body {
+    font-family: var(--font-body, 'Charter', 'Georgia', serif) !important;
+    color: #1f1a15 !important;
+    font-size: 1.125rem !important;
+    line-height: 1.65 !important;
+}
+
+.zen-view-body a {
+    color: #b84a2b !important;
+    text-decoration: underline !important;
+    text-decoration-color: rgba(184, 74, 43, 0.35) !important;
+    text-underline-offset: 3px !important;
+    background: rgba(184, 74, 43, 0.06) !important;
+}
+
+.zen-view-body a:hover {
+    color: #8f3820 !important;
+    text-decoration-color: rgba(184, 74, 43, 0.7) !important;
+    background: rgba(184, 74, 43, 0.12) !important;
+}
+
+.zen-view-body h1,
+.zen-view-body h2,
+.zen-view-body h3,
+.zen-view-body h4 {
+    font-family: var(--font-body, 'Charter', 'Georgia', serif) !important;
+    color: #1f1a15 !important;
+    font-weight: 700 !important;
+}
+
+.zen-view-body h2 {
+    font-size: 1.5rem !important;
+    line-height: 1.25 !important;
+    margin: 2.5rem 0 1rem !important;
+}
+
+.zen-view-body h3 {
+    font-size: 1.2rem !important;
+    line-height: 1.3 !important;
+    margin: 2rem 0 0.75rem !important;
+}
+
+.zen-view-body p {
+    font-size: 1.125rem !important;
+    margin-bottom: 1.4rem !important;
+    line-height: 1.65 !important;
+}
+
+.zen-view-meta {
+    border-bottom-color: #d9c9ad !important;
+}
+
+.zen-view-date {
+    color: #5a4f44 !important;
+    font-size: 0.95rem !important;
+}
+
+.zen-tag {
+    background: rgba(184, 74, 43, 0.08) !important;
+    color: #5a4f44 !important;
+    border-radius: 999px !important;
+}
+
+.zen-header {
+    background: transparent !important;
+    border-bottom: 1px solid #d9c9ad !important;
+}
+
+.zen-back {
+    color: #5a4f44 !important;
+    border-radius: 8px !important;
+}
+
+.zen-back:hover {
+    background: rgba(184, 74, 43, 0.08) !important;
+    color: #1f1a15 !important;
+}
+
+.zen-status {
+    color: #5a4f44 !important;
+}
+
+.zen-cycle-btn {
+    color: #5a4f44 !important;
+    border-color: #d9c9ad !important;
+    border-radius: 8px !important;
+}
+
+.zen-cycle-btn:hover {
+    background: rgba(184, 74, 43, 0.08) !important;
+    border-color: #c8b89c !important;
+}
+
+.zen-edit {
+    background: #b84a2b !important;
+    border-radius: 8px !important;
+}
+
+.zen-edit:hover {
+    background: #8f3820 !important;
+}
+
+.zen-backlinks {
+    border-top-color: #d9c9ad !important;
+}
+
+.zen-view-body blockquote {
+    border-left: 3px solid #b84a2b !important;
+    color: #5a4f44 !important;
+    font-style: italic !important;
+}
+
+.zen-view-body pre {
+    background: rgba(255, 254, 248, 0.6) !important;
+    border: 1px solid #d9c9ad !important;
+    border-radius: 8px !important;
+}
+
+.zen-view-body code {
+    background: rgba(184, 74, 43, 0.08) !important;
+    border-radius: 4px !important;
+    font-size: 0.92em !important;
+}
+
+/* Org folds */
+.org-fold-summary h1,
+.org-fold-summary h2,
+.org-fold-summary h3 {
+    font-family: var(--font-body, 'Charter', 'Georgia', serif) !important;
+    color: #1f1a15 !important;
+}
+
+/* Clear btn */
+.clear-tags-btn {
+    color: #b84a2b !important;
+}
+
+.clear-tags-btn:hover {
+    color: #8f3820 !important;
+}
+
+/* FAB */
+.fab-primary {
+    background: #b84a2b !important;
+    color: #fff !important;
+    box-shadow: 0 4px 12px rgba(184, 74, 43, 0.4) !important;
+}
+
+.fab-primary:hover {
+    background: #8f3820 !important;
+}
+
+.fab-secondary {
+    background: rgba(247, 241, 230, 0.9) !important;
+    color: #b84a2b !important;
+    border: 2px solid #b84a2b !important;
+}
+
+.fab-secondary:hover {
+    background: rgba(184, 74, 43, 0.08) !important;
+}
+
+/* Reset btn */
+.reset-btn {
+    background: #b84a2b !important;
+    font-family: system-ui, -apple-system, sans-serif !important;
+}
+
+.reset-btn:hover {
+    background: #8f3820 !important;
+}
+
+.org-quote {
+    background: rgba(184, 74, 43, 0.06) !important;
+    border-left: 4px solid #b84a2b !important;
+}
+
+/* Backlinks */
+.zen-backlinks-list a {
+    color: #b84a2b !important;
+}
+
+.zen-backlinks-list a:hover {
+    color: #8f3820 !important;
+}
+
+/* Image captions */
+.org-image-caption {
+    color: #5a4f44 !important;
+}
+
+/* Properties */
+.org-property-key {
+    background: #b84a2b !important;
+}
+
+/* Todos */
+.org-todo { background: #dc3545 !important; }
+.org-done { background: #28a745 !important; }
+.org-waiting { background: #ffc107 !important; color: #1f1a15 !important; }
+.org-next { background: #17a2b8 !important; }
+.org-doing { background: #fd7e14 !important; }
 
 .app-title a {
-    color: inherit;
-    text-decoration: none;
+    color: inherit !important;
+    text-decoration: none !important;
 }
 
 .site-nav {
@@ -10,22 +317,122 @@
     align-items: center;
     gap: 14px;
     margin-left: auto;
-    font-family: 'SF Mono', 'Menlo', monospace;
+    font-family: system-ui, -apple-system, sans-serif;
     font-size: 13px;
 }
 
 .site-nav a {
-    color: #6f6254;
-    text-decoration: none;
+    color: #5a4f44 !important;
+    text-decoration: none !important;
     border-bottom: 1px solid transparent;
 }
 
 .site-nav a:hover,
 .site-nav a[aria-current="page"] {
-    color: #2c2823;
-    border-bottom-color: #b8a88a;
+    color: #b84a2b !important;
+    border-bottom-color: #b84a2b;
+}
+
+.notes-list-header {
+    gap: 10px;
+}
+
+.notes-list-title {
+    margin: 0;
 }
 
 .about-content {
     max-width: 700px;
+}
+
+/* poyo.co published article overrides */
+html,
+body {
+    background: #f7f1e6 !important;
+    color: #1f1a15 !important;
+}
+
+.zen-view {
+    background: #f7f1e6 !important;
+    color: #1f1a15 !important;
+}
+
+.zen-header {
+    background: rgba(247, 241, 230, 0.9) !important;
+    border-bottom: 1px solid #d9c9ad !important;
+}
+
+.zen-content {
+    background: transparent !important;
+}
+
+.zen-view-title,
+.zen-view-body,
+.zen-view-body h1,
+.zen-view-body h2,
+.zen-view-body h3,
+.zen-view-body h4 {
+    font-family: Georgia, serif !important;
+    color: #1f1a15 !important;
+}
+
+.zen-view-body {
+    font-size: 1.125rem !important;
+    line-height: 1.65 !important;
+}
+
+.zen-view-body p {
+    margin-bottom: 1.4rem !important;
+    line-height: 1.65 !important;
+}
+
+.zen-view-meta,
+.zen-backlinks {
+    border-color: #d9c9ad !important;
+}
+
+.zen-view-date,
+.zen-status,
+.zen-back,
+.zen-cycle-btn,
+.backlink-date,
+.org-image-caption {
+    color: #5a4f44 !important;
+}
+
+.zen-view-body a,
+.zen-backlinks-list a {
+    color: #b84a2b !important;
+    text-decoration-color: rgba(184, 74, 43, 0.35) !important;
+    background: rgba(184, 74, 43, 0.06) !important;
+}
+
+.zen-view-body a:hover,
+.zen-backlinks-list a:hover {
+    color: #8f3820 !important;
+    text-decoration-color: rgba(184, 74, 43, 0.7) !important;
+    background: rgba(184, 74, 43, 0.12) !important;
+}
+
+.zen-tag,
+.org-fold-badge,
+.note-tag {
+    background: rgba(184, 74, 43, 0.08) !important;
+    color: #5a4f44 !important;
+}
+
+.zen-view-body blockquote,
+.org-quote {
+    border-left-color: #b84a2b !important;
+    color: #5a4f44 !important;
+    background: rgba(184, 74, 43, 0.06) !important;
+}
+
+.zen-view-body pre {
+    background: rgba(255, 254, 248, 0.6) !important;
+    border-color: #d9c9ad !important;
+}
+
+.zen-view-body code {
+    background: rgba(184, 74, 43, 0.08) !important;
 }
