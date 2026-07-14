@@ -803,8 +803,8 @@ const indexTemplate = `<!DOCTYPE html>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/static/css/site.css">
-    <link rel="stylesheet" href="/static/css/{{.IndexCSS}}?v=1">
+    <link rel="stylesheet" href="/static/css/site.css?v=2">
+    <link rel="stylesheet" href="/static/css/{{.IndexCSS}}?v=2">
     <style>
         /* Hide elements not needed for static site */
         .fab-group, #capture-modal, .note-edit-btn { display: none !important; }

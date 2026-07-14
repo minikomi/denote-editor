@@ -6,9 +6,9 @@
 {{end}}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/css/site.css?v={{.AssetVersion}}">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/css/view.css?v={{.AssetVersion}}">
+<link rel="stylesheet" href="/static/css/site.css?v={{.AssetVersion}}">
 <link rel="stylesheet" href="/static/css/hljs-modus-operandi.css?v={{.AssetVersion}}">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/lisp.min.js"></script>
@@ -36,7 +36,7 @@
             <a href="/about/">About</a>
         </nav>
         {{end}}
-        <button type="button" class="zen-cycle-btn" id="cycle-btn" title="Cycle heading visibility">▾</button>
+        <button type="button" class="zen-cycle-btn" id="cycle-btn" title="Cycle heading visibility" aria-label="Cycle heading visibility">▾</button>
         {{if not .Publish}}
         <a href="/note/{{.Note.Identifier}}/edit" class="zen-edit">Edit</a>
         {{end}}

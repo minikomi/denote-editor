@@ -1317,7 +1317,7 @@ When `site_tag` is set:
 
 | Site Name | Favicon | Theme |
 |-----------|----------|-------|
-| `poyo.co` | `favicon-poyo.svg` | Dark theme, blue accents |
+| `poyo.co` | `favicon-poyo.svg` | Warm editorial theme shared by index, articles, and about page |
 | `jitensha.coffee` | `favicon-jitensha.svg` | Off-white theme, whimsical |
 | Other names | Falls back to `favicon-poyo.svg` | Default theme |
 
@@ -1396,7 +1396,7 @@ published/              # poyo.co output
 ├── note/{identifier}/index.html
 ├── images/
 └── static/css/
-      └── site.css      # site-poyo.css (dark theme)
+      └── site.css      # site-poyo.css (warm editorial theme)
 
 jitensha-published/     # jitensha.coffee output
 ├── index.html
@@ -1409,7 +1409,7 @@ jitensha-published/     # jitensha.coffee output
 
 ### Site-Specific CSS
 
-- `srv/static/css/site-poyo.css` - Dark theme for poyo.co
+- `srv/static/css/site-poyo.css` - Warm editorial theme for poyo.co articles and about page, matching `index-poyo.css`
 - `srv/static/css/site-jitensha.css` - Whimsical off-white theme for jitensha.coffee
 - `srv/static/favicon-poyo.svg` - Poyo favicon
 - `srv/static/favicon-jitensha.svg` - Jitensha favicon
