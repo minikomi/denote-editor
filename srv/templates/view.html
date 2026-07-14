@@ -31,12 +31,12 @@
             </svg>
         </a>
         <div class="zen-status"></div>
+        <button type="button" class="zen-cycle-btn" id="cycle-btn" title="Cycle heading visibility" aria-label="Cycle heading visibility">▾</button>
         {{if and .Publish (eq .Site "poyo.co")}}
         <nav class="site-nav" aria-label="Site navigation">
             <a href="/about/">About</a>
         </nav>
         {{end}}
-        <button type="button" class="zen-cycle-btn" id="cycle-btn" title="Cycle heading visibility" aria-label="Cycle heading visibility">▾</button>
         {{if not .Publish}}
         <a href="/note/{{.Note.Identifier}}/edit" class="zen-edit">Edit</a>
         {{end}}

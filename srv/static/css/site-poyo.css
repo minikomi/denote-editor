@@ -47,7 +47,7 @@ input {
 
 .zen-back,
 .zen-cycle-btn,
-.site-nav a {
+.zen-view .site-nav a {
     min-height: 40px;
 }
 
@@ -78,7 +78,6 @@ input {
     display: flex;
     align-items: center;
     gap: 22px;
-    margin-left: auto;
     font-family: "Source Serif 4", Georgia, serif !important;
 }
 

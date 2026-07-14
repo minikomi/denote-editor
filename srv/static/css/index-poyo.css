@@ -48,6 +48,12 @@ input {
     text-decoration: none;
 }
 
+.site-brand {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+}
+
 .app-title {
     font-size: 19px;
     font-weight: 600;
@@ -56,12 +62,17 @@ input {
 
 .site-nav {
     display: flex;
+    align-items: center;
     gap: 22px;
 }
 
 .site-nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
     color: var(--muted);
     font-size: 14px;
+    line-height: 1;
 }
 
 .site-nav a:hover {
