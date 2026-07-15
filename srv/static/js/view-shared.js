@@ -457,15 +457,17 @@
         const diffX = touchStartX - touchEndX;
         const diffY = touchStartY - touchEndY;
         
-        // Horizontal swipe for navigation
+        // Horizontal swipe for navigation. Prevent native rubber-band/gesture
+        // settling from adding a small vertical bounce at the end of the swipe.
         if (Math.abs(diffX) > 50 && Math.abs(diffX) > Math.abs(diffY)) {
+            e.preventDefault();
             if (diffX > 0) {
                 showNext(); // Swipe left = next
             } else {
                 showPrev(); // Swipe right = prev
             }
         }
-    }, { passive: true });
+    }, { passive: false });
     
     // ===================
     // Heading Fold Cycling
