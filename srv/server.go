@@ -225,39 +225,55 @@ func getEnvDefault(key, def string) string {
 	return def
 }
 
-// loadKagiAPIKey reads the Kagi API key from env, secrets file, or ~/.authinfo
+// loadKagiAPIKey reads the Kagi API key from env, ~/.authinfo, or secrets file.
+// ~/.authinfo intentionally takes precedence over secrets.env so rotating the
+// key there is enough for the systemd service after restart.
 func loadKagiAPIKey() string {
-	// Check env var first
-	if key := os.Getenv("KAGI_API_KEY"); key != "" {
+	if key := strings.TrimSpace(os.Getenv("KAGI_API_KEY")); key != "" {
 		return key
 	}
 
-	// Check secrets file
 	home, err := os.UserHomeDir()
-	if err == nil {
-		if data, err := os.ReadFile(filepath.Join(home, ".config/shelley/secrets.env")); err == nil {
-			for _, line := range strings.Split(string(data), "\n") {
-				if strings.HasPrefix(line, "KAGI_API_KEY=") {
-					return strings.TrimPrefix(line, "KAGI_API_KEY=")
-				}
+	if err != nil {
+		return ""
+	}
+
+	if key := loadKagiAPIKeyFromAuthinfo(filepath.Join(home, ".authinfo")); key != "" {
+		return key
+	}
+
+	if data, err := os.ReadFile(filepath.Join(home, ".config/shelley/secrets.env")); err == nil {
+		for _, line := range strings.Split(string(data), "\n") {
+			if strings.HasPrefix(line, "KAGI_API_KEY=") {
+				return strings.TrimSpace(strings.TrimPrefix(line, "KAGI_API_KEY="))
 			}
 		}
+	}
 
-		// Fall back to .authinfo for backward compatibility
-		if data, err := os.ReadFile(filepath.Join(home, ".authinfo")); err == nil {
-			for _, line := range strings.Split(string(data), "\n") {
-				if strings.Contains(line, "kagi.com") && strings.Contains(line, "password") {
-					parts := strings.Fields(line)
-					for i, p := range parts {
-						if p == "password" && i+1 < len(parts) {
-							return parts[i+1]
-						}
+	return ""
+}
+
+func loadKagiAPIKeyFromAuthinfo(path string) string {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		parts := strings.Fields(line)
+		for i, p := range parts {
+			if p == "machine" && i+1 < len(parts) && parts[i+1] == "kagi.com" {
+				for j, part := range parts {
+					if part == "password" && j+1 < len(parts) {
+						return strings.TrimSpace(parts[j+1])
 					}
 				}
 			}
 		}
 	}
-
 	return ""
 }
 
@@ -1519,7 +1535,6 @@ func flattenOneAgendaTodo(todo org.TodoItem) []org.TodoItem {
 
 	return result
 }
-
 
 // HandleAgenda displays the agenda view with proximity-grouped sections
 func (s *Server) HandleAgenda(w http.ResponseWriter, r *http.Request) {
@@ -3326,9 +3341,9 @@ func (s *Server) HandleQuickMealPage(w http.ResponseWriter, r *http.Request) {
 // HandleQuickMeal logs a meal with optional photo, description, and calorie estimate
 func (s *Server) HandleQuickMeal(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Text        string `json:"text"`
-		Description string `json:"description"`
-		ImagePath   string `json:"imagePath"`
+		Text        string           `json:"text"`
+		Description string           `json:"description"`
+		ImagePath   string           `json:"imagePath"`
 		Calories    *CalorieEstimate `json:"calorieData"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -3460,6 +3475,7 @@ func (s *Server) HandleEstimateCalorie(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(result)
 }
+
 // HandleTrackCapture renders the track capture page for adding rows to the tracks table
 func (s *Server) HandleTrackCapture(w http.ResponseWriter, r *http.Request) {
 	data := struct {

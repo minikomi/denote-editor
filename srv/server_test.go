@@ -173,3 +173,20 @@ func TestFinalizeTempAttachmentPathHeroImage(t *testing.T) {
 		t.Fatalf("hero image path still points at temp path: %q", got)
 	}
 }
+
+func TestLoadKagiAPIKeyFromAuthinfo(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, ".authinfo")
+	content := strings.Join([]string{
+		"machine api.openrouter.ai login apikey password openrouter-key",
+		"# machine kagi.com login apikey password old-key",
+		"machine kagi.com login apikey password new-kagi-key",
+	}, "\n")
+	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := loadKagiAPIKeyFromAuthinfo(path); got != "new-kagi-key" {
+		t.Fatalf("loadKagiAPIKeyFromAuthinfo() = %q, want new-kagi-key", got)
+	}
+}

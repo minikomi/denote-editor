@@ -372,7 +372,7 @@ The `/build-note` page allows users to research a topic using Kagi FastGPT and b
 ### Technical Details
 
 - **API**: Kagi FastGPT (`/api/kagi-fastgpt`)
-- **Auth**: Kagi API key via `KAGI_API_KEY` env var or `~/.config/shelley/secrets.env`
+- **Auth**: Kagi API key via `KAGI_API_KEY` env var, `~/.authinfo` (`machine kagi.com ... password <key>`), or `~/.config/shelley/secrets.env`
 - **Output**: Answers with citation markers 【1】【2】 and references array
 - **Conversion**: Citations stripped, markdown bold converted to org-mode bold
 - **Sources**: Compiled into org-mode links section
@@ -1172,12 +1172,15 @@ Denote Web uses a TOML configuration file for all settings. Create `denote-web.t
 
 ### API Keys (Optional)
 
-Place in `~/.config/shelley/secrets.env`:
+Kagi key lookup order:
+
+1. `KAGI_API_KEY` environment variable
+2. `~/.authinfo` entry: `machine kagi.com login apikey password <key>`
+3. `~/.config/shelley/secrets.env`: `KAGI_API_KEY=your-kagi-api-key`
+
+OpenRouter key lookup:
 
 ```bash
-# For URL summarization (Kagi)
-KAGI_API_KEY=your-kagi-api-key
-
 # For voice transcription (OpenRouter)
 OPENROUTER_API_KEY=sk-or-...
 ```
