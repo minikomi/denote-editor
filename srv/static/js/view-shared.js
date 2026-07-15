@@ -38,22 +38,24 @@
             }
         }
         
-        // Get all image wrappers and all unwrapped images from this container only
-        const wrappers = [];
-        const unwrappedImages = [];
+        // Get all image wrappers and all unwrapped/image-only-paragraph images
+        // from this container only, preserving DOM order.
+        const allImageElements = [];
         
         Array.from(container.children).forEach(child => {
             // Skip summary elements inside details
             if (child.tagName === 'SUMMARY') return;
             
             if (child.classList && child.classList.contains('org-image-wrapper')) {
-                wrappers.push(child);
+                allImageElements.push(child);
             } else if (child.tagName === 'IMG' && child.classList && child.classList.contains('org-image')) {
-                unwrappedImages.push(child);
+                allImageElements.push(child);
+            } else if (isImageOnlyParagraph(child)) {
+                // Standalone org image links render as <p><img ...></p>.
+                // Treat those paragraphs as image elements so consecutive links become a gallery.
+                allImageElements.push(child);
             }
         });
-        
-        const allImageElements = [...wrappers, ...unwrappedImages];
         
         let currentGroup = [];
         
@@ -139,7 +141,22 @@
     
     function isImageElement(el) {
         return (el.classList && el.classList.contains('org-image-wrapper')) ||
-               (el.tagName === 'IMG' && el.classList && el.classList.contains('org-image'));
+               (el.tagName === 'IMG' && el.classList && el.classList.contains('org-image')) ||
+               isImageOnlyParagraph(el);
+    }
+    
+    function isImageOnlyParagraph(el) {
+        if (!el || el.tagName !== 'P') return false;
+        if (el.textContent.trim() !== '') return false;
+        const children = Array.from(el.children);
+        return children.length === 1 &&
+            ((children[0].tagName === 'IMG' && children[0].classList.contains('org-image')) ||
+             children[0].classList.contains('org-image-wrapper'));
+    }
+    
+    function imageChildForGrid(el) {
+        if (isImageOnlyParagraph(el)) return el.children[0];
+        return el;
     }
     
     function isContainerWithOnlyImage(el) {
@@ -166,19 +183,20 @@
         const grid = document.createElement('div');
         grid.className = 'org-image-grid';
         
-        // Insert before the first element
+        // Insert before the first element (which may be a <p> wrapper).
         elements[0].parentNode.insertBefore(grid, elements[0]);
         
-        // Move all elements into the grid
-        elements.forEach(el => grid.appendChild(el));
+        // Move images/wrappers into the grid. If the parser produced image-only
+        // paragraphs, unwrap them so existing grid CSS applies.
+        elements.forEach(el => {
+            const child = imageChildForGrid(el);
+            grid.appendChild(child);
+            if (el !== child) el.remove();
+        });
         
         // Clean up empty paragraphs left behind
         const emptyPs = grid.parentNode.querySelectorAll('p:empty');
-        emptyPs.forEach(p => {
-            if (p.previousElementSibling === grid && !p.nextElementSibling) {
-                p.remove();
-            }
-        });
+        emptyPs.forEach(p => p.remove());
     }
     
     groupConsecutiveImages(document.querySelector('.zen-view-body'));

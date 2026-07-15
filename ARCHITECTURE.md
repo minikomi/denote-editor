@@ -794,6 +794,7 @@ cmd := exec.Command("rg", "-l", pattern, s.NotesDir)
 - Served resized (max 1200px) for fast mobile loading
 - Cached in `/tmp/denote-image-cache/`
 - Original preserved in notes directory
+- Consecutive standalone org image links (rendered as image-only paragraphs) are grouped client-side into `.org-image-grid` galleries, including inside folded headings/details
 
 ### Maps Embedding
 
