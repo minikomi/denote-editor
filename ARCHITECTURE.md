@@ -795,6 +795,7 @@ cmd := exec.Command("rg", "-l", pattern, s.NotesDir)
 - Cached in `/tmp/denote-image-cache/`
 - Original preserved in notes directory
 - Consecutive standalone org image links (rendered as image-only paragraphs) are grouped client-side into `.org-image-grid` galleries, including inside folded headings/details
+- Gallery modal uses a two-image buffer, decodes the incoming full-size image before sliding it in, and preloads adjacent images to avoid stale-frame/fade-in artifacts during swipes
 
 ### Maps Embedding
 

@@ -238,48 +238,100 @@
         nextBtn.style.display = currentImages.length > 1 ? '' : 'none';
     }
     
-    function showImage(index, direction = 0) {
+    const preloadCache = new Map();
+    let transitionToken = 0;
+    let isTransitioning = false;
+    
+    function normalizeImageIndex(index) {
+        if (currentImages.length === 0) return 0;
+        if (index < 0) return currentImages.length - 1;
+        if (index >= currentImages.length) return 0;
+        return index;
+    }
+    
+    function preloadImage(src) {
+        if (!src) return Promise.resolve();
+        if (preloadCache.has(src)) return preloadCache.get(src);
+        const promise = new Promise(resolve => {
+            const img = new Image();
+            img.onload = async () => {
+                try {
+                    if (img.decode) await img.decode();
+                } catch (_) {
+                    // decode() may reject for already-decoded/cache edge cases; load is enough.
+                }
+                resolve();
+            };
+            img.onerror = resolve; // Don't wedge navigation on a bad image.
+            img.src = src;
+        });
+        preloadCache.set(src, promise);
+        return promise;
+    }
+    
+    function preloadAdjacentImages() {
+        if (currentImages.length < 2) return;
+        preloadImage(currentImages[normalizeImageIndex(currentIndex + 1)]?.src);
+        preloadImage(currentImages[normalizeImageIndex(currentIndex - 1)]?.src);
+    }
+    
+    async function showImage(index, direction = 0) {
+        if (isTransitioning || currentImages.length === 0) return;
+        index = normalizeImageIndex(index);
         const wasIndex = currentIndex;
-        if (index < 0) index = currentImages.length - 1;
-        if (index >= currentImages.length) index = 0;
         if (index === wasIndex) return;
         
-        currentIndex = index;
+        const target = currentImages[index];
+        if (!target) return;
         
+        isTransitioning = true;
+        const token = ++transitionToken;
         const currentImg = modalImgs[activeImgIndex];
         const nextImg = modalImgs[1 - activeImgIndex];
+        const incomingClass = direction > 0 ? 'slide-right' : 'slide-left';
+        const outgoingClass = direction > 0 ? 'slide-left' : 'slide-right';
         
-        // Preload next image
-        nextImg.src = currentImages[index].src;
+        // Important: clear and hide the inactive buffer before assigning a new URL.
+        // Some mobile browsers keep painting the old decoded bitmap while the new
+        // src is loading, which made the previous photo appear inside the incoming slide.
+        nextImg.style.transition = 'none';
+        nextImg.style.visibility = 'hidden';
+        nextImg.classList.remove('active', 'slide-left', 'slide-right');
+        nextImg.removeAttribute('src');
+        nextImg.classList.add(incomingClass);
+        nextImg.offsetHeight; // Force reflow with the hidden/off-screen state.
         
-        if (direction !== 0) {
-            // Current image slides out in direction of travel
-            currentImg.classList.add(direction > 0 ? 'slide-left' : 'slide-right');
-            currentImg.classList.remove('active');
-            
-            // Next image: disable transition, position off-screen, then animate in
-            nextImg.style.transition = 'none';
-            nextImg.classList.remove('active', 'slide-left', 'slide-right');
-            nextImg.classList.add(direction > 0 ? 'slide-right' : 'slide-left');
-            nextImg.offsetHeight; // Force reflow
-            
-            // Re-enable transition and slide in
-            nextImg.style.transition = '';
-            nextImg.classList.remove('slide-left', 'slide-right');
-            nextImg.classList.add('active');
-            
-            // Swap active
-            activeImgIndex = 1 - activeImgIndex;
-        } else {
-            // Initial load - no animation
-            currentImg.classList.remove('active', 'slide-left', 'slide-right');
-            nextImg.src = currentImages[index].src;
-            nextImg.classList.remove('slide-left', 'slide-right');
-            nextImg.classList.add('active');
-            activeImgIndex = 1 - activeImgIndex;
+        await preloadImage(target.src);
+        if (token !== transitionToken || !modal.classList.contains('open')) {
+            isTransitioning = false;
+            return;
         }
         
+        nextImg.src = target.src;
+        nextImg.style.visibility = '';
+        currentIndex = index;
         updateCaption();
+        
+        requestAnimationFrame(() => {
+            if (token !== transitionToken || !modal.classList.contains('open')) {
+                isTransitioning = false;
+                return;
+            }
+            currentImg.classList.add(outgoingClass);
+            currentImg.classList.remove('active');
+            // Slide the incoming image without an opacity transition. The image is
+            // already decoded, so fading it in just makes navigation feel like a load.
+            nextImg.style.transition = 'transform 0.2s ease-out';
+            nextImg.classList.remove('slide-left', 'slide-right');
+            nextImg.classList.add('active');
+            activeImgIndex = 1 - activeImgIndex;
+            window.setTimeout(() => {
+                currentImg.classList.remove('slide-left', 'slide-right');
+                nextImg.style.transition = '';
+                isTransitioning = false;
+                preloadAdjacentImages();
+            }, 220);
+        });
     }
     
     function showPrev() {
@@ -313,7 +365,14 @@
                 currentIndex = 0;
             }
             // Reset state
-            modalImgs.forEach(m => m.classList.remove('active', 'slide-left', 'slide-right'));
+            transitionToken++;
+            isTransitioning = false;
+            modalImgs.forEach(m => {
+                m.classList.remove('active', 'slide-left', 'slide-right');
+                m.style.transition = '';
+                m.style.visibility = '';
+                m.removeAttribute('src');
+            });
             activeImgIndex = 0;
             modalImgs[0].src = currentImages[currentIndex].src;
             modalImgs[0].classList.add('active');
@@ -321,6 +380,7 @@
             lockScroll();
             updateCaption();
             updateNav();
+            preloadAdjacentImages();
         });
     });
     
@@ -338,10 +398,14 @@
     
     // Close modal
     function closeModal() {
+        transitionToken++;
+        isTransitioning = false;
         modal.classList.remove('open');
         unlockScroll();
         modalImgs.forEach(m => {
-            m.src = '';
+            m.removeAttribute('src');
+            m.style.transition = '';
+            m.style.visibility = '';
             m.classList.remove('active', 'slide-left', 'slide-right');
         });
         if (modalCaption) {
