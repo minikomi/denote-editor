@@ -622,6 +622,12 @@ The editor header includes a **Hero Image** section for adding a featured image 
 
 The hero image is stored in the note's frontmatter as `#+HERO_IMAGE: /images/filename.jpg`
 
+### Autosave and Attachment Finalization
+
+- Saves are serialized: edits or upload completions that occur during a save are queued for a subsequent save rather than sent concurrently.
+- A successful save only rewrites the temporary attachment links included in that request. This prevents one upload's save response from prematurely changing links for other uploads still in flight.
+- The server also recovers `images/` or `audio/` links whose files are still stranded in the corresponding temporary directory.
+
 ### TODO Cycle Button
 
 The ☐ TODO button in the overflow menu cycles through TODO states on the current line:

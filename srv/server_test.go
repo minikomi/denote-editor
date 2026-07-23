@@ -147,6 +147,28 @@ func TestFinalizeTempAttachmentLinksRewritesAlreadyMovedFiles(t *testing.T) {
 	}
 }
 
+func TestFinalizeTempAttachmentLinksRecoversFinalLinkWithTempFile(t *testing.T) {
+	notesDir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(notesDir, "tmp-photos"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(notesDir, "tmp-photos", "stranded.jpg"), []byte("image"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	s := &Server{NotesDir: notesDir}
+	body := "[[file:images/stranded.jpg]]"
+	if got := s.finalizeTempAttachmentLinks(body); got != body {
+		t.Fatalf("finalizeTempAttachmentLinks() = %q, want %q", got, body)
+	}
+	if _, err := os.Stat(filepath.Join(notesDir, "images", "stranded.jpg")); err != nil {
+		t.Fatalf("expected stranded image to be recovered: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(notesDir, "tmp-photos", "stranded.jpg")); !os.IsNotExist(err) {
+		t.Fatalf("expected temp image to be moved, stat error = %v", err)
+	}
+}
+
 func TestFinalizeTempAttachmentLinksIgnoresNestedTempPaths(t *testing.T) {
 	s := &Server{NotesDir: t.TempDir()}
 	body := "[[file:tmp-photos/../photo.jpg]]"

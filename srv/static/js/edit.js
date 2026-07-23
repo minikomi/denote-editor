@@ -25,6 +25,8 @@
     // State
     let isDirty = false;
     let isSaving = false;
+    let saveQueued = false;
+    let savePromise = null;
     let saveTimeout = null;
     let currentDateStr = dateDisplay.dataset.date;
     let allTags = DENOTE_CONFIG.allTags || [];
@@ -755,70 +757,95 @@
         saveTimeout = setTimeout(save, 3000);
     }
     
-    async function save() {
-        if (!isDirty) return;
+    function save() {
+        if (isSaving) {
+            saveQueued = true;
+            return savePromise || Promise.resolve();
+        }
+        if (!isDirty) return Promise.resolve();
+
+        savePromise = runSaveLoop();
+        return savePromise;
+    }
+
+    async function runSaveLoop() {
         isSaving = true;
-        status.className = 'editor-status saving';
-
-        // Get hero image value
-        const heroImageInput = document.getElementById('hero-image-value');
-        const heroImage = heroImageInput ? heroImageInput.value : '';
-
         try {
-            const response = await fetch(`/note/${noteId}/save`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    title: titleInput.value,
-                    tags: tagsInput.value,
-                    date: currentDateStr,
-                    body: stubsToContent(textarea.value),
-                    heroImage: heroImage
-                })
-            });
+            do {
+                saveQueued = false;
+                if (!isDirty) continue;
 
-            
-            if (response.ok) {
-                finalizeTempAttachmentsInBody();
+                status.className = 'editor-status saving';
+                // Clear dirty before the request. Any edit or completed upload while
+                // it is in flight sets it again and gets a subsequent serialized save.
                 isDirty = false;
+
+                const submittedBody = textarea.value;
+                const submittedHero = heroImageValue ? heroImageValue.value : '';
+
+                try {
+                    const response = await fetch(`/note/${noteId}/save`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            title: titleInput.value,
+                            tags: tagsInput.value,
+                            date: currentDateStr,
+                            body: stubsToContent(submittedBody),
+                            heroImage: submittedHero
+                        })
+                    });
+
+                    if (response.ok) {
+                        finalizeSubmittedTempAttachments(submittedBody, submittedHero);
+                    } else {
+                        console.error('Save failed:', await response.text());
+                        isDirty = true;
+                        break;
+                    }
+                } catch (err) {
+                    console.error('Save error:', err);
+                    isDirty = true;
+                    break;
+                }
+            } while (isDirty || saveQueued);
+        } finally {
+            isSaving = false;
+            savePromise = null;
+            if (isDirty) {
+                status.className = 'editor-status dirty';
+            } else {
                 status.className = 'editor-status saved';
                 setTimeout(() => {
                     if (!isDirty) status.className = 'editor-status';
                 }, 2000);
-            } else {
-                console.error('Save failed:', await response.text());
-                status.className = 'editor-status dirty';
             }
-        } catch (err) {
-            console.error('Save error:', err);
-            status.className = 'editor-status dirty';
-        } finally {
-            isSaving = false;
         }
     }
     
-    // Finalize temp attachment links in the editor body after save.
-    // The server renames tmp-photos/ -> images/ and tmp-audio/ -> audio/,
-    // so we update the editor text locally to stay in sync.
-    function finalizeTempAttachmentsInBody() {
+    // Only finalize links that were actually included in this save request. A
+    // previous implementation rewrote every current temp link when any save
+    // completed, including images uploaded while that request was in flight.
+    function finalizeSubmittedTempAttachments(submittedBody, submittedHero) {
         const re = /\[\[file:(tmp-photos|tmp-audio)\/([^\]\n\/]+)\]\]/g;
-        let newBody = textarea.value;
-        let body = newBody;
+        const replacements = new Map();
         let match;
-        while ((match = re.exec(body)) !== null) {
-            const tempDir = match[1];
-            const filename = match[2];
-            const finalDir = tempDir === 'tmp-photos' ? 'images' : 'audio';
-            newBody = newBody.replace(match[0], '[[file:' + finalDir + '/' + filename + ']]');
+        while ((match = re.exec(submittedBody)) !== null) {
+            const finalDir = match[1] === 'tmp-photos' ? 'images' : 'audio';
+            replacements.set(match[0], `[[file:${finalDir}/${match[2]}]]`);
         }
-        if (newBody !== body) {
+
+        let newBody = textarea.value;
+        replacements.forEach((replacement, tempLink) => {
+            newBody = newBody.split(tempLink).join(replacement);
+        });
+        if (newBody !== textarea.value) {
             textarea.value = newBody;
             updateOverlay();
         }
-        // Also finalize hero image path
-        const heroPath = heroImageValue ? heroImageValue.value : '';
-        if (heroPath.startsWith('tmp-photos/')) {
-            heroImageValue.value = heroPath.replace(/^tmp-photos\//, 'images/');
+
+        if (heroImageValue && submittedHero.startsWith('tmp-photos/') && heroImageValue.value === submittedHero) {
+            heroImageValue.value = submittedHero.replace(/^tmp-photos\//, 'images/');
         }
     }
 

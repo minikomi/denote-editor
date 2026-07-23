@@ -516,7 +516,13 @@ func (s *Server) finalizeTempAttachmentPath(path string) string {
 	case strings.HasPrefix(path, "tmp-audio/"):
 		tmpDir = "tmp-audio"
 		finalDir = "audio"
+	case strings.HasPrefix(path, "audio/"):
+		tmpDir = "tmp-audio"
+		finalDir = "audio"
 	case strings.HasPrefix(path, "tmp-photos/"):
+		tmpDir = "tmp-photos"
+		finalDir = "images"
+	case strings.HasPrefix(path, "images/"):
 		tmpDir = "tmp-photos"
 		finalDir = "images"
 	default:
@@ -524,6 +530,7 @@ func (s *Server) finalizeTempAttachmentPath(path string) string {
 	}
 
 	filename := strings.TrimPrefix(path, tmpDir+"/")
+	filename = strings.TrimPrefix(filename, finalDir+"/")
 	if filename == "" || filename != filepath.Base(filename) {
 		slog.Warn("invalid temp attachment path", "path", path)
 		return path
@@ -554,9 +561,11 @@ func (s *Server) finalizeTempAttachmentPath(path string) string {
 }
 
 func (s *Server) finalizeTempAttachmentLinks(body string) string {
-	tmpFileLinkRegex := regexp.MustCompile(`\[\[file:(tmp-audio|tmp-photos)/([^\]\n/]+)\]\]`)
-	return tmpFileLinkRegex.ReplaceAllStringFunc(body, func(match string) string {
-		parts := tmpFileLinkRegex.FindStringSubmatch(match)
+	// Include final-looking paths so a save can recover files left in the temp
+	// directory by an older client-side autosave race.
+	attachmentLinkRegex := regexp.MustCompile(`\[\[file:(tmp-audio|tmp-photos|audio|images)/([^\]\n/]+)\]\]`)
+	return attachmentLinkRegex.ReplaceAllStringFunc(body, func(match string) string {
+		parts := attachmentLinkRegex.FindStringSubmatch(match)
 		if len(parts) < 3 {
 			return match
 		}
