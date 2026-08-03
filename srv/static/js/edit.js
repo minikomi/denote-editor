@@ -826,6 +826,8 @@
     // Only finalize links that were actually included in this save request. A
     // previous implementation rewrote every current temp link when any save
     // completed, including images uploaded while that request was in flight.
+    // Preserve selection while rewriting so the cursor does not jump to the end
+    // when an async image upload/save completes.
     function finalizeSubmittedTempAttachments(submittedBody, submittedHero) {
         const re = /\[\[file:(tmp-photos|tmp-audio)\/([^\]\n\/]+)\]\]/g;
         const replacements = new Map();
@@ -835,12 +837,48 @@
             replacements.set(match[0], `[[file:${finalDir}/${match[2]}]]`);
         }
 
-        let newBody = textarea.value;
-        replacements.forEach((replacement, tempLink) => {
-            newBody = newBody.split(tempLink).join(replacement);
-        });
-        if (newBody !== textarea.value) {
+        const oldBody = textarea.value;
+        const changes = [];
+        re.lastIndex = 0;
+        while ((match = re.exec(oldBody)) !== null) {
+            const replacement = replacements.get(match[0]);
+            if (!replacement || replacement === match[0]) continue;
+            changes.push({
+                from: match.index,
+                to: match.index + match[0].length,
+                insert: replacement
+            });
+        }
+
+        if (changes.length > 0) {
+            const oldStart = textarea.selectionStart;
+            const oldEnd = textarea.selectionEnd;
+            const oldScrollTop = textarea.scrollTop;
+            let newBody = '';
+            let cursor = 0;
+            for (const change of changes) {
+                newBody += oldBody.slice(cursor, change.from) + change.insert;
+                cursor = change.to;
+            }
+            newBody += oldBody.slice(cursor);
+
+            const mapPos = (pos) => {
+                let mapped = pos;
+                for (const change of changes) {
+                    const delta = change.insert.length - (change.to - change.from);
+                    if (pos > change.to) {
+                        mapped += delta;
+                    } else if (pos > change.from) {
+                        mapped = change.from + Math.min(change.insert.length, pos - change.from);
+                    }
+                }
+                return mapped;
+            };
+
             textarea.value = newBody;
+            textarea.selectionStart = mapPos(oldStart);
+            textarea.selectionEnd = mapPos(oldEnd);
+            textarea.scrollTop = oldScrollTop;
             updateOverlay();
         }
 

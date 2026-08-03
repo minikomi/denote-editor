@@ -87,6 +87,7 @@ const SAVE_DEBOUNCE_MS = 3000;
 let activeUploads = 0;
 let voiceProcessing = false;
 let editorRef = null;
+let changeGeneration = 0;
 let propsContext = null;
 let selectedVersion = null;
 let captionLineNumber = -1;
@@ -117,32 +118,56 @@ function getHeroImageValue() {
 
 // Finalize temp attachment links in the editor body after save.
 // The server renames tmp-photos/ -> images/ and tmp-audio/ -> audio/,
-// so we update the editor text locally to stay in sync.
-function finalizeTempAttachmentsInBody() {
-    const body = getDocumentBody();
+// so we update the editor text locally to stay in sync. Only links that were
+// included in the successful save are finalized, and they are replaced with
+// range edits instead of resetting the whole document so the cursor does not
+// jump while the user keeps typing.
+function collectFinalizedAttachmentChanges(currentBody, submittedBody) {
     const re = /\[\[file:(tmp-photos|tmp-audio)\/([^\]\n\/]+)\]\]/g;
+    const submittedReplacements = new Map();
     let match;
-    let newBody = body;
-    while ((match = re.exec(body)) !== null) {
-        const tempDir = match[1];
-        const filename = match[2];
-        const finalDir = tempDir === "tmp-photos" ? "images" : "audio";
-        newBody = newBody.replace(match[0], `[[file:${finalDir}/${filename}]]`);
+
+    while ((match = re.exec(submittedBody)) !== null) {
+        const finalDir = match[1] === "tmp-photos" ? "images" : "audio";
+        submittedReplacements.set(match[0], `[[file:${finalDir}/${match[2]}]]`);
     }
-    if (newBody !== body) {
-        if (editorRef && typeof editorRef.setDocumentBody === "function") {
+
+    const changes = [];
+    re.lastIndex = 0;
+    while ((match = re.exec(currentBody)) !== null) {
+        const replacement = submittedReplacements.get(match[0]);
+        if (!replacement || replacement === match[0]) continue;
+        changes.push({
+            from: match.index,
+            to: match.index + match[0].length,
+            insert: replacement,
+        });
+    }
+    return changes;
+}
+
+function finalizeTempAttachmentsInBody(submittedBody, submittedHero) {
+    const body = getDocumentBody();
+    const changes = collectFinalizedAttachmentChanges(body, submittedBody ?? body);
+    if (changes.length > 0) {
+        const view = editorRef?.view;
+        if (view) {
+            view.dispatch({changes});
+        } else if (editorRef && typeof editorRef.setDocumentBody === "function") {
+            let newBody = body;
+            for (let i = changes.length - 1; i >= 0; i--) {
+                const change = changes[i];
+                newBody = newBody.slice(0, change.from) + change.insert + newBody.slice(change.to);
+            }
             editorRef.setDocumentBody(newBody);
-        } else if (editorRef?.view) {
-            const view = editorRef.view;
-            view.dispatch({
-                changes: {from: 0, to: view.state.doc.length, insert: newBody},
-            });
         }
     }
-    // Also finalize hero image path
+    // Also finalize hero image path, but only if the field still contains the
+    // value that was part of the successful save.
     const heroPath = getHeroImageValue();
-    if (heroPath.startsWith("tmp-photos/")) {
-        const finalHero = heroPath.replace(/^tmp-photos\//, "images/");
+    const savedHero = submittedHero ?? heroPath;
+    if (savedHero.startsWith("tmp-photos/") && heroPath === savedHero) {
+        const finalHero = savedHero.replace(/^tmp-photos\//, "images/");
         if (heroImageInput) heroImageInput.value = finalHero;
         heroImageFallback = finalHero;
     }
@@ -203,6 +228,8 @@ async function save() {
     isSaving = true;
     setStatus("saving");
     currentDateStr = dateDisplay?.dataset.date ?? currentDateStr;
+    const submittedBody = getDocumentBody();
+    const submittedGeneration = changeGeneration;
     const heroImage = getHeroImageValue();
     try {
         const response = await fetch(`/note/${noteId}/save`, {
@@ -212,7 +239,7 @@ async function save() {
                 title: titleInput?.value ?? "",
                 tags: tagsInput?.value ?? "",
                 date: currentDateStr,
-                body: getDocumentBody(),
+                body: submittedBody,
                 heroImage,
             }),
         });
@@ -220,11 +247,16 @@ async function save() {
             const errText = await response.text();
             throw new Error(errText || "Save failed");
         }
-        finalizeTempAttachmentsInBody();
-        isDirty = false;
+        const hadConcurrentChanges = changeGeneration !== submittedGeneration;
+        finalizeTempAttachmentsInBody(submittedBody, heroImage);
+        isDirty = hadConcurrentChanges;
         // Update knownModTime to now so we don't re-trigger on visibility
         knownModTime = Math.floor(Date.now() / 1000);
-        setStatus("saved");
+        if (hadConcurrentChanges) {
+            scheduleSave();
+        } else {
+            setStatus("saved");
+        }
     } catch (err) {
         console.error("Save error", err);
         isDirty = true;
@@ -325,7 +357,10 @@ const editor = createEditor({
           doc: initialDoc,
           parent: mount,
           registry,
-          onDocChange: () => scheduleSave(),
+          onDocChange: () => {
+              changeGeneration++;
+              scheduleSave();
+          },
           onSelectionChange: (state) => updateToolbarForSelection(state),
           onRequestTableEditor: () => tableEditor?.open(),
       });

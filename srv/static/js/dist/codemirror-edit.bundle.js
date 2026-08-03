@@ -22477,6 +22477,7 @@ var SAVE_DEBOUNCE_MS = 3e3;
 var activeUploads = 0;
 var voiceProcessing = false;
 var editorRef = null;
+var changeGeneration = 0;
 var propsContext = null;
 var selectedVersion = null;
 var captionLineNumber = -1;
@@ -22502,30 +22503,47 @@ function getHeroImageValue() {
   if (heroImageInput) return heroImageInput.value;
   return heroImageFallback;
 }
-function finalizeTempAttachmentsInBody() {
-  const body = getDocumentBody();
+function collectFinalizedAttachmentChanges(currentBody, submittedBody) {
   const re = /\[\[file:(tmp-photos|tmp-audio)\/([^\]\n\/]+)\]\]/g;
+  const submittedReplacements = /* @__PURE__ */ new Map();
   let match;
-  let newBody = body;
-  while ((match = re.exec(body)) !== null) {
-    const tempDir = match[1];
-    const filename = match[2];
-    const finalDir = tempDir === "tmp-photos" ? "images" : "audio";
-    newBody = newBody.replace(match[0], `[[file:${finalDir}/${filename}]]`);
+  while ((match = re.exec(submittedBody)) !== null) {
+    const finalDir = match[1] === "tmp-photos" ? "images" : "audio";
+    submittedReplacements.set(match[0], `[[file:${finalDir}/${match[2]}]]`);
   }
-  if (newBody !== body) {
-    if (editorRef && typeof editorRef.setDocumentBody === "function") {
+  const changes = [];
+  re.lastIndex = 0;
+  while ((match = re.exec(currentBody)) !== null) {
+    const replacement = submittedReplacements.get(match[0]);
+    if (!replacement || replacement === match[0]) continue;
+    changes.push({
+      from: match.index,
+      to: match.index + match[0].length,
+      insert: replacement
+    });
+  }
+  return changes;
+}
+function finalizeTempAttachmentsInBody(submittedBody, submittedHero) {
+  const body = getDocumentBody();
+  const changes = collectFinalizedAttachmentChanges(body, submittedBody ?? body);
+  if (changes.length > 0) {
+    const view = editorRef?.view;
+    if (view) {
+      view.dispatch({ changes });
+    } else if (editorRef && typeof editorRef.setDocumentBody === "function") {
+      let newBody = body;
+      for (let i3 = changes.length - 1; i3 >= 0; i3--) {
+        const change = changes[i3];
+        newBody = newBody.slice(0, change.from) + change.insert + newBody.slice(change.to);
+      }
       editorRef.setDocumentBody(newBody);
-    } else if (editorRef?.view) {
-      const view = editorRef.view;
-      view.dispatch({
-        changes: { from: 0, to: view.state.doc.length, insert: newBody }
-      });
     }
   }
   const heroPath = getHeroImageValue();
-  if (heroPath.startsWith("tmp-photos/")) {
-    const finalHero = heroPath.replace(/^tmp-photos\//, "images/");
+  const savedHero = submittedHero ?? heroPath;
+  if (savedHero.startsWith("tmp-photos/") && heroPath === savedHero) {
+    const finalHero = savedHero.replace(/^tmp-photos\//, "images/");
     if (heroImageInput) heroImageInput.value = finalHero;
     heroImageFallback = finalHero;
   }
@@ -22577,6 +22595,8 @@ async function save() {
   isSaving = true;
   setStatus("saving");
   currentDateStr = dateDisplay?.dataset.date ?? currentDateStr;
+  const submittedBody = getDocumentBody();
+  const submittedGeneration = changeGeneration;
   const heroImage = getHeroImageValue();
   try {
     const response = await fetch(`/note/${noteId}/save`, {
@@ -22586,7 +22606,7 @@ async function save() {
         title: titleInput?.value ?? "",
         tags: tagsInput?.value ?? "",
         date: currentDateStr,
-        body: getDocumentBody(),
+        body: submittedBody,
         heroImage
       })
     });
@@ -22594,10 +22614,15 @@ async function save() {
       const errText = await response.text();
       throw new Error(errText || "Save failed");
     }
-    finalizeTempAttachmentsInBody();
-    isDirty = false;
+    const hadConcurrentChanges = changeGeneration !== submittedGeneration;
+    finalizeTempAttachmentsInBody(submittedBody, heroImage);
+    isDirty = hadConcurrentChanges;
     knownModTime = Math.floor(Date.now() / 1e3);
-    setStatus("saved");
+    if (hadConcurrentChanges) {
+      scheduleSave();
+    } else {
+      setStatus("saved");
+    }
   } catch (err) {
     console.error("Save error", err);
     isDirty = true;
@@ -22683,7 +22708,10 @@ var editor = createEditor({
   doc: initialDoc,
   parent: mount,
   registry,
-  onDocChange: () => scheduleSave(),
+  onDocChange: () => {
+    changeGeneration++;
+    scheduleSave();
+  },
   onSelectionChange: (state) => updateToolbarForSelection(state),
   onRequestTableEditor: () => tableEditor?.open()
 });
