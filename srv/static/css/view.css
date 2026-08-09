@@ -742,7 +742,8 @@ html, body {
     z-index: 1000;
     overflow: hidden;
     overscroll-behavior: none;
-    touch-action: none;
+    /* Allow native two-finger pinch zoom on mobile while JS handles one-finger swipes. */
+    touch-action: pinch-zoom;
     background: #000;
 }
 

@@ -275,7 +275,7 @@
         preloadImage(currentImages[normalizeImageIndex(currentIndex - 1)]?.src);
     }
     
-    async function showImage(index, direction = 0) {
+    function showImage(index, direction = 0) {
         if (isTransitioning || currentImages.length === 0) return;
         index = normalizeImageIndex(index);
         const wasIndex = currentIndex;
@@ -291,23 +291,16 @@
         const incomingClass = direction > 0 ? 'slide-right' : 'slide-left';
         const outgoingClass = direction > 0 ? 'slide-left' : 'slide-right';
         
-        // Important: clear and hide the inactive buffer before assigning a new URL.
-        // Some mobile browsers keep painting the old decoded bitmap while the new
-        // src is loading, which made the previous photo appear inside the incoming slide.
+        // Clear the inactive buffer first so mobile browsers don't paint its old
+        // decoded bitmap. Then start the slide immediately with the already-loaded
+        // page-sized image; upgrade to full-res in the background.
         nextImg.style.transition = 'none';
         nextImg.style.visibility = 'hidden';
         nextImg.classList.remove('active', 'slide-left', 'slide-right');
         nextImg.removeAttribute('src');
         nextImg.classList.add(incomingClass);
         nextImg.offsetHeight; // Force reflow with the hidden/off-screen state.
-        
-        await preloadImage(target.src);
-        if (token !== transitionToken || !modal.classList.contains('open')) {
-            isTransitioning = false;
-            return;
-        }
-        
-        nextImg.src = target.src;
+        nextImg.src = target.previewSrc || target.src;
         nextImg.style.visibility = '';
         currentIndex = index;
         updateCaption();
@@ -319,8 +312,7 @@
             }
             currentImg.classList.add(outgoingClass);
             currentImg.classList.remove('active');
-            // Slide the incoming image without an opacity transition. The image is
-            // already decoded, so fading it in just makes navigation feel like a load.
+            // Slide the incoming image without an opacity transition.
             nextImg.style.transition = 'transform 0.2s ease-out';
             nextImg.classList.remove('slide-left', 'slide-right');
             nextImg.classList.add('active');
@@ -331,6 +323,12 @@
                 isTransitioning = false;
                 preloadAdjacentImages();
             }, 220);
+        });
+        
+        preloadImage(target.src).then(() => {
+            if (token === transitionToken && modal.classList.contains('open') && nextImg.classList.contains('active')) {
+                nextImg.src = target.src;
+            }
         });
     }
     
@@ -438,20 +436,30 @@
     // Swipe support
     let touchStartX = 0;
     let touchStartY = 0;
+    let multiTouchGesture = false;
     
     modal.addEventListener('touchstart', (e) => {
-        touchStartX = e.changedTouches[0].screenX;
-        touchStartY = e.changedTouches[0].screenY;
-    }, { passive: false });
-    
-    modal.addEventListener('touchmove', (e) => {
-        // Only block single-finger moves (scrolling), allow multi-touch (pinch zoom)
+        multiTouchGesture = e.touches.length > 1;
         if (e.touches.length === 1) {
-            e.preventDefault();
+            touchStartX = e.changedTouches[0].screenX;
+            touchStartY = e.changedTouches[0].screenY;
         }
     }, { passive: false });
     
+    modal.addEventListener('touchmove', (e) => {
+        if (e.touches.length > 1) {
+            multiTouchGesture = true;
+            return; // Let the browser handle pinch zoom.
+        }
+        // Only block single-finger moves (scrolling), allow multi-touch (pinch zoom).
+        e.preventDefault();
+    }, { passive: false });
+    
     modal.addEventListener('touchend', (e) => {
+        if (multiTouchGesture) {
+            if (e.touches.length === 0) multiTouchGesture = false;
+            return;
+        }
         const touchEndX = e.changedTouches[0].screenX;
         const touchEndY = e.changedTouches[0].screenY;
         const diffX = touchStartX - touchEndX;
